@@ -5,7 +5,9 @@ namespace App\Actions;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Notifications\BookingConfirmed;
 use App\Services\Availability;
+use App\Support\Notify;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -37,7 +39,7 @@ class CreateWalkInBooking
         $endsAt = $startsAt->addMinutes($duration);
         $occupiedUntil = $endsAt->addMinutes($business->buffer_minutes);
 
-        return DB::transaction(function () use ($business, $services, $startsAt, $endsAt, $occupiedUntil, $customerData) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $endsAt, $occupiedUntil, $customerData) {
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
             if ((new Availability($business))->conflictsWithBookings($startsAt, $occupiedUntil)) {
@@ -71,5 +73,11 @@ class CreateWalkInBooking
 
             return $booking;
         });
+
+        // Se o cliente deu email, recebe a confirmação com o link para gerir a marcação.
+        $booking->load(['business', 'customer', 'items']);
+        Notify::send($booking->customer->email ? $booking->customer : null, new BookingConfirmed($booking));
+
+        return $booking;
     }
 }

@@ -6,6 +6,9 @@ use App\Enums\BookingStatus;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
+use App\Notifications\BookingCancelled;
+use App\Notifications\NoShowRecorded;
+use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -104,6 +107,33 @@ class ManageBooking
             $customer->save();
         });
 
+        Notify::send($booking->customer->fresh(), new NoShowRecorded($booking));
+
+        return $booking;
+    }
+
+    /** O cliente ainda pode cancelar/remarcar online? Até ao prazo do negócio (REGRAS.md §6). */
+    public function customerCanChange(Booking $booking): bool
+    {
+        return $booking->status === BookingStatus::Confirmed
+            && now()->lte($booking->starts_at->copy()->subMinutes($booking->business->cancel_deadline_minutes));
+    }
+
+    /** Cancelamento pelo cliente, pelo link privado. */
+    public function cancelByCustomer(Booking $booking): Booking
+    {
+        if (! $this->customerCanChange($booking)) {
+            throw ValidationException::withMessages(['cancel' => 'Já passou o prazo para cancelar online. Por favor contacte o negócio.']);
+        }
+
+        $booking->update([
+            'status' => BookingStatus::Cancelled,
+            'cancelled_by' => Party::Customer,
+            'cancelled_at' => now(),
+        ]);
+
+        Notify::send($booking->business->owner, new BookingCancelled($booking));
+
         return $booking;
     }
 
@@ -117,6 +147,8 @@ class ManageBooking
             'cancelled_by' => Party::Owner,
             'cancelled_at' => now(),
         ]);
+
+        Notify::send($booking->customer, new BookingCancelled($booking));
 
         return $booking;
     }

@@ -26,6 +26,7 @@
                     <flux:navlist.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>Painel</flux:navlist.item>
                     <flux:navlist.item icon="calendar-days" :href="route('bookings.index')" :current="request()->routeIs('bookings.*')" wire:navigate>Marcações</flux:navlist.item>
                     <flux:navlist.item icon="scissors" :href="route('services.index')" :current="request()->routeIs('services.*')" wire:navigate>Serviços</flux:navlist.item>
+                    <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
                     <flux:navlist.item icon="clock" :href="route('schedule.index')" :current="request()->routeIs('schedule.*')" wire:navigate>Horários</flux:navlist.item>
                     <flux:navlist.item icon="building-storefront" :href="route('business.settings')" :current="request()->routeIs('business.settings')" wire:navigate>Negócio</flux:navlist.item>
                 </flux:navlist.group>

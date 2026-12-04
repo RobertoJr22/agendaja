@@ -59,8 +59,8 @@ Confirmada ──► Concluída
 
 - O cliente pode cancelar ou remarcar pelo link até **2 horas antes**.
 - Depois desse prazo, só o dono pode alterar.
-- Remarcar = cancelar a marcação antiga e criar uma nova, com as mesmas regras.
-- **Cancelamento pelo dono**: o cliente **não é penalizado** e recebe um link para remarcar.
+- **Remarcar** mantém a **mesma marcação** (mesmo código e mesmo link): só mudam o dia e a hora. O novo horário tem de estar livre e respeitar as mesmas regras (antecedência mínima, limite de dias). O dono e o cliente recebem email.
+- **Cancelamento pelo dono**: o cliente **não é penalizado** e recebe um email com o link para escolher outro horário.
 
 ## 7. Chegada e atrasos
 
@@ -85,7 +85,8 @@ Confirmada ──► Concluída
 - As faltas contam por telefone e **por negócio**:
   - 1.ª e 2.ª falta → aviso por email;
   - **3.ª falta → bloqueio** para marcar online nesse negócio.
-- O dono pode desbloquear o cliente manualmente.
+- No ecrã **Clientes**, o dono pode **desbloquear** (as faltas voltam a zero) ou **bloquear manualmente** alguém que não quer que marque online.
+- Um cliente bloqueado pode sempre ser marcado ao balcão.
 - O cliente que aparece noutro dia não tem marcação válida: a original fica como falta e, havendo vaga, o dono regista uma **marcação ao balcão**.
 
 ## 9. Pagamento
@@ -105,15 +106,18 @@ Confirmada ──► Concluída
 
 ## 11. Notificações (email)
 
-- Confirmação da marcação.
-- Cancelamento ou remarcação.
-- Lembrete no dia anterior.
-- Mensagens novas.
-- Aviso de falta.
+- Confirmação da marcação (cliente) e nova marcação (dono).
+- Cancelamento ou remarcação (para a outra parte).
+- Lembrete no dia anterior: o comando `bookings:send-reminders` corre de hora a hora (08:00–20:00) e cada marcação recebe **um só** lembrete.
+- Mensagens novas (para a outra parte).
+- Aviso de falta, com o número de faltas e o limite.
+- Marcações ao balcão sem email não recebem nada.
+- Uma falha no envio de email **nunca impede** a marcação: o erro fica registado no log.
 
 ## 12. Fora da 1.ª versão (melhorias futuras)
 
 - Vários funcionários por negócio, cada um com a sua agenda.
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
+- Envio de emails em fila (queue) em vez de no momento do pedido.
 - Serviços em grupo (várias pessoas ao mesmo tempo).

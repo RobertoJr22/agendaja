@@ -32,4 +32,18 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Primeiros passos');
     }
+
+    public function test_dashboard_shows_upcoming_bookings_and_unread_messages(): void
+    {
+        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $business = Business::where('slug', 'demo')->sole();
+        $this->actingAs($business->owner);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Próximas marcações')
+            ->assertSee('Vou atrasar cerca de 10 minutos.')
+            ->assertSee('2 por ler')
+            ->assertDontSee('Primeiros passos');
+    }
 }

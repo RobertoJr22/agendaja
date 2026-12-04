@@ -25,3 +25,11 @@ if (! function_exists('format_duration')) {
         return $rest ? sprintf('%dh%02d', $hours, $rest) : $hours.'h';
     }
 }
+
+if (! function_exists('whatsapp_number')) {
+    /** 923111222 → "244923111222"; "+351912…" → "351912…" (formato do wa.me) */
+    function whatsapp_number(string $phone): string
+    {
+        return preg_match('/^\d{9}$/', $phone) ? '244'.$phone : ltrim($phone, '+');
+    }
+}

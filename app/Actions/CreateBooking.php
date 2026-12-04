@@ -6,7 +6,10 @@ use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Customer;
+use App\Notifications\BookingConfirmed;
+use App\Notifications\NewBookingForOwner;
 use App\Services\Availability;
+use App\Support\Notify;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +44,7 @@ class CreateBooking
         $duration = (int) $services->sum('duration_minutes');
         $startsAt = $startsAt->second(0);
 
-        return DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -89,6 +92,13 @@ class CreateBooking
 
             return $booking;
         });
+
+        // Emails só depois de a marcação estar gravada.
+        $booking->load(['business.owner', 'customer', 'items']);
+        Notify::send($booking->customer, new BookingConfirmed($booking));
+        Notify::send($booking->business->owner, new NewBookingForOwner($booking));
+
+        return $booking;
     }
 
     /**

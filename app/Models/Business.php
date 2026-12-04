@@ -95,7 +95,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**
@@ -128,10 +128,10 @@ class Business extends Model
         $plural = fn (int $n, string $one, string $many) => $n.' '.($n === 1 ? $one : $many);
 
         $rules[] = ['icon' => 'x-circle', 'text' => match (true) {
-            $deadline === 0 => 'Pode cancelar a qualquer momento.',
-            $deadline % 1440 === 0 => 'Pode cancelar até '.$plural($deadline / 1440, 'dia', 'dias').' antes.',
-            $deadline % 60 === 0 => 'Pode cancelar até '.$plural($deadline / 60, 'hora', 'horas').' antes.',
-            default => "Pode cancelar até {$deadline} min antes.",
+            $deadline === 0 => 'Pode cancelar ou remarcar a qualquer momento.',
+            $deadline % 1440 === 0 => 'Pode cancelar ou remarcar até '.$plural($deadline / 1440, 'dia', 'dias').' antes.',
+            $deadline % 60 === 0 => 'Pode cancelar ou remarcar até '.$plural($deadline / 60, 'hora', 'horas').' antes.',
+            default => "Pode cancelar ou remarcar até {$deadline} min antes.",
         }];
 
         $rules[] = ['icon' => 'user-minus', 'text' => "Após {$this->no_show_block_threshold} faltas sem aviso, deixa de poder marcar online."];

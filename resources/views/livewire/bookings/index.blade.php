@@ -2,7 +2,9 @@
 
 use App\Actions\CreateWalkInBooking;
 use App\Actions\ManageBooking;
+use App\Actions\SendBookingMessage;
 use App\Enums\BookingStatus;
+use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use Carbon\CarbonImmutable;
@@ -56,10 +58,35 @@ new #[Title('Marcações')] class extends Component {
     public function bookings()
     {
         return $this->business->bookings()
-            ->with(['customer', 'items'])
+            ->with(['customer', 'items', 'messages', 'business'])
+            ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender', Party::Customer)->whereNull('read_at')])
             ->whereDate('starts_at', $this->date)
             ->orderBy('starts_at')
             ->get();
+    }
+
+    // ── Mensagens ───────────────────────────────────────────────────
+
+    public ?int $chatId = null;
+    public string $reply = '';
+
+    public function openChat(int $id): void
+    {
+        $booking = $this->find($id);
+        $booking->messages()->where('sender', Party::Customer)->whereNull('read_at')->update(['read_at' => now()]);
+
+        $this->chatId = $booking->id;
+        $this->reply = '';
+        $this->resetValidation();
+        unset($this->bookings);
+        Flux::modal('chat')->show();
+    }
+
+    public function sendReply(SendBookingMessage $send): void
+    {
+        $send->handle($this->find($this->chatId), Party::Owner, $this->reply);
+        $this->reply = '';
+        unset($this->bookings);
     }
 
     /** Segunda a domingo da semana escolhida, com o número de marcações de cada dia. */
@@ -297,7 +324,7 @@ new #[Title('Marcações')] class extends Component {
                 $status = $booking->status;
                 $suggestNoShow = $manage->canMarkNoShow($booking);
                 $phone = $booking->customer->phone;
-                $wa = preg_match('/^\d{9}$/', $phone) ? '244'.$phone : ltrim($phone, '+');
+                $wa = whatsapp_number($phone);
             @endphp
 
             <article wire:key="bk-{{ $booking->id }}" @class([
@@ -368,6 +395,23 @@ new #[Title('Marcações')] class extends Component {
                         <div class="mt-3 flex items-center gap-2 text-sm font-medium text-highlight-600">
                             <flux:icon.exclamation-triangle variant="mini" /> Passou a tolerância e o cliente ainda não chegou.
                         </div>
+                    @endif
+
+                    @php $lateNotice = $booking->messages->whereNotNull('late_minutes')->last(); @endphp
+                    @if ($lateNotice && $status === BookingStatus::Confirmed && ! $booking->arrived_at)
+                        <div class="mt-3 flex items-center gap-2 text-sm font-medium text-highlight-600">
+                            <flux:icon.clock variant="mini" /> Avisou às {{ $lateNotice->created_at->format('H:i') }} que vai atrasar ~{{ $lateNotice->late_minutes }} min.
+                        </div>
+                    @endif
+
+                    @if ($booking->messages->isNotEmpty() || $status === BookingStatus::Confirmed)
+                        <button type="button" wire:click="openChat({{ $booking->id }})" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-brand-600">
+                            <flux:icon.chat-bubble-left-ellipsis variant="mini" />
+                            Mensagens{{ $booking->messages->count() ? ' ('.$booking->messages->count().')' : '' }}
+                            @if ($booking->unread_count)
+                                <span class="rounded-full bg-highlight-500 px-1.5 text-[11px] font-bold text-white animate-pop">{{ $booking->unread_count }} nova{{ $booking->unread_count > 1 ? 's' : '' }}</span>
+                            @endif
+                        </button>
                     @endif
                 </div>
 
@@ -443,6 +487,43 @@ new #[Title('Marcações')] class extends Component {
                 <flux:button type="submit" variant="primary" icon="check">Registar pagamento</flux:button>
             </div>
         </form>
+    </flux:modal>
+
+    {{-- Modal: mensagens --}}
+    <flux:modal name="chat" class="w-full max-w-md">
+        @php $chat = $chatId ? $this->bookings->firstWhere('id', $chatId) : null; @endphp
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">Mensagens</flux:heading>
+                @if ($chat)
+                    <flux:text class="mt-1">{{ $chat->customer->name }} · {{ $chat->starts_at->format('d/m H:i') }}</flux:text>
+                @endif
+            </div>
+
+            <div class="max-h-72 space-y-2 overflow-y-auto">
+                @forelse ($chat?->messages ?? [] as $msg)
+                    <div wire:key="cm-{{ $msg->id }}" @class([
+                        'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm',
+                        'ml-auto rounded-br-md bg-brand-600 text-white' => $msg->sender === Party::Owner,
+                        'rounded-bl-md bg-zinc-100 dark:bg-zinc-800' => $msg->sender === Party::Customer,
+                    ])>
+                        <p>{{ $msg->body }}</p>
+                        <p @class(['mt-0.5 text-[11px]', 'text-white/70' => $msg->sender === Party::Owner, 'text-zinc-500' => $msg->sender === Party::Customer])>{{ $msg->created_at->format('d/m H:i') }}</p>
+                    </div>
+                @empty
+                    <p class="py-6 text-center text-sm text-zinc-500">Ainda não há mensagens.</p>
+                @endforelse
+            </div>
+
+            @if ($chat && $chat->status === BookingStatus::Confirmed)
+                <form wire:submit="sendReply" class="flex gap-2">
+                    <div class="flex-1"><flux:input wire:model="reply" placeholder="Ex.: Vou atrasar 20 min, desculpe" maxlength="500" /></div>
+                    <flux:button type="submit" variant="primary" icon="paper-airplane" aria-label="Enviar" />
+                </form>
+                <flux:error name="message" />
+                <flux:text class="text-xs">O cliente recebe a mensagem por email.</flux:text>
+            @endif
+        </div>
     </flux:modal>
 
     {{-- Modal: cancelar --}}

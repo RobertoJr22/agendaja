@@ -17,6 +17,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('marcacoes', 'bookings.index')->name('bookings.index');
         Volt::route('servicos', 'services.index')->name('services.index');
         Volt::route('horarios', 'schedule.index')->name('schedule.index');
+        Volt::route('clientes', 'customers.index')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
     });
 
