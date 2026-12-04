@@ -8,7 +8,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 
 | Fase | O que traz | Estado |
 |---|---|---|
-| 1 | Equipa dentro do negócio: uma agenda por funcionário | **em curso** |
+| 1 | Equipa dentro do negócio: uma agenda por funcionário | **concluída** |
 | 2 | Contas Empresa e Pessoa, regra do tempo, reclamações | planeada |
 | 3 | Vagas, perfis, feed e conversas | planeada |
 

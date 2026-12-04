@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Remarcação pelo cliente, até ao prazo de cancelamento (REGRAS.md §6).
+ * Remarcação pelo cliente, até ao prazo de cancelamento (REGRAS.md §7).
  * A marcação mantém o código e o link; só muda o horário.
  */
 class RescheduleBooking

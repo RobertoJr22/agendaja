@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Marcação registada pelo dono (ao balcão ou por telefone) — REGRAS.md §8.
+ * Marcação registada pelo dono (ao balcão ou por telefone) — REGRAS.md §9.
  *
  * Diferenças para a marcação online: sem antecedência mínima, sem limite de
  * marcações ativas, cliente bloqueado pode ser atendido, email opcional e

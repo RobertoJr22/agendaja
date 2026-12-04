@@ -2,7 +2,7 @@
 
 **Marcações online para pequenos negócios em Angola**: barbearias, salões e clínicas.
 
-O cliente abre o link do negócio, escolhe o serviço, o dia e uma hora livre, aceita as regras e recebe um código. O dono vê a agenda do dia, regista a chegada, o atraso, a multa (se houver) e o pagamento feito no local.
+O cliente abre o link do negócio, escolhe o serviço, o profissional (ou "Qualquer disponível"), o dia e uma hora livre, aceita as regras e recebe um código. O dono vê a agenda do dia por profissional, regista a chegada, o atraso, a multa (se houver) e o pagamento feito no local.
 
 ![Página inicial](docs/screenshots/landing.png)
 
@@ -11,7 +11,7 @@ O cliente abre o link do negócio, escolhe o serviço, o dia e uma hora livre, a
 Num pequeno negócio, as marcações chegam por chamada, WhatsApp e caderno. O resultado:
 
 - o dono interrompe o trabalho para atender o telefone;
-- duas pessoas ficam marcadas à mesma hora;
+- duas pessoas ficam marcadas à mesma hora com o mesmo barbeiro, enquanto outro está parado;
 - os clientes faltam sem avisar e a hora fica vazia;
 - ninguém sabe ao certo quais são as regras de atraso ou cancelamento.
 
@@ -22,23 +22,29 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 **Para o cliente** (sem conta):
 
 - Página pública do negócio, em `/{nome-do-negocio}`.
-- Marcação em 3 passos: serviços (pode juntar vários), dia e hora, e dados.
-- Só aparecem horas realmente livres: respeita a duração, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
+- Marcação em 3 passos: serviços (pode juntar vários), profissional, dia e hora, e dados.
+- Escolhe **com quem** quer ser atendido, ou "Qualquer disponível": o sistema atribui o profissional menos ocupado nesse dia.
+- Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
 - Regras mostradas e aceites antes de confirmar, com a multa já calculada para aquela marcação.
 - Link privado da marcação: ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
 
 **Para o dono:**
 
 - Configuração guiada: negócio, serviços (duração e preço) e horário semanal com pausas e dias bloqueados.
-- Agenda do dia e da semana: chegada, atraso, multa sugerida (aplicar ou perdoar), conclusão com pagamento (dinheiro, TPA ou transferência), falta e cancelamento.
-- Marcações ao balcão (walk-in), sem email obrigatório.
+- **Equipa**: profissionais com cor, serviços que fazem, horário próprio e folgas. Cada profissional tem a sua agenda, por isso o negócio atende vários clientes à mesma hora.
+- Agenda do dia e da semana, filtrável por profissional:
+  - chegada, atraso e multa sugerida (aplicar ou perdoar);
+  - conclusão com pagamento (dinheiro, TPA ou transferência);
+  - falta e cancelamento;
+  - **troca de profissional**, com aviso ao cliente.
+- Marcações ao balcão (walk-in), com escolha do profissional e sem email obrigatório.
 - Mensagens por marcação, com indicador de mensagens novas.
 - Ecrã de clientes: pesquisa, histórico, faltas, bloqueio e desbloqueio.
 - Painel com as marcações de hoje e da semana e a faturação prevista.
 
 **Automático:**
 
-- Emails de confirmação, cancelamento, remarcação, mensagens novas e aviso de falta.
+- Emails de confirmação, cancelamento, remarcação, troca de profissional, mensagens novas e aviso de falta.
 - Lembrete na véspera (comando agendado).
 - Bloqueio de marcações online à 3.ª falta (o limite é configurável).
 
@@ -69,7 +75,7 @@ app/
 │   ├── RescheduleBooking.php    remarcar mantendo o código
 │   └── SendBookingMessage.php   mensagens e "Vou atrasar"
 ├── Services/
-│   └── Availability.php  calcula as horas livres (horário − marcações − bloqueios)
+│   └── Availability.php  horas livres por profissional (horário ∩ horário próprio − marcações − folgas)
 ├── Enums/                BookingStatus, PaymentMethod, LateFeeType, Party
 ├── Notifications/        emails (confirmação, lembrete, falta…)
 ├── Console/Commands/     bookings:send-reminders
@@ -80,6 +86,7 @@ resources/views/livewire/  ecrãs Volt (público, dono, definições)
 Algumas decisões:
 
 - **Sem marcações duplicadas**: a criação e a remarcação correm numa transação que bloqueia a linha do negócio e voltam a verificar a disponibilidade antes de gravar.
+- **Uma agenda por profissional**: a disponibilidade é calculada para cada profissional. "Qualquer disponível" junta as horas de todos, e na confirmação escolhe o profissional livre com menos minutos marcados nesse dia.
 - **Preços e durações congelados**: cada marcação guarda o nome, a duração e o preço dos serviços no momento em que foi feita. Mudar um serviço não altera marcações antigas.
 - **Cliente identificado pelo telefone** por negócio. `923 111 222`, `+244923111222` e `00244923111222` são a mesma pessoa.
 - **Isolamento entre negócios**: tudo o que o dono acede passa pelas relações do seu negócio (`$business->bookings()->findOrFail()`).
@@ -137,11 +144,21 @@ Para enviar emails a sério, configure `MAIL_MAILER=smtp` e os respetivos dados 
 php artisan test
 ```
 
-Os testes cobrem a disponibilidade (pausas, bloqueios, intervalos, antecedência), as marcações concorrentes e os limites, a multa por atraso, as faltas e o bloqueio, a remarcação, as mensagens, os emails enviados, o lembrete e o isolamento entre negócios.
+Os testes cobrem:
+- a disponibilidade: pausas, bloqueios, intervalos e antecedência;
+- a equipa: agenda por profissional, escolha e atribuição automática, horário próprio, folgas, troca de profissional;
+- as marcações concorrentes e os limites;
+- a multa por atraso, as faltas e o bloqueio;
+- a remarcação, as mensagens, os emails enviados e o lembrete;
+- o isolamento entre negócios.
 
 ## Melhorias futuras
 
-- Vários funcionários por negócio, cada um com a sua agenda.
+O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
+- **Fase 2**: contas Empresa e Pessoa, profissionais com conta (por convite), regra do tempo entre negócios e reclamações privadas.
+- **Fase 3**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
+
+Outras melhorias:
 - Pagamento online (ex.: Multicaixa Express).
 - Notificações por SMS ou WhatsApp.
 - Envio de emails em fila (queue).

@@ -9,7 +9,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Calcula os horários livres de um negócio (REGRAS.md §4 e docs/PLANO-EQUIPA.md).
+ * Calcula os horários livres de um negócio (REGRAS.md §4 e §5).
  *
  * - Cada funcionário tem a sua agenda: as marcações de um não ocupam o outro.
  * - O funcionário trabalha dentro do horário do negócio; se tiver horário próprio,

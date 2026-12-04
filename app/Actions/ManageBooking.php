@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Ações do dono sobre uma marcação (REGRAS.md §7, §8 e §9).
+ * Ações do dono sobre uma marcação (REGRAS.md §8, §9 e §10).
  * Nenhuma ação é automática: o sistema sugere, o dono decide.
  */
 class ManageBooking
@@ -116,7 +116,7 @@ class ManageBooking
         return $booking;
     }
 
-    /** O cliente ainda pode cancelar/remarcar online? Até ao prazo do negócio (REGRAS.md §6). */
+    /** O cliente ainda pode cancelar/remarcar online? Até ao prazo do negócio (REGRAS.md §7). */
     public function customerCanChange(Booking $booking): bool
     {
         return $booking->status === BookingStatus::Confirmed
@@ -141,7 +141,7 @@ class ManageBooking
         return $booking;
     }
 
-    /** Cancelamento pelo dono: o cliente não é penalizado (REGRAS.md §6). */
+    /** Cancelamento pelo dono: o cliente não é penalizado (REGRAS.md §7). */
     public function cancelByOwner(Booking $booking): Booking
     {
         $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem cancelar marcações confirmadas.');

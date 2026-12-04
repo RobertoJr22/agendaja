@@ -10,6 +10,7 @@ use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Customer;
+use App\Models\StaffMember;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -31,6 +32,9 @@ class DemoSeeder extends Seeder
 
     /** @var array<int, Customer> */
     private array $customers = [];
+
+    /** @var array<string, StaffMember> */
+    private array $staff = [];
 
     public function run(): void
     {
@@ -71,6 +75,8 @@ class DemoSeeder extends Seeder
             ]);
         }
 
+        $this->seedTeam();
+
         foreach ([
             ['João Manuel', '923111001', 'joao@exemplo.ao'],
             ['Maria da Silva', '924222002', 'maria@exemplo.ao'],
@@ -92,16 +98,46 @@ class DemoSeeder extends Seeder
         $this->customers[4]->update(['no_show_count' => 1]);
     }
 
+    /**
+     * Três profissionais: o Mateus (o primeiro registo, criado com o negócio),
+     * a Joana (a única que faz tranças) e o Kelson (só ao fim da manhã e à tarde).
+     */
+    private function seedTeam(): void
+    {
+        $this->staff['mateus'] = $this->business->staffMembers()->first();
+        $this->staff['mateus']->update(['name' => 'Mateus Kiala', 'color' => 'teal']);
+        $this->staff['joana'] = $this->business->staffMembers()->create(['name' => 'Joana Bento', 'color' => 'violet', 'sort_order' => 1]);
+        $this->staff['kelson'] = $this->business->staffMembers()->create(['name' => 'Kelson Pedro', 'color' => 'amber', 'sort_order' => 2]);
+
+        $s = fn (string ...$keys) => collect($keys)->map(fn ($k) => $this->services[$k]->id)->all();
+        $this->staff['mateus']->services()->sync($s('corte', 'barba', 'combo', 'pintura'));
+        $this->staff['joana']->services()->sync($s('trancas', 'pintura', 'corte'));
+        $this->staff['kelson']->services()->sync($s('corte', 'barba', 'combo'));
+
+        // O Kelson entra às 08:00 durante a semana, mas ao sábado só vem às 09:00.
+        $this->staff['kelson']->update(['uses_business_hours' => false]);
+        foreach ([1, 2, 3, 4, 5] as $day) {
+            $this->staff['kelson']->workingHours()->create(['weekday' => $day, 'starts_at' => '08:00', 'ends_at' => '17:00']);
+        }
+        $this->staff['kelson']->workingHours()->create(['weekday' => 6, 'starts_at' => '09:00', 'ends_at' => '13:00']);
+    }
+
     private function seedBookings(): void
     {
         $now = CarbonImmutable::now();
 
-        // [hora, cliente, serviços]: horários que não se sobrepõem dentro do mesmo dia.
+        // [hora, cliente, serviços, profissional]: cada profissional sem sobreposições no mesmo dia,
+        // mas vários clientes à mesma hora com profissionais diferentes.
         $weekday = [
-            ['08:00', 0, ['corte']], ['09:00', 1, ['trancas']], ['11:15', 2, ['corte']],
-            ['13:00', 3, ['pintura']], ['14:00', 5, ['corte']], ['15:00', 4, ['barba']], ['16:00', 7, ['corte']],
+            ['08:00', 0, ['corte'], 'mateus'], ['08:00', 2, ['barba'], 'kelson'], ['09:00', 1, ['trancas'], 'joana'],
+            ['09:30', 5, ['combo'], 'mateus'], ['10:00', 4, ['corte'], 'kelson'], ['11:15', 7, ['corte'], 'mateus'],
+            ['13:00', 3, ['pintura'], 'joana'], ['14:00', 0, ['corte'], 'kelson'], ['15:00', 4, ['barba'], 'mateus'],
+            ['16:00', 7, ['corte'], 'joana'],
         ];
-        $saturday = [['08:00', 1, ['corte']], ['09:00', 0, ['combo']], ['10:30', 3, ['barba']], ['11:30', 5, ['corte']]];
+        $saturday = [
+            ['08:00', 1, ['corte'], 'mateus'], ['08:00', 3, ['trancas'], 'joana'], ['09:00', 0, ['combo'], 'kelson'],
+            ['10:30', 5, ['barba'], 'mateus'], ['11:30', 2, ['corte'], 'kelson'],
+        ];
 
         for ($offset = -7; $offset <= 4; $offset++) {
             $day = $now->startOfDay()->addDays($offset);
@@ -112,14 +148,14 @@ class DemoSeeder extends Seeder
 
             $plan = $day->dayOfWeek === 6 ? $saturday : $weekday;
 
-            foreach ($plan as $i => [$time, $customer, $services]) {
+            foreach ($plan as $i => [$time, $customer, $services, $staff]) {
                 // Dias futuros ficam com menos marcações, como na vida real.
                 if ($offset > 0 && ($i + $offset) % 3 === 0) {
                     continue;
                 }
 
                 $start = $day->setTimeFromTimeString($time);
-                $this->book($this->customers[$customer], $services, $start, $start->lessThan($now), ($offset + 7) * 10 + $i);
+                $this->book($this->customers[$customer], $services, $start, $start->lessThan($now), ($offset + 7) * 10 + $i, staff: $staff);
             }
         }
 
@@ -132,7 +168,7 @@ class DemoSeeder extends Seeder
     }
 
     /** Cria a marcação e, se já passou, dá-lhe um desfecho realista. */
-    private function book(Customer $customer, array $serviceKeys, CarbonImmutable $start, bool $past, int $seed, ?BookingStatus $force = null): Booking
+    private function book(Customer $customer, array $serviceKeys, CarbonImmutable $start, bool $past, int $seed, ?BookingStatus $force = null, string $staff = 'mateus'): Booking
     {
         $items = collect($serviceKeys)->map(fn ($key) => $this->services[$key]);
         $duration = $items->sum('duration_minutes');
@@ -141,6 +177,9 @@ class DemoSeeder extends Seeder
 
         $booking = $this->business->bookings()->create([
             'customer_id' => $customer->id,
+            'staff_member_id' => $this->staff[$staff]->id,
+            // Quem marca tranças costuma pedir a Joana; os outros deixam "Qualquer disponível".
+            'staff_requested' => $staff === 'joana' || $seed % 3 === 0,
             'code' => CreateBooking::uniqueCode(),
             'manage_token' => Str::random(48),
             'starts_at' => $start,

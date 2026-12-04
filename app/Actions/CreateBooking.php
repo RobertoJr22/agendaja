@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Cria uma marcação feita pelo cliente na página pública (REGRAS.md §5).
+ * Cria uma marcação feita pelo cliente na página pública (REGRAS.md §6).
  *
  * Tudo corre numa transação com o negócio bloqueado, para que dois clientes
  * a marcar ao mesmo tempo nunca fiquem com o mesmo horário.

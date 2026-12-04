@@ -14,10 +14,12 @@ Sistema de marcações online para pequenos negócios (salões, barbearias, clí
 
 ## 2. Atores
 
-- **Dono do negócio** — tem conta (login), gere serviços, horários, marcações e mensagens.
-- **Cliente** — não precisa de conta. Marca pela página pública do negócio e gere a marcação por um link/código.
+- **Dono do negócio**: tem conta (login) e gere serviços, equipa, horários, marcações e mensagens.
+- **Profissional (funcionário)**: quem atende. Por agora é um registo criado pelo dono, sem conta própria.
+- **Cliente**: não precisa de conta. Marca pela página pública do negócio e gere a marcação por um link/código.
 
-Na 1.ª versão, **cada conta tem um negócio** e **cada negócio tem uma única agenda** (uma pessoa a atender).
+**Cada conta tem um negócio.** Cada negócio tem **um ou mais profissionais**, e cada profissional tem a sua agenda.
+O plano para as contas de profissional, as reclamações e as vagas está em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 
 ## 3. Serviços
 
@@ -26,10 +28,31 @@ Na 1.ª versão, **cada conta tem um negócio** e **cada negócio tem uma única
 - Alterar a duração ou o preço de um serviço vale **só para marcações novas**. As marcações já feitas guardam a duração e o preço do momento em que foram criadas.
 - O cliente pode escolher **vários serviços na mesma marcação**: as durações e os preços somam-se.
 
-## 4. Agenda e horários
+## 4. Equipa
 
-- **A agenda é da pessoa, não do serviço.** Todos os serviços partilham a mesma agenda.
-- Nunca pode haver duas marcações sobrepostas.
+- O dono gere a equipa no ecrã **Equipa**. Para cada profissional indica:
+  - o nome e a cor na agenda;
+  - os **serviços que faz**;
+  - o horário;
+  - as folgas;
+  - se está ativo.
+- Ao criar o negócio, é criado automaticamente o **primeiro profissional**, com o nome do dono. O dono pode mudar-lhe o nome.
+- Um serviço novo fica, por defeito, atribuído a todos os profissionais ativos.
+- **Horário do profissional:**
+  - por defeito, é o horário do negócio;
+  - se o profissional tiver horário próprio, conta só o tempo que está dentro dos dois, por isso as pausas do negócio continuam a valer.
+- **Folgas:**
+  - uma folga de um profissional só o fecha a ele;
+  - um dia bloqueado no ecrã Horários fecha o negócio todo.
+- Tem de haver sempre **pelo menos um profissional ativo**.
+- **Não se pode desativar** um profissional com marcações futuras: primeiro trocam-se para outro profissional ou cancelam-se.
+- Só se pode **apagar** um profissional sem histórico de marcações. Os outros desativam-se.
+
+## 5. Agenda e horários
+
+- **A agenda é do profissional, não do serviço.** Os serviços de um profissional partilham a agenda dele.
+- Nunca pode haver duas marcações sobrepostas **para o mesmo profissional**. Com profissionais diferentes, vários clientes são atendidos à mesma hora.
+- O limite de marcações por dia é o **tempo livre** de cada profissional, não um número fixo.
 - O dono define:
   - horário de funcionamento por dia da semana (ex.: seg–sex 08:00–17:00);
   - pausas (ex.: almoço 12:00–13:00);
@@ -40,8 +63,13 @@ Na 1.ª versão, **cada conta tem um negócio** e **cada negócio tem uma única
 - Antecedência mínima de **1 hora** e máxima de **30 dias**.
 - Ao bloquear um dia que já tem marcações, o sistema avisa o dono para as remarcar.
 
-## 5. Marcação
+## 6. Marcação
 
+- Depois de escolher os serviços, o cliente escolhe **com quem**:
+  - **"Qualquer disponível"**: vê as horas em que pelo menos um profissional está livre, e o sistema atribui a marcação ao profissional com **menos minutos marcados nesse dia**. Em caso de empate, fica com o primeiro da ordem da equipa;
+  - **um profissional**: vê só as horas livres desse profissional.
+- Só aparecem os profissionais que fazem **todos** os serviços escolhidos. Com um só profissional, este passo não aparece.
+- A página da marcação e os emails dizem **quem vai atender**.
 - O cliente indica **nome, telefone e email** (todos obrigatórios) e, opcionalmente, observações.
 - Antes de confirmar, o cliente vê as **regras do negócio** (tolerância, multa, prazo de cancelamento) e tem de marcar **"Li e aceito as regras"**.
 - Cada telefone pode ter no máximo **2 marcações futuras ativas** no mesmo negócio.
@@ -55,14 +83,16 @@ Confirmada ──► Concluída
            └─► Não compareceu
 ```
 
-## 6. Cancelar e remarcar
+## 7. Cancelar e remarcar
 
 - O cliente pode cancelar ou remarcar pelo link até **2 horas antes**.
 - Depois desse prazo, só o dono pode alterar.
 - **Remarcar** mantém a **mesma marcação** (mesmo código e mesmo link): só mudam o dia e a hora. O novo horário tem de estar livre e respeitar as mesmas regras (antecedência mínima, limite de dias). O dono e o cliente recebem email.
+  - Se o cliente escolheu um profissional, continua com esse profissional. Se escolheu "Qualquer disponível", o sistema pode atribuir outro.
+- **Trocar profissional** (só o dono): passa a marcação para outro profissional que faça os serviços e esteja livre a essa hora. O dia e a hora mantêm-se, e o cliente recebe um email.
 - **Cancelamento pelo dono**: o cliente **não é penalizado** e recebe um email com o link para escolher outro horário.
 
-## 7. Chegada e atrasos
+## 8. Chegada e atrasos
 
 - Quando o cliente chega, o dono carrega em **"Cliente chegou"**; o sistema regista a hora exata.
 - **Atraso = hora de chegada − hora marcada.**
@@ -78,7 +108,7 @@ Confirmada ──► Concluída
 - Se o cliente avisou do atraso com antecedência, isso fica visível para ajudar o dono a decidir.
 - Tudo fica registado (hora de chegada, minutos de atraso, multa aplicada ou perdoada).
 
-## 8. Faltas
+## 9. Faltas
 
 - Falta = o cliente não aparece e a tolerância passa. O sistema sugere e o dono marca **"Não compareceu"**.
 - **Não há multa por falta** (o pagamento é presencial; não há como cobrar).
@@ -88,14 +118,17 @@ Confirmada ──► Concluída
 - No ecrã **Clientes**, o dono pode **desbloquear** (as faltas voltam a zero) ou **bloquear manualmente** alguém que não quer que marque online.
 - Um cliente bloqueado pode sempre ser marcado ao balcão.
 - O cliente que aparece noutro dia não tem marcação válida: a original fica como falta e, havendo vaga, o dono regista uma **marcação ao balcão**.
+- Na **marcação ao balcão**:
+  - o dono escolhe o profissional, ou deixa o sistema escolher quem está livre;
+  - pode marcar fora do horário, mas nunca por cima de outra marcação do mesmo profissional.
 
-## 9. Pagamento
+## 10. Pagamento
 
 - **Presencial, depois do atendimento** (dinheiro, TPA ou transferência).
 - A app **não recebe dinheiro**: o dono regista **"Pago"**, o **método** e o **valor final** (serviços + multa, se houver).
 - Pagamento online (ex.: Multicaixa Express) é uma **melhoria futura**.
 
-## 10. Mensagens e avisos
+## 11. Mensagens e avisos
 
 - **Aviso geral do negócio**: mostrado na página pública (ex.: "Hoje fechamos às 15h").
 - **Mensagens por marcação**, nos dois sentidos:
@@ -104,19 +137,20 @@ Confirmada ──► Concluída
 - O cliente recebe as mensagens por email e vê-as na página da marcação; o dono vê-as no painel com alerta.
 - Não é um chat completo: são mensagens curtas ligadas a cada marcação.
 
-## 11. Notificações (email)
+## 12. Notificações (email)
 
 - Confirmação da marcação (cliente) e nova marcação (dono).
 - Cancelamento ou remarcação (para a outra parte).
+- Troca de profissional (para o cliente).
 - Lembrete no dia anterior: o comando `bookings:send-reminders` corre de hora a hora (08:00–20:00) e cada marcação recebe **um só** lembrete.
 - Mensagens novas (para a outra parte).
 - Aviso de falta, com o número de faltas e o limite.
 - Marcações ao balcão sem email não recebem nada.
 - Uma falha no envio de email **nunca impede** a marcação: o erro fica registado no log.
 
-## 12. Fora da 1.ª versão (melhorias futuras)
+## 13. Melhorias futuras
 
-- Vários funcionários por negócio, cada um com a sua agenda.
+- Contas de profissional, reclamações privadas, vagas e perfis: ver as fases 2 e 3 em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
 - Envio de emails em fila (queue) em vez de no momento do pedido.

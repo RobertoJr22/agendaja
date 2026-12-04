@@ -40,7 +40,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         $view->title('Marcação '.$this->booking->code);
     }
 
-    /** O cliente pode cancelar ou remarcar até ao prazo definido pelo negócio (REGRAS.md §6). */
+    /** O cliente pode cancelar ou remarcar até ao prazo definido pelo negócio (REGRAS.md §7). */
     public function canCancel(): bool
     {
         return app(ManageBooking::class)->customerCanChange($this->booking);

@@ -11,7 +11,7 @@ use App\Support\Notify;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Mensagens curtas ligadas a uma marcação (REGRAS.md §10). Não é um chat completo.
+ * Mensagens curtas ligadas a uma marcação (REGRAS.md §11). Não é um chat completo.
  */
 class SendBookingMessage
 {
