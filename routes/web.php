@@ -27,3 +27,13 @@ Route::middleware(['auth'])->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+// ── Páginas públicas (clientes, sem conta) ─────────────────────────
+// Ficam no fim para que as rotas acima tenham prioridade sobre /{negócio}.
+Volt::route('marcacao/{token}', 'booking.show')
+    ->where('token', '[A-Za-z0-9]{48}')
+    ->name('booking.show');
+
+Volt::route('{business}', 'booking.create')
+    ->where('business', '[a-z0-9][a-z0-9-]*')
+    ->name('booking.public');

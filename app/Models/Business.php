@@ -98,6 +98,48 @@ class Business extends Model
         'reset-password', 'verify-email', 'confirm-password', 'livewire', 'flux', 'build', 'storage',
     ];
 
+    /**
+     * As regras em frases simples, como o cliente as vê antes de confirmar.
+     *
+     * @return array<int, array{icon: string, text: string, highlight?: bool}>
+     */
+    public function publicRules(?float $bookingTotal = null): array
+    {
+        $rules = [];
+
+        $rules[] = ['icon' => 'clock', 'text' => $this->tolerance_minutes > 0
+            ? "Tolerância de {$this->tolerance_minutes} min para atrasos. Atrasos podem encurtar o atendimento."
+            : 'Sem tolerância para atrasos. Atrasos podem encurtar o atendimento.'];
+
+        if ($this->late_fee_enabled && $this->late_fee_value) {
+            $fee = $this->late_fee_type === LateFeeType::Percent
+                ? rtrim(rtrim(number_format((float) $this->late_fee_value, 2, ',', ''), '0'), ',').'% do valor'
+                : format_kz($this->late_fee_value);
+
+            if ($bookingTotal !== null && $this->late_fee_type === LateFeeType::Percent) {
+                $fee .= ' ('.format_kz(round($bookingTotal * (float) $this->late_fee_value / 100, 2)).')';
+            }
+
+            $rules[] = ['icon' => 'exclamation-triangle', 'highlight' => true,
+                'text' => "Atrasos superiores a {$this->tolerance_minutes} min têm multa de {$fee}."];
+        }
+
+        $deadline = $this->cancel_deadline_minutes;
+        $plural = fn (int $n, string $one, string $many) => $n.' '.($n === 1 ? $one : $many);
+
+        $rules[] = ['icon' => 'x-circle', 'text' => match (true) {
+            $deadline === 0 => 'Pode cancelar a qualquer momento.',
+            $deadline % 1440 === 0 => 'Pode cancelar até '.$plural($deadline / 1440, 'dia', 'dias').' antes.',
+            $deadline % 60 === 0 => 'Pode cancelar até '.$plural($deadline / 60, 'hora', 'horas').' antes.',
+            default => "Pode cancelar até {$deadline} min antes.",
+        }];
+
+        $rules[] = ['icon' => 'user-minus', 'text' => "Após {$this->no_show_block_threshold} faltas sem aviso, deixa de poder marcar online."];
+        $rules[] = ['icon' => 'banknotes', 'text' => 'O pagamento é feito no local, depois do atendimento.'];
+
+        return $rules;
+    }
+
     /** Multa sugerida para um atraso, ou 0 se não se aplica. */
     public function lateFeeFor(int $lateMinutes, float $bookingTotal): float
     {

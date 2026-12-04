@@ -1,0 +1,130 @@
+<?php
+
+namespace Tests\Feature\Booking;
+
+use App\Enums\BookingStatus;
+use App\Models\Booking;
+use App\Models\Business;
+use App\Models\Service;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Volt\Volt;
+use Tests\TestCase;
+
+class PublicBookingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Business $business;
+    private Service $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        CarbonImmutable::setTestNow('2026-12-04 10:00:00'); // sexta
+        Carbon::setTestNow('2026-12-04 10:00:00');
+
+        $this->business = Business::factory()->create(['slug' => 'barbearia-kilamba', 'notice' => 'Hoje fechamos às 15h']);
+        $this->business->workingHours()->create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '12:00']);
+        $this->service = Service::factory()->for($this->business)->create(['name' => 'Corte simples', 'duration_minutes' => 30, 'price' => 3000]);
+    }
+
+    public function test_public_page_shows_business_services_and_notice(): void
+    {
+        $this->get('/barbearia-kilamba')
+            ->assertOk()
+            ->assertSee($this->business->name)
+            ->assertSee('Corte simples')
+            ->assertSee('Hoje fechamos às 15h');
+    }
+
+    public function test_unknown_business_returns_404(): void
+    {
+        $this->get('/nao-existe')->assertNotFound();
+    }
+
+    public function test_full_booking_flow(): void
+    {
+        $component = Volt::test('booking.create', ['business' => $this->business])
+            ->call('goToSchedule')
+            ->assertHasErrors('services')
+            ->call('toggleService', $this->service->id)
+            ->call('goToSchedule')
+            ->assertSet('step', 2)
+            ->assertSet('date', '2026-12-07') // primeira segunda-feira com vagas
+            ->call('selectTime', '09:00')
+            ->call('goToDetails')
+            ->assertSet('step', 3)
+            ->set('name', 'João Manuel')
+            ->set('phone', '923 111 222')
+            ->set('email', 'joao@exemplo.test')
+            ->call('confirm')
+            ->assertHasErrors('accept')
+            ->set('accept', true)
+            ->call('confirm')
+            ->assertHasNoErrors();
+
+        $booking = Booking::sole();
+        $component->assertRedirect(route('booking.show', ['token' => $booking->manage_token, 'nova' => 1]));
+        $this->assertSame('2026-12-07 09:00', $booking->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_slot_taken_meanwhile_sends_customer_back_to_schedule(): void
+    {
+        $component = Volt::test('booking.create', ['business' => $this->business])
+            ->call('toggleService', $this->service->id)
+            ->call('goToSchedule')
+            ->call('selectTime', '09:00')
+            ->call('goToDetails');
+
+        // Outra pessoa marca o mesmo horário entretanto.
+        (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+            ['name' => 'Outra', 'phone' => '924000000', 'email' => 'o@o.test'], true);
+
+        $component->set('name', 'João')->set('phone', '923111222')->set('email', 'j@j.test')->set('accept', true)
+            ->call('confirm')
+            ->assertHasErrors('slot')
+            ->assertSet('step', 2)
+            ->assertSet('time', null);
+
+        $this->assertSame(1, Booking::count());
+    }
+
+    public function test_confirmation_page_and_cancellation(): void
+    {
+        $booking = (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+            ['name' => 'João', 'phone' => '923111222', 'email' => 'j@j.test'], true);
+
+        $this->get(route('booking.show', $booking->manage_token))
+            ->assertOk()
+            ->assertSee($booking->code)
+            ->assertSee('3.000 Kz');
+
+        Volt::test('booking.show', ['token' => $booking->manage_token])
+            ->call('cancel')
+            ->assertHasNoErrors();
+
+        $this->assertSame(BookingStatus::Cancelled, $booking->fresh()->status);
+    }
+
+    public function test_cannot_cancel_after_deadline(): void
+    {
+        $booking = (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+            ['name' => 'João', 'phone' => '923111222', 'email' => 'j@j.test'], true);
+
+        Carbon::setTestNow('2026-12-07 07:30:00'); // 1h30 antes; prazo é 2h
+
+        Volt::test('booking.show', ['token' => $booking->manage_token])
+            ->call('cancel')
+            ->assertHasErrors('cancel');
+
+        $this->assertSame(BookingStatus::Confirmed, $booking->fresh()->status);
+    }
+
+    public function test_invalid_token_returns_404(): void
+    {
+        $this->get('/marcacao/'.str_repeat('a', 48))->assertNotFound();
+    }
+}
