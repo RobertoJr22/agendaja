@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\BookingStatus;
+use App\Enums\Party;
+use App\Enums\PaymentMethod;
+use App\Models\Booking;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Ações do dono sobre uma marcação (REGRAS.md §7, §8 e §9).
+ * Nenhuma ação é automática: o sistema sugere, o dono decide.
+ */
+class ManageBooking
+{
+    /** "Cliente chegou": regista a hora, o atraso e a multa sugerida. */
+    public function arrive(Booking $booking): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se pode registar a chegada de marcações confirmadas.');
+
+        if ($booking->arrived_at) {
+            throw ValidationException::withMessages(['booking' => 'A chegada já foi registada.']);
+        }
+
+        $arrivedAt = now()->second(0);
+        $late = max(0, (int) $booking->starts_at->diffInMinutes($arrivedAt, false));
+
+        $booking->update([
+            'arrived_at' => $arrivedAt,
+            'late_minutes' => $late,
+            'late_fee' => $booking->business->lateFeeFor($late, (float) $booking->total_price),
+            'late_fee_waived' => false,
+        ]);
+
+        return $booking;
+    }
+
+    /** Perdoar (ou voltar a aplicar) a multa sugerida. */
+    public function setFeeWaived(Booking $booking, bool $waived): Booking
+    {
+        if ((float) $booking->late_fee <= 0) {
+            throw ValidationException::withMessages(['booking' => 'Esta marcação não tem multa.']);
+        }
+
+        if ($booking->paid_at) {
+            throw ValidationException::withMessages(['booking' => 'O pagamento já foi registado.']);
+        }
+
+        $booking->update(['late_fee_waived' => $waived]);
+
+        return $booking;
+    }
+
+    /** Concluir o atendimento e registar o pagamento feito no local. */
+    public function complete(Booking $booking, PaymentMethod $method, ?float $amount = null): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem concluir marcações confirmadas.');
+
+        if ($amount !== null && $amount < 0) {
+            throw ValidationException::withMessages(['amount' => 'O valor não pode ser negativo.']);
+        }
+
+        $booking->update([
+            'status' => BookingStatus::Completed,
+            'arrived_at' => $booking->arrived_at ?? $booking->starts_at,
+            'late_minutes' => $booking->late_minutes ?? 0,
+            'paid_at' => now(),
+            'payment_method' => $method,
+            'amount_paid' => $amount ?? $booking->amountDue(),
+        ]);
+
+        return $booking;
+    }
+
+    /** Pode ser marcada como falta? Só depois de passar a tolerância e se o cliente não chegou. */
+    public function canMarkNoShow(Booking $booking): bool
+    {
+        return $booking->status === BookingStatus::Confirmed
+            && ! $booking->arrived_at
+            && now()->gt($booking->starts_at->copy()->addMinutes($booking->business->tolerance_minutes));
+    }
+
+    /** "Não compareceu": conta a falta e bloqueia o cliente ao atingir o limite. */
+    public function markNoShow(Booking $booking): Booking
+    {
+        if (! $this->canMarkNoShow($booking)) {
+            throw ValidationException::withMessages([
+                'booking' => 'Só pode marcar falta depois de passar a tolerância, e se o cliente não chegou.',
+            ]);
+        }
+
+        DB::transaction(function () use ($booking) {
+            $booking->update(['status' => BookingStatus::NoShow]);
+
+            $customer = $booking->customer()->lockForUpdate()->first();
+            $customer->no_show_count++;
+
+            if ($customer->no_show_count >= $booking->business->no_show_block_threshold) {
+                $customer->is_blocked = true;
+            }
+
+            $customer->save();
+        });
+
+        return $booking;
+    }
+
+    /** Cancelamento pelo dono: o cliente não é penalizado (REGRAS.md §6). */
+    public function cancelByOwner(Booking $booking): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem cancelar marcações confirmadas.');
+
+        $booking->update([
+            'status' => BookingStatus::Cancelled,
+            'cancelled_by' => Party::Owner,
+            'cancelled_at' => now(),
+        ]);
+
+        return $booking;
+    }
+
+    private function ensureStatus(Booking $booking, BookingStatus $expected, string $message): void
+    {
+        if ($booking->status !== $expected) {
+            throw ValidationException::withMessages(['booking' => $message]);
+        }
+    }
+}

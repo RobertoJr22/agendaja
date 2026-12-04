@@ -112,7 +112,7 @@ class CreateBooking
         return '+'.$digits;
     }
 
-    private static function uniqueCode(): string
+    public static function uniqueCode(): string
     {
         do {
             $code = 'AJ-'.random_int(1000, 999999);

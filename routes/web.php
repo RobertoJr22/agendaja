@@ -14,6 +14,7 @@ Route::middleware(['auth'])->group(function () {
     // Área do dono (exige negócio criado)
     Route::middleware(['verified', 'business'])->group(function () {
         Route::view('dashboard', 'dashboard')->name('dashboard');
+        Volt::route('marcacoes', 'bookings.index')->name('bookings.index');
         Volt::route('servicos', 'services.index')->name('services.index');
         Volt::route('horarios', 'schedule.index')->name('schedule.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');

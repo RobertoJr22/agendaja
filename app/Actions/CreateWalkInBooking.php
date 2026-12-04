@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\BookingStatus;
+use App\Models\Booking;
+use App\Models\Business;
+use App\Services\Availability;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Marcação registada pelo dono (ao balcão ou por telefone) — REGRAS.md §8.
+ *
+ * Diferenças para a marcação online: sem antecedência mínima, sem limite de
+ * marcações ativas, cliente bloqueado pode ser atendido, email opcional e
+ * pode ser fora do horário. Continua proibido sobrepor outra marcação.
+ */
+class CreateWalkInBooking
+{
+    /**
+     * @param  array<int>  $serviceIds
+     * @param  array{name: string, phone: string, email?: ?string, notes?: ?string}  $customerData
+     */
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData): Booking
+    {
+        $services = $business->services()->whereIn('id', $serviceIds)->get();
+
+        if ($services->isEmpty() || $services->count() !== count(array_unique($serviceIds))) {
+            throw ValidationException::withMessages(['services' => 'Escolha pelo menos um serviço.']);
+        }
+
+        $duration = (int) $services->sum('duration_minutes');
+        $startsAt = $startsAt->second(0);
+        $endsAt = $startsAt->addMinutes($duration);
+        $occupiedUntil = $endsAt->addMinutes($business->buffer_minutes);
+
+        return DB::transaction(function () use ($business, $services, $startsAt, $endsAt, $occupiedUntil, $customerData) {
+            $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+
+            if ((new Availability($business))->conflictsWithBookings($startsAt, $occupiedUntil)) {
+                throw ValidationException::withMessages(['slot' => 'Já existe uma marcação nesse horário.']);
+            }
+
+            $customer = $business->customers()->firstOrNew(['phone' => CreateBooking::normalizePhone($customerData['phone'])]);
+            $customer->name = $customerData['name'];
+            $customer->email = ($customerData['email'] ?? null) ?: $customer->email;
+            $customer->save();
+
+            $booking = $business->bookings()->create([
+                'customer_id' => $customer->id,
+                'code' => CreateBooking::uniqueCode(),
+                'manage_token' => Str::random(48),
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'occupied_until' => $occupiedUntil,
+                'status' => BookingStatus::Confirmed,
+                'is_walk_in' => true,
+                'notes' => ($customerData['notes'] ?? null) ?: null,
+                'total_price' => $services->sum('price'),
+            ]);
+
+            $booking->items()->createMany($services->map(fn ($s) => [
+                'service_id' => $s->id,
+                'name' => $s->name,
+                'duration_minutes' => $s->duration_minutes,
+                'price' => $s->price,
+            ])->all());
+
+            return $booking;
+        });
+    }
+}

@@ -96,6 +96,20 @@ class Availability
             ->contains(fn (CarbonImmutable $slot) => $slot->equalTo($start));
     }
 
+    /**
+     * Para marcações feitas pelo dono: só verifica choques com outras marcações.
+     * O dono pode atender fora do horário ou numa folga, se assim decidir.
+     */
+    public function conflictsWithBookings(CarbonInterface $start, CarbonInterface $occupiedUntil, ?int $ignoreBookingId = null): bool
+    {
+        return $this->business->bookings()
+            ->occupying()
+            ->when($ignoreBookingId, fn ($q) => $q->whereKeyNot($ignoreBookingId))
+            ->where('starts_at', '<', $occupiedUntil)
+            ->where('occupied_until', '>', $start)
+            ->exists();
+    }
+
     /** Marcações e folgas que tocam no dia, como pares [início, fim). */
     private function busyIntervals(CarbonImmutable $day, ?int $ignoreBookingId): array
     {
