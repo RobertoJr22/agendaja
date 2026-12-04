@@ -73,14 +73,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header title="Log in to your account" description="Enter your email and password below to log in" />
+    <x-auth-header title="Entrar na sua conta" description="Gerir marcações, serviços e horários" />
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
 
     <form wire:submit="login" class="flex flex-col gap-6">
         <!-- Email Address -->
-        <flux:input wire:model="email" label="{{ __('Email address') }}" type="email" name="email" required autofocus autocomplete="email" placeholder="email@example.com" />
+        <flux:input wire:model="email" label="Email" type="email" name="email" required autofocus autocomplete="email" placeholder="nome@exemplo.com" />
 
         <!-- Password -->
         <div class="relative">
@@ -91,7 +91,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
                 name="password"
                 required
                 autocomplete="current-password"
-                placeholder="Password"
+                placeholder="Palavra-passe"
             />
 
             @if (Route::has('password.request'))
@@ -110,7 +110,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
     </form>
 
     <div class="space-x-1 text-center text-sm text-zinc-600 dark:text-zinc-400">
-        Don't have an account?
-        <x-text-link href="{{ route('register') }}">Sign up</x-text-link>
+        Ainda não tem conta?
+        <x-text-link href="{{ route('register') }}">Criar conta</x-text-link>
     </div>
 </div>

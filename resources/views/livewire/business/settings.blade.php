@@ -1,0 +1,217 @@
+<?php
+
+use App\Enums\LateFeeType;
+use App\Models\Business;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Title;
+use Livewire\Volt\Component;
+
+new #[Title('Negócio')] class extends Component {
+    // Dados
+    public string $name = '';
+    public string $slug = '';
+    public string $phone = '';
+    public string $address = '';
+    public string $description = '';
+    public string $notice = '';
+
+    // Agenda
+    public int|string $buffer_minutes = 0;
+    public int|string $min_notice_minutes = 60;
+    public int|string $max_days_ahead = 30;
+
+    // Regras
+    public int|string $cancel_deadline_minutes = 120;
+    public int|string $tolerance_minutes = 15;
+    public int|string $max_active_bookings_per_phone = 2;
+    public int|string $no_show_block_threshold = 3;
+
+    // Multa
+    public bool $late_fee_enabled = false;
+    public string $late_fee_type = 'percent';
+    public int|string|null $late_fee_value = 10;
+
+    public ?string $savedSection = null;
+
+    #[Computed]
+    public function business(): Business
+    {
+        return auth()->user()->business;
+    }
+
+    public function mount(): void
+    {
+        $b = $this->business;
+
+        $this->fill($b->only([
+            'name', 'slug', 'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
+            'cancel_deadline_minutes', 'tolerance_minutes', 'max_active_bookings_per_phone',
+            'no_show_block_threshold', 'late_fee_enabled',
+        ]));
+
+        $this->phone = (string) $b->phone;
+        $this->address = (string) $b->address;
+        $this->description = (string) $b->description;
+        $this->notice = (string) $b->notice;
+        $this->late_fee_type = $b->late_fee_type?->value ?? 'percent';
+        $this->late_fee_value = $b->late_fee_value !== null ? (float) $b->late_fee_value : 10;
+    }
+
+    public function updatedSlug(string $value): void
+    {
+        $this->slug = Str::slug($value);
+    }
+
+    public function saveInfo(): void
+    {
+        $validated = $this->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')->ignore($this->business->id)],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'notice' => ['nullable', 'string', 'max:280'],
+        ], [], ['name' => 'nome', 'slug' => 'link', 'phone' => 'telefone', 'address' => 'morada', 'description' => 'descrição', 'notice' => 'aviso']);
+
+        $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));
+        $this->savedSection = 'info';
+    }
+
+    public function saveRules(): void
+    {
+        $validated = $this->validate([
+            'buffer_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'min_notice_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
+            'max_days_ahead' => ['required', 'integer', 'min:1', 'max:365'],
+            'cancel_deadline_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
+            'tolerance_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'max_active_bookings_per_phone' => ['required', 'integer', 'min:1', 'max:20'],
+            'no_show_block_threshold' => ['required', 'integer', 'min:1', 'max:20'],
+            'late_fee_enabled' => ['boolean'],
+            'late_fee_type' => ['required_if:late_fee_enabled,true', Rule::enum(LateFeeType::class)],
+            'late_fee_value' => ['required_if:late_fee_enabled,true', 'nullable', 'numeric', 'min:0', $this->late_fee_type === 'percent' ? 'max:100' : 'max:1000000'],
+        ], [], [
+            'late_fee_value' => 'valor da multa',
+        ]);
+
+        $this->business->update($validated);
+        $this->savedSection = 'rules';
+    }
+}; ?>
+
+<div class="mx-auto w-full max-w-3xl">
+    <x-page-header title="Negócio" subtitle="Os dados que os clientes veem e as regras das marcações.">
+        <flux:button :href="url($slug)" target="_blank" variant="ghost" icon="arrow-top-right-on-square">Página pública</flux:button>
+    </x-page-header>
+
+    <div class="space-y-6">
+        {{-- Dados do negócio --}}
+        <form wire:submit="saveInfo" class="card space-y-6 p-5 sm:p-6 animate-fade-up">
+            <flux:heading size="lg" class="!font-bold">Dados do negócio</flux:heading>
+
+            <div class="grid gap-6 sm:grid-cols-2">
+                <flux:input wire:model="name" label="Nome" required />
+                <flux:field>
+                    <flux:label>Link</flux:label>
+                    <flux:input.group>
+                        <flux:input.group.prefix>/</flux:input.group.prefix>
+                        <flux:input wire:model.blur="slug" />
+                    </flux:input.group>
+                    <flux:error name="slug" />
+                </flux:field>
+                <flux:input wire:model="phone" label="Telefone" type="tel" required />
+                <flux:input wire:model="address" label="Morada" />
+            </div>
+
+            <flux:textarea wire:model="description" label="Descrição" rows="2" />
+
+            <flux:field>
+                <flux:label>Aviso na página pública</flux:label>
+                <flux:textarea wire:model="notice" rows="2" placeholder="Ex.: Hoje fechamos às 15h por motivos de força maior." />
+                <flux:description>Aparece em destaque para quem abre a página de marcações. Deixe vazio para não mostrar.</flux:description>
+                <flux:error name="notice" />
+            </flux:field>
+
+            <x-form-actions :saved="$savedSection === 'info'" label="Guardar dados" />
+        </form>
+
+        {{-- Regras --}}
+        <form wire:submit="saveRules" class="card space-y-8 p-5 sm:p-6 animate-fade-up [animation-delay:80ms]">
+            <div>
+                <flux:heading size="lg" class="!font-bold">Regras das marcações</flux:heading>
+                <flux:text class="mt-1">Estas regras são mostradas ao cliente antes de confirmar a marcação.</flux:text>
+            </div>
+
+            <fieldset class="space-y-4">
+                <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Agenda</legend>
+                <div class="grid gap-6 sm:grid-cols-3">
+                    <flux:select wire:model="buffer_minutes" label="Intervalo entre marcações">
+                        @foreach ([0, 5, 10, 15, 20, 30] as $m)
+                            <flux:select.option :value="$m">{{ $m ? $m.' min' : 'Sem intervalo' }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:select wire:model="min_notice_minutes" label="Antecedência mínima">
+                        @foreach ([0 => 'Nenhuma', 30 => '30 min', 60 => '1 hora', 120 => '2 horas', 240 => '4 horas', 1440 => '1 dia'] as $m => $l)
+                            <flux:select.option :value="$m">{{ $l }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:select wire:model="max_days_ahead" label="Marcar até">
+                        @foreach ([7, 14, 30, 60, 90] as $d)
+                            <flux:select.option :value="$d">{{ $d }} dias antes</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
+            </fieldset>
+
+            <fieldset class="space-y-4">
+                <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Cancelamentos e faltas</legend>
+                <div class="grid gap-6 sm:grid-cols-3">
+                    <flux:select wire:model="cancel_deadline_minutes" label="Cancelar até">
+                        @foreach ([0 => 'A qualquer momento', 60 => '1 hora antes', 120 => '2 horas antes', 240 => '4 horas antes', 1440 => '1 dia antes'] as $m => $l)
+                            <flux:select.option :value="$m">{{ $l }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:input wire:model="max_active_bookings_per_phone" type="number" min="1" max="20" label="Marcações ativas por cliente" />
+                    <flux:input wire:model="no_show_block_threshold" type="number" min="1" max="20" label="Bloquear após (faltas)" />
+                </div>
+            </fieldset>
+
+            <fieldset class="space-y-4">
+                <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Atrasos</legend>
+                <div class="grid gap-6 sm:grid-cols-3">
+                    <flux:select wire:model.live="tolerance_minutes" label="Tolerância">
+                        @foreach ([0, 5, 10, 15, 20, 30] as $m)
+                            <flux:select.option :value="$m">{{ $m ? $m.' min' : 'Sem tolerância' }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
+
+                <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                    <flux:switch wire:model.live="late_fee_enabled" label="Cobrar multa por atraso" description="Aplicada uma vez, quando o atraso passa a tolerância. Pode sempre perdoar caso a caso." />
+
+                    @if ($late_fee_enabled)
+                        <div class="mt-5 grid gap-6 sm:grid-cols-2 animate-fade-in">
+                            <flux:radio.group wire:model.live="late_fee_type" label="Tipo de multa" variant="segmented">
+                                <flux:radio value="percent" label="Percentagem" />
+                                <flux:radio value="fixed" label="Valor fixo" />
+                            </flux:radio.group>
+                            <flux:input wire:model.live.debounce.400ms="late_fee_value" type="number" min="0" step="{{ $late_fee_type === 'percent' ? 1 : 50 }}"
+                                label="{{ $late_fee_type === 'percent' ? 'Percentagem (%)' : 'Valor (Kz)' }}" />
+                        </div>
+
+                        @if ($late_fee_value)
+                            <div class="mt-4 flex gap-2 rounded-lg bg-highlight-400/10 p-3 text-sm text-highlight-600 dark:text-highlight-400 animate-fade-in">
+                                <flux:icon.exclamation-triangle variant="mini" class="shrink-0" />
+                                <span>O cliente vai ver: <strong>"Atrasos superiores a {{ $tolerance_minutes }} min têm multa de {{ $late_fee_type === 'percent' ? $late_fee_value.'% do valor' : format_kz($late_fee_value) }}."</strong></span>
+                            </div>
+                        @endif
+                    @endif
+                </div>
+            </fieldset>
+
+            <x-form-actions :saved="$savedSection === 'rules'" label="Guardar regras" />
+        </form>
+    </div>
+</div>

@@ -76,6 +76,28 @@ class Business extends Model
         return $this->hasMany(Booking::class);
     }
 
+    /** Horário inicial sugerido: seg–sex 08:00–12:00 e 13:00–17:00, sábado 08:00–13:00. */
+    public function createDefaultSchedule(): void
+    {
+        $rows = [];
+
+        foreach ([1, 2, 3, 4, 5] as $day) {
+            $rows[] = ['weekday' => $day, 'opens_at' => '08:00', 'closes_at' => '12:00'];
+            $rows[] = ['weekday' => $day, 'opens_at' => '13:00', 'closes_at' => '17:00'];
+        }
+
+        $rows[] = ['weekday' => 6, 'opens_at' => '08:00', 'closes_at' => '13:00'];
+
+        $this->workingHours()->createMany($rows);
+    }
+
+    /** Endereços que não podem ser usados como link de negócio. */
+    public const RESERVED_SLUGS = [
+        'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
+        'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
+        'reset-password', 'verify-email', 'confirm-password', 'livewire', 'flux', 'build', 'storage',
+    ];
+
     /** Multa sugerida para um atraso, ou 0 se não se aplica. */
     public function lateFeeFor(int $lateMinutes, float $bookingTotal): float
     {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Business;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -12,16 +13,23 @@ class DashboardTest extends TestCase
 
     public function test_guests_are_redirected_to_the_login_page(): void
     {
-        $response = $this->get('/dashboard');
-        $response->assertRedirect('/login');
+        $this->get('/dashboard')->assertRedirect('/login');
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard(): void
+    public function test_owners_without_a_business_are_sent_to_setup(): void
     {
-        $user = User::factory()->create();
-        $this->actingAs($user);
+        $this->actingAs(User::factory()->create());
 
-        $response = $this->get('/dashboard');
-        $response->assertStatus(200);
+        $this->get('/dashboard')->assertRedirect(route('business.setup'));
+    }
+
+    public function test_owners_with_a_business_can_visit_the_dashboard(): void
+    {
+        $business = Business::factory()->create();
+        $this->actingAs($business->owner);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Primeiros passos');
     }
 }
