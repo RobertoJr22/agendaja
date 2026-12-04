@@ -1,0 +1,145 @@
+@import 'tailwindcss';
+@import '../../vendor/livewire/flux/dist/flux.css';
+
+@source "../views";
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
+@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    /* ── Tipografia ─────────────────────────────────────────────── */
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* ── Cor da marca (verde-azulado) ───────────────────────────── */
+    --color-brand-50: #effefa;
+    --color-brand-100: #c8fff1;
+    --color-brand-200: #91fee4;
+    --color-brand-300: #52f5d4;
+    --color-brand-400: #1ee0bf;
+    --color-brand-500: #05c4a6;
+    --color-brand-600: #009e89;
+    --color-brand-700: #057e6f;
+    --color-brand-800: #0a645a;
+    --color-brand-900: #0d534b;
+    --color-brand-950: #003330;
+
+    /* Cor de destaque secundária (avisos, multas, pendentes) */
+    --color-highlight-400: #fbbf24;
+    --color-highlight-500: #f59e0b;
+    --color-highlight-600: #d97706;
+
+    /* ── Raios e sombras ────────────────────────────────────────── */
+    --radius-card: 1.25rem;
+    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.08);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 16px 40px -12px rgb(0 0 0 / 0.16);
+
+    /* ── Animações (curtas e discretas) ─────────────────────────── */
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --animate-fade-up: fade-up 0.45s var(--ease-smooth) both;
+    --animate-fade-in: fade-in 0.3s ease-out both;
+    --animate-scale-in: scale-in 0.35s var(--ease-smooth) both;
+    --animate-pop: pop 0.5s var(--ease-smooth) both;
+
+    @keyframes fade-up {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @keyframes scale-in {
+        from { opacity: 0; transform: scale(0.96); }
+        to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes pop {
+        0% { opacity: 0; transform: scale(0.6); }
+        60% { opacity: 1; transform: scale(1.08); }
+        100% { transform: scale(1); }
+    }
+
+    --color-zinc-50: #fafafa;
+    --color-zinc-100: #f5f5f5;
+    --color-zinc-200: #e5e5e5;
+    --color-zinc-300: #d4d4d4;
+    --color-zinc-400: #a3a3a3;
+    --color-zinc-500: #737373;
+    --color-zinc-600: #525252;
+    --color-zinc-700: #404040;
+    --color-zinc-800: #262626;
+    --color-zinc-900: #171717;
+    --color-zinc-950: #0a0a0a;
+
+    /* Cor de destaque usada pelos componentes Flux (botões, foco, links) */
+    --color-accent: var(--color-brand-600);
+    --color-accent-content: var(--color-brand-700);
+    --color-accent-foreground: var(--color-white);
+}
+
+@layer theme {
+    .dark {
+        --color-accent: var(--color-brand-400);
+        --color-accent-content: var(--color-brand-300);
+        --color-accent-foreground: var(--color-brand-950);
+    }
+}
+
+/* ── Componentes reutilizáveis ──────────────────────────────────── */
+@utility card {
+    @apply rounded-[var(--radius-card)] border border-zinc-200/80 bg-white shadow-[var(--shadow-soft)] dark:border-zinc-700/70 dark:bg-zinc-900;
+}
+
+@utility card-interactive {
+    @apply transition duration-200 ease-[var(--ease-smooth)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] active:translate-y-0 active:scale-[0.99];
+}
+
+/* Entrada em cascata: cada filho aparece ligeiramente depois do anterior */
+@utility stagger {
+    & > * { @apply animate-fade-up; }
+    & > *:nth-child(2) { animation-delay: 60ms; }
+    & > *:nth-child(3) { animation-delay: 120ms; }
+    & > *:nth-child(4) { animation-delay: 180ms; }
+    & > *:nth-child(5) { animation-delay: 240ms; }
+    & > *:nth-child(n + 6) { animation-delay: 300ms; }
+}
+
+/* Respeita quem desligou as animações no sistema */
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+@layer base {
+
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-gray-200, currentColor);
+    }
+}
+
+[data-flux-field] {
+    @apply grid gap-2;
+}
+
+[data-flux-label] {
+    @apply  !mb-0 !leading-tight;
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
+}
+
+/* \[:where(&)\]:size-4 {
+    @apply size-4;
+} */
