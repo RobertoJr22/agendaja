@@ -12,6 +12,18 @@
         @endforeach
     </ul>
 
+    @if ($showStaff ?? false)
+        <div class="mb-2 flex items-center gap-2 text-sm animate-fade-in">
+            @if ($staff)
+                <span class="flex size-6 items-center justify-center rounded-full text-[10px] font-bold text-white {{ $staff->colorClasses() }}">{{ $staff->initials() }}</span>
+                <span>Com <strong>{{ $staff->name }}</strong></span>
+            @else
+                <span class="flex size-6 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800"><flux:icon.sparkles variant="micro" class="size-3.5" /></span>
+                <span class="text-zinc-600 dark:text-zinc-400">Qualquer profissional disponível</span>
+            @endif
+        </div>
+    @endif
+
     @if ($time)
         <div class="mb-4 flex items-center gap-2 rounded-xl bg-brand-50 p-3 text-sm font-medium text-brand-800 animate-fade-in dark:bg-brand-950/60 dark:text-brand-200">
             <flux:icon.calendar-days variant="mini" />

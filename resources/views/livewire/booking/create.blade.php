@@ -18,6 +18,9 @@ new #[Layout('components.layouts.public')] class extends Component {
     /** @var array<int> */
     public array $selected = [];
 
+    /** Profissional escolhido; null = "Qualquer disponível". */
+    public ?int $staffId = null;
+
     public ?string $date = null;
     public ?string $time = null;
 
@@ -63,6 +66,19 @@ new #[Layout('components.layouts.public')] class extends Component {
         return (float) $this->chosen->sum('price');
     }
 
+    /** Profissionais que fazem todos os serviços escolhidos. */
+    #[Computed]
+    public function staffOptions()
+    {
+        return $this->business->eligibleStaff($this->selected);
+    }
+
+    #[Computed]
+    public function chosenStaff()
+    {
+        return $this->staffId ? $this->staffOptions->firstWhere('id', $this->staffId) : null;
+    }
+
     /** Dias que se podem escolher, com indicação de aberto/fechado. */
     #[Computed]
     public function days(): array
@@ -87,8 +103,10 @@ new #[Layout('components.layouts.public')] class extends Component {
             return [];
         }
 
+        $staff = $this->chosenStaff ? [$this->chosenStaff] : $this->staffOptions;
+
         return (new Availability($this->business))
-            ->slotsFor(CarbonImmutable::parse($this->date), $this->duration)
+            ->slotsFor(CarbonImmutable::parse($this->date), $this->duration, staff: $staff)
             ->groupBy(fn ($slot) => match (true) {
                 $slot->hour < 12 => 'Manhã',
                 $slot->hour < 18 => 'Tarde',
@@ -108,12 +126,35 @@ new #[Layout('components.layouts.public')] class extends Component {
 
         // Mudou a duração: o horário escolhido pode já não servir.
         $this->time = null;
+        unset($this->staffOptions, $this->chosenStaff);
+
+        // O profissional escolhido pode não fazer o novo serviço.
+        if ($this->staffId && ! $this->chosenStaff) {
+            $this->staffId = null;
+        }
+    }
+
+    public function selectStaff(?int $id): void
+    {
+        $this->staffId = $id && $this->staffOptions->contains('id', $id) ? $id : null;
+        $this->time = null;
+        unset($this->chosenStaff, $this->availableTimes);
+
+        if (empty($this->availableTimes)) {
+            $this->selectFirstAvailableDay();
+        }
     }
 
     public function goToSchedule(): void
     {
         if (! $this->chosen->count()) {
             $this->addError('services', 'Escolha pelo menos um serviço.');
+
+            return;
+        }
+
+        if ($this->staffOptions->isEmpty()) {
+            $this->addError('services', 'Nenhum profissional faz todos estes serviços juntos. Marque-os em separado.');
 
             return;
         }
@@ -184,6 +225,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 CarbonImmutable::parse("{$this->date} {$this->time}"),
                 ['name' => $this->name, 'phone' => $this->phone, 'email' => $this->email, 'notes' => $this->notes],
                 $this->accept,
+                $this->staffId,
             );
         } catch (ValidationException $e) {
             // O horário pode ter sido ocupado por outra pessoa entretanto: volta à escolha de horário.
@@ -195,6 +237,13 @@ new #[Layout('components.layouts.public')] class extends Component {
 
             if (isset($e->errors()['services'])) {
                 $this->step = 1;
+            }
+
+            if (isset($e->errors()['staff'])) {
+                $this->step = 2;
+                $this->staffId = null;
+                $this->time = null;
+                unset($this->chosenStaff, $this->availableTimes);
             }
 
             throw $e;
@@ -318,6 +367,36 @@ new #[Layout('components.layouts.public')] class extends Component {
             {{-- PASSO 2: data e hora --}}
             @if ($step === 2)
                 <section wire:key="step-2" class="animate-scale-in">
+                    @if ($this->staffOptions->count() > 1)
+                        <h2 class="mb-3 text-lg font-bold">Com quem?</h2>
+                        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="radiogroup" aria-label="Profissional">
+                            <button type="button" wire:click="selectStaff(null)" role="radio" aria-checked="{{ $staffId === null ? 'true' : 'false' }}"
+                                @class([
+                                    'flex shrink-0 snap-start items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-semibold transition duration-200',
+                                    'border-brand-600 bg-brand-600 text-white shadow-[var(--shadow-lift)]' => $staffId === null,
+                                    'border-zinc-200 bg-white hover:border-brand-400 dark:border-zinc-700 dark:bg-zinc-900' => $staffId !== null,
+                                ])>
+                                <span @class(['flex size-7 items-center justify-center rounded-full', 'bg-white/20' => $staffId === null, 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800' => $staffId !== null])>
+                                    <flux:icon.sparkles variant="micro" />
+                                </span>
+                                Qualquer disponível
+                            </button>
+                            @foreach ($this->staffOptions as $member)
+                                @php($isOn = $staffId === $member->id)
+                                <button type="button" wire:key="staff-{{ $member->id }}" wire:click="selectStaff({{ $member->id }})" role="radio" aria-checked="{{ $isOn ? 'true' : 'false' }}"
+                                    @class([
+                                        'flex shrink-0 snap-start items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-semibold transition duration-200',
+                                        'border-brand-600 bg-brand-600 text-white shadow-[var(--shadow-lift)]' => $isOn,
+                                        'border-zinc-200 bg-white hover:border-brand-400 dark:border-zinc-700 dark:bg-zinc-900' => ! $isOn,
+                                    ])>
+                                    <span class="flex size-7 items-center justify-center rounded-full text-[11px] font-bold text-white {{ $member->colorClasses() }}">{{ $member->initials() }}</span>
+                                    {{ $member->name }}
+                                </button>
+                            @endforeach
+                        </div>
+                        <flux:error name="staff" class="-mt-3 mb-3" />
+                    @endif
+
                     <h2 class="mb-4 text-lg font-bold">Escolha o dia e a hora</h2>
 
                     <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="listbox" aria-label="Dias">
@@ -340,7 +419,7 @@ new #[Layout('components.layouts.public')] class extends Component {
 
                     <flux:error name="slot" class="mb-3" />
 
-                    <div wire:loading.class="opacity-50" wire:target="selectDate" class="transition-opacity">
+                    <div wire:loading.class="opacity-50" wire:target="selectDate, selectStaff" class="transition-opacity">
                         @forelse ($this->availableTimes as $period => $times)
                             <div wire:key="period-{{ $date }}-{{ $period }}" class="mb-5 animate-fade-in">
                                 <h3 class="mb-2 text-sm font-semibold text-zinc-500">{{ $period }}</h3>
@@ -404,7 +483,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         {{-- Resumo (fixo ao lado no computador, barra em baixo no telemóvel) --}}
         <aside class="lg:col-span-1">
             <div class="card hidden p-5 lg:sticky lg:top-6 lg:block animate-fade-up [animation-delay:120ms]">
-                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration])
+                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1])
             </div>
         </aside>
     </div>

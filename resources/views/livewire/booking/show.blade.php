@@ -31,7 +31,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     public function mount(string $token): void
     {
         $this->booking = Booking::where('manage_token', $token)
-            ->with(['business.owner', 'customer', 'items'])
+            ->with(['business.owner', 'customer', 'items', 'staffMember'])
             ->firstOrFail();
     }
 
@@ -112,7 +112,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         $duration = (int) $this->booking->items->sum('duration_minutes');
 
         return (new Availability($this->booking->business))
-            ->slotsFor(CarbonImmutable::parse($this->newDate), $duration, ignoreBookingId: $this->booking->id)
+            ->slotsFor(CarbonImmutable::parse($this->newDate), $duration, $this->booking->id, RescheduleBooking::candidateStaff($this->booking))
             ->reject(fn ($slot) => $slot->equalTo($this->booking->starts_at))
             ->map->format('H:i')
             ->values()
@@ -191,6 +191,17 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->starts_at->format('H:i') }} – {{ $booking->ends_at->format('H:i') }}</div>
                 </div>
             </div>
+
+            {{-- Com quem --}}
+            @if ($booking->staffMember && $business->staffMembers()->active()->count() > 1)
+                <div class="flex items-center gap-3 text-sm">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white {{ $booking->staffMember->colorClasses() }}">{{ $booking->staffMember->initials() }}</span>
+                    <div>
+                        <div class="text-zinc-500">Vai ser atendido por</div>
+                        <div class="font-semibold">{{ $booking->staffMember->name }}</div>
+                    </div>
+                </div>
+            @endif
 
             {{-- Onde --}}
             <div class="flex gap-3 text-sm">

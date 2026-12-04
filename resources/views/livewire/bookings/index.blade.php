@@ -7,6 +7,7 @@ use App\Enums\BookingStatus;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
+use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -17,6 +18,13 @@ use Livewire\Volt\Component;
 new #[Title('Marcações')] class extends Component {
     #[Url(as: 'dia')]
     public string $date = '';
+
+    /** Filtro da agenda por profissional ('' = todos). */
+    #[Url(as: 'prof')]
+    public string $staffFilter = '';
+
+    // Trocar profissional
+    public ?int $changingId = null;
 
     // Concluir / pagamento
     public ?int $payingId = null;
@@ -34,6 +42,7 @@ new #[Title('Marcações')] class extends Component {
     public string $wiPhone = '';
     public string $wiEmail = '';
     public string $wiNotes = '';
+    public string $wiStaff = '';
 
     public function mount(): void
     {
@@ -58,9 +67,10 @@ new #[Title('Marcações')] class extends Component {
     public function bookings()
     {
         return $this->business->bookings()
-            ->with(['customer', 'items', 'messages', 'business'])
+            ->with(['customer', 'items', 'messages', 'business', 'staffMember'])
             ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender', Party::Customer)->whereNull('read_at')])
             ->whereDate('starts_at', $this->date)
+            ->when($this->staffFilter !== '', fn ($q) => $q->where('staff_member_id', (int) $this->staffFilter))
             ->orderBy('starts_at')
             ->get();
     }
@@ -95,6 +105,7 @@ new #[Title('Marcações')] class extends Component {
     {
         $start = $this->day->startOfWeek();
         $counts = $this->business->bookings()->occupying()
+            ->when($this->staffFilter !== '', fn ($q) => $q->where('staff_member_id', (int) $this->staffFilter))
             ->whereBetween('starts_at', [$start, $start->endOfWeek()])
             ->get(['starts_at'])
             ->countBy(fn ($b) => $b->starts_at->toDateString());
@@ -115,6 +126,90 @@ new #[Title('Marcações')] class extends Component {
             'expected' => $active->sum(fn ($b) => $b->amountDue()),
             'received' => $this->bookings->where('status', BookingStatus::Completed)->sum('amount_paid'),
         ];
+    }
+
+    /** Equipa (ativos primeiro), com o número de marcações do dia. */
+    #[Computed]
+    public function staff()
+    {
+        return $this->business->staffMembers()
+            ->withCount(['bookings as day_count' => fn ($q) => $q->occupying()->whereDate('starts_at', $this->date)])
+            ->orderByDesc('is_active')
+            ->ordered()
+            ->get();
+    }
+
+    #[Computed]
+    public function hasTeam(): bool
+    {
+        return $this->staff->where('is_active', true)->count() > 1;
+    }
+
+    public function filterStaff(string $id): void
+    {
+        $this->staffFilter = $this->staff->contains('id', (int) $id) ? $id : '';
+        $this->refreshLists();
+    }
+
+    // ── Trocar profissional ─────────────────────────────────────────
+
+    #[Computed]
+    public function changing(): ?Booking
+    {
+        return $this->changingId ? $this->find($this->changingId)->load(['items', 'staffMember']) : null;
+    }
+
+    /** Para cada profissional ativo: pode ficar com a marcação? Se não, porquê. */
+    #[Computed]
+    public function changeOptions(): array
+    {
+        $booking = $this->changing;
+
+        if (! $booking) {
+            return [];
+        }
+
+        $availability = new Availability($this->business);
+        $serviceIds = $booking->serviceIds();
+
+        return $this->business->staffMembers()->active()->ordered()->with('services:id')->get()
+            ->map(function ($member) use ($booking, $availability, $serviceIds) {
+                $reason = match (true) {
+                    $member->id === $booking->staff_member_id => 'Atual',
+                    count(array_diff($serviceIds, $member->services->pluck('id')->all())) > 0 => 'Não faz este serviço',
+                    ! $availability->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id) => 'Ocupado ou fora do horário',
+                    default => null,
+                };
+
+                return ['member' => $member, 'reason' => $reason];
+            })->all();
+    }
+
+    public function openChangeStaff(int $id): void
+    {
+        $this->changingId = $this->find($id)->id;
+        unset($this->changing, $this->changeOptions);
+        $this->resetValidation();
+        Flux::modal('change-staff')->show();
+    }
+
+    public function changeStaff(int $staffId, ManageBooking $manage): void
+    {
+        $member = $this->business->staffMembers()->findOrFail($staffId);
+
+        try {
+            $manage->changeStaff($this->find($this->changingId), $member);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('staff', $e->errors()['staff'][0] ?? 'Não foi possível trocar.');
+            unset($this->changeOptions);
+
+            return;
+        }
+
+        Flux::modal('change-staff')->close();
+        Flux::toast(variant: 'success', text: "Marcação passada para {$member->name}.");
+        $this->changingId = null;
+        $this->refreshLists();
     }
 
     #[Computed]
@@ -196,6 +291,7 @@ new #[Title('Marcações')] class extends Component {
     public function openWalkIn(): void
     {
         $this->reset(['wiServices', 'wiName', 'wiPhone', 'wiEmail', 'wiNotes']);
+        $this->wiStaff = $this->staffFilter;
         $this->wiDate = $this->date;
         $this->wiTime = $this->day->isToday()
             ? now()->addMinutes(15 - now()->minute % 15)->format('H:i')
@@ -214,6 +310,7 @@ new #[Title('Marcações')] class extends Component {
             'wiPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'wiEmail' => ['nullable', 'email'],
             'wiNotes' => ['nullable', 'string', 'max:500'],
+            'wiStaff' => ['nullable', 'integer'],
         ], [], [
             'wiServices' => 'serviços', 'wiDate' => 'data', 'wiTime' => 'hora',
             'wiName' => 'nome', 'wiPhone' => 'telefone', 'wiEmail' => 'email',
@@ -222,11 +319,12 @@ new #[Title('Marcações')] class extends Component {
         try {
             $action->handle($this->business, array_map('intval', $this->wiServices),
                 CarbonImmutable::parse("{$this->wiDate} {$this->wiTime}"),
-                ['name' => $this->wiName, 'phone' => $this->wiPhone, 'email' => $this->wiEmail, 'notes' => $this->wiNotes]);
+                ['name' => $this->wiName, 'phone' => $this->wiPhone, 'email' => $this->wiEmail, 'notes' => $this->wiNotes],
+                $this->wiStaff !== '' ? (int) $this->wiStaff : null);
         } catch (\Illuminate\Validation\ValidationException $e) {
             // Mostra o erro junto ao campo certo do formulário.
             foreach ($e->errors() as $key => $messages) {
-                $this->addError($key === 'slot' ? 'wiTime' : 'wiServices', $messages[0]);
+                $this->addError(match ($key) { 'slot' => 'wiTime', 'staff' => 'wiStaff', default => 'wiServices' }, $messages[0]);
             }
 
             return;
@@ -246,7 +344,7 @@ new #[Title('Marcações')] class extends Component {
 
     private function refreshLists(): void
     {
-        unset($this->bookings, $this->week, $this->stats, $this->day);
+        unset($this->bookings, $this->week, $this->stats, $this->day, $this->staff);
     }
 }; ?>
 
@@ -300,6 +398,32 @@ new #[Title('Marcações')] class extends Component {
             </div>
         @endunless
     </div>
+
+    {{-- Filtro por profissional --}}
+    @if ($this->hasTeam)
+        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 animate-fade-up" role="radiogroup" aria-label="Profissional">
+            <button type="button" wire:click="filterStaff('')" role="radio" aria-checked="{{ $staffFilter === '' ? 'true' : 'false' }}"
+                @class([
+                    'shrink-0 snap-start rounded-full border px-4 py-1.5 text-sm font-semibold transition duration-200',
+                    'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' => $staffFilter === '',
+                    'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900' => $staffFilter !== '',
+                ])>Todos</button>
+            @foreach ($this->staff as $member)
+                @continue(! $member->is_active && ! $member->day_count)
+                @php $isOn = $staffFilter === (string) $member->id; @endphp
+                <button type="button" wire:key="sf-{{ $member->id }}" wire:click="filterStaff('{{ $member->id }}')" role="radio" aria-checked="{{ $isOn ? 'true' : 'false' }}"
+                    @class([
+                        'flex shrink-0 snap-start items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-semibold transition duration-200',
+                        'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900' => $isOn,
+                        'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900' => ! $isOn,
+                    ])>
+                    <span class="flex size-6 items-center justify-center rounded-full text-[10px] font-bold text-white {{ $member->colorClasses() }}">{{ $member->initials() }}</span>
+                    {{ $member->firstName() }}
+                    <span @class(['tabular-nums text-xs', 'opacity-70' => $isOn, 'text-zinc-400' => ! $isOn])>{{ $member->day_count }}</span>
+                </button>
+            @endforeach
+        </div>
+    @endif
 
     {{-- Números do dia --}}
     <div class="mb-6 grid grid-cols-3 gap-3 text-center sm:text-left">
@@ -356,6 +480,14 @@ new #[Title('Marcações')] class extends Component {
                         <a href="https://wa.me/{{ $wa }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 hover:text-brand-600"><flux:icon.chat-bubble-left-right variant="micro" /> WhatsApp</a>
                         <span>{{ $booking->code }}</span>
                     </div>
+
+                    @if ($this->hasTeam && $booking->staffMember)
+                        <div class="mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset {{ $booking->staffMember->colorClasses('soft') }}">
+                            <span class="size-1.5 rounded-full {{ $booking->staffMember->colorClasses() }}"></span>
+                            {{ $booking->staffMember->name }}
+                            @if ($booking->staff_requested) <span class="font-normal opacity-70">· escolhido pelo cliente</span> @endif
+                        </div>
+                    @endif
 
                     <div class="mt-2 text-sm">
                         {{ $booking->items->pluck('name')->join(' + ') }}
@@ -429,6 +561,9 @@ new #[Title('Marcações')] class extends Component {
                             <flux:menu>
                                 @if (! $booking->arrived_at)
                                     <flux:menu.item icon="banknotes" wire:click="openPayment({{ $booking->id }})">Concluir e registar pagamento</flux:menu.item>
+                                @endif
+                                @if ($this->hasTeam)
+                                    <flux:menu.item icon="arrows-right-left" wire:click="openChangeStaff({{ $booking->id }})">Trocar profissional</flux:menu.item>
                                 @endif
                                 <flux:menu.item icon="user-minus" wire:click="noShow({{ $booking->id }})" :disabled="! $suggestNoShow">
                                     Não compareceu
@@ -526,6 +661,40 @@ new #[Title('Marcações')] class extends Component {
         </div>
     </flux:modal>
 
+    {{-- Modal: trocar profissional --}}
+    <flux:modal name="change-staff" class="w-full max-w-md">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Trocar profissional</flux:heading>
+                @if ($this->changing)
+                    <flux:text class="mt-1">
+                        {{ $this->changing->customer->name }} · {{ $this->changing->starts_at->format('d/m H:i') }}–{{ $this->changing->ends_at->format('H:i') }}
+                        · {{ $this->changing->items->pluck('name')->join(' + ') }}
+                    </flux:text>
+                @endif
+            </div>
+
+            <div class="space-y-2">
+                @foreach ($this->changeOptions as $option)
+                    @php $member = $option['member']; $reason = $option['reason']; @endphp
+                    <button type="button" wire:key="co-{{ $member->id }}" wire:click="changeStaff({{ $member->id }})" @disabled($reason)
+                        @class([
+                            'flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition',
+                            'border-zinc-200 hover:border-brand-500 hover:bg-brand-50/50 dark:border-zinc-700 dark:hover:bg-brand-950/30' => ! $reason,
+                            'cursor-not-allowed border-transparent bg-zinc-50 opacity-60 dark:bg-zinc-800/50' => $reason,
+                        ])>
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white {{ $member->colorClasses() }}">{{ $member->initials() }}</span>
+                        <span class="min-w-0 flex-1 font-semibold">{{ $member->name }}</span>
+                        <span @class(['text-xs', 'text-brand-600 dark:text-brand-400 font-semibold' => ! $reason, 'text-zinc-500' => $reason])>{{ $reason ?? 'Livre' }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            <flux:error name="staff" />
+            <flux:text class="text-xs">Se o cliente deixou email, recebe um aviso com o novo profissional.</flux:text>
+        </div>
+    </flux:modal>
+
     {{-- Modal: cancelar --}}
     <flux:modal name="cancel" class="w-full max-w-md">
         <div class="space-y-5">
@@ -545,7 +714,7 @@ new #[Title('Marcações')] class extends Component {
         <form wire:submit="createWalkIn" class="space-y-5">
             <div>
                 <flux:heading size="lg">Marcação ao balcão</flux:heading>
-                <flux:text class="mt-1">Para clientes que aparecem ou ligam. Pode marcar fora do horário, mas nunca por cima de outra marcação.</flux:text>
+                <flux:text class="mt-1">Para clientes que aparecem ou ligam. Pode marcar fora do horário, mas nunca por cima de outra marcação do mesmo profissional.</flux:text>
             </div>
 
             <flux:checkbox.group wire:model="wiServices" label="Serviços">
@@ -555,6 +724,16 @@ new #[Title('Marcações')] class extends Component {
                     @endforeach
                 </div>
             </flux:checkbox.group>
+
+            @if ($this->hasTeam)
+                <flux:select wire:model="wiStaff" label="Profissional">
+                    <flux:select.option value="">Automático (quem estiver livre)</flux:select.option>
+                    @foreach ($this->staff->where('is_active', true) as $member)
+                        <flux:select.option :value="$member->id">{{ $member->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:error name="wiStaff" />
+            @endif
 
             <div class="grid grid-cols-2 gap-4">
                 <flux:input type="date" wire:model="wiDate" label="Data" />

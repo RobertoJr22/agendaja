@@ -71,6 +71,52 @@ class PublicBookingTest extends TestCase
         $this->assertSame('2026-12-07 09:00', $booking->starts_at->format('Y-m-d H:i'));
     }
 
+    public function test_customer_chooses_a_professional(): void
+    {
+        $ana = $this->business->staffMembers()->first();
+        $ana->update(['name' => 'Ana Costa']);
+        $bruno = $this->business->staffMembers()->create(['name' => 'Bruno Lopes']);
+        $bruno->services()->attach($this->service);
+
+        // A Ana já tem as 09:00; com o Bruno, as 09:00 continuam livres.
+        $this->business->bookings()->create([
+            'customer_id' => $this->business->customers()->create(['name' => 'X', 'phone' => '923000000'])->id,
+            'staff_member_id' => $ana->id, 'code' => 'AJ-1', 'manage_token' => str_repeat('b', 48),
+            'starts_at' => '2026-12-07 09:00', 'ends_at' => '2026-12-07 09:30', 'occupied_until' => '2026-12-07 09:30', 'total_price' => 3000,
+        ]);
+
+        $component = Volt::test('booking.create', ['business' => $this->business])
+            ->call('toggleService', $this->service->id)
+            ->call('goToSchedule')
+            ->assertSee('Com quem?')
+            ->assertSee('Qualquer disponível')
+            ->call('selectStaff', $ana->id)
+            ->assertSet('staffId', $ana->id);
+
+        $this->assertNotContains('09:00', collect($component->instance()->availableTimes)->flatten()->all());
+
+        $component->call('selectStaff', $bruno->id)
+            ->call('selectTime', '09:00')
+            ->call('goToDetails')
+            ->set('name', 'João Manuel')->set('phone', '923 111 222')->set('email', 'joao@exemplo.test')->set('accept', true)
+            ->call('confirm')
+            ->assertHasNoErrors();
+
+        $booking = Booking::where('code', '!=', 'AJ-1')->sole();
+        $this->assertSame($bruno->id, $booking->staff_member_id);
+        $this->assertTrue($booking->staff_requested);
+
+        $this->get(route('booking.show', $booking->manage_token))->assertSee('Vai ser atendido por')->assertSee('Bruno Lopes');
+    }
+
+    public function test_staff_step_is_hidden_with_a_single_professional(): void
+    {
+        Volt::test('booking.create', ['business' => $this->business])
+            ->call('toggleService', $this->service->id)
+            ->call('goToSchedule')
+            ->assertDontSee('Com quem?');
+    }
+
     public function test_slot_taken_meanwhile_sends_customer_back_to_schedule(): void
     {
         $component = Volt::test('booking.create', ['business' => $this->business])

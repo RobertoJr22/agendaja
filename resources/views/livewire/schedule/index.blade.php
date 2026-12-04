@@ -37,7 +37,9 @@ new #[Title('Horários')] class extends Component {
     #[Computed]
     public function blockedPeriods()
     {
+        // Só os dias em que o negócio todo fecha; as folgas de cada profissional ficam no ecrã Equipa.
         return $this->business->blockedPeriods()
+            ->whereNull('staff_member_id')
             ->where('ends_at', '>=', now())
             ->orderBy('starts_at')
             ->get();
@@ -213,7 +215,7 @@ new #[Title('Horários')] class extends Component {
 
     public function removeBlock(int $id): void
     {
-        $this->business->blockedPeriods()->findOrFail($id)->delete();
+        $this->business->blockedPeriods()->whereNull('staff_member_id')->findOrFail($id)->delete();
         unset($this->blockedPeriods);
     }
 }; ?>
