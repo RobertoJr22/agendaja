@@ -10,7 +10,7 @@ class BlockedPeriod extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['starts_at', 'ends_at', 'reason'];
+    protected $fillable = ['staff_member_id', 'starts_at', 'ends_at', 'reason'];
 
     protected function casts(): array
     {
@@ -18,6 +18,12 @@ class BlockedPeriod extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];
+    }
+
+    /** Folga só deste funcionário; null = o negócio todo está fechado. */
+    public function staffMember(): BelongsTo
+    {
+        return $this->belongsTo(StaffMember::class);
     }
 
     public function business(): BelongsTo

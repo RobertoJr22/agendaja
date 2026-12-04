@@ -6,6 +6,10 @@ use App\Enums\BookingStatus;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
+use App\Models\Business;
+use App\Models\StaffMember;
+use App\Notifications\BookingStaffChanged;
+use App\Services\Availability;
 use App\Notifications\BookingCancelled;
 use App\Notifications\NoShowRecorded;
 use App\Support\Notify;
@@ -149,6 +153,45 @@ class ManageBooking
         ]);
 
         Notify::send($booking->customer, new BookingCancelled($booking));
+
+        return $booking;
+    }
+
+    /**
+     * Passar a marcação para outro funcionário (docs/PLANO-EQUIPA.md, Fase 1).
+     * O novo funcionário tem de fazer os serviços e estar livre a essa hora.
+     */
+    public function changeStaff(Booking $booking, StaffMember $member): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se pode trocar o profissional de marcações confirmadas.');
+
+        if ($member->business_id !== $booking->business_id) {
+            abort(404);
+        }
+
+        if ($member->id === $booking->staff_member_id) {
+            return $booking;
+        }
+
+        $booking->loadMissing('items');
+        $serviceIds = $booking->serviceIds();
+
+        if ($member->services()->whereIn('services.id', $serviceIds)->count() !== count($serviceIds)) {
+            throw ValidationException::withMessages(['staff' => $member->name.' não faz todos os serviços desta marcação.']);
+        }
+
+        DB::transaction(function () use ($booking, $member) {
+            $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
+
+            if (! (new Availability($business))->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id)) {
+                throw ValidationException::withMessages(['staff' => $member->name.' não está livre a essa hora.']);
+            }
+
+            $booking->update(['staff_member_id' => $member->id]);
+        });
+
+        $booking->load(['staffMember', 'customer', 'business']);
+        Notify::send($booking->customer->email ? $booking->customer : null, new BookingStaffChanged($booking));
 
         return $booking;
     }

@@ -27,8 +27,9 @@ class CreateBooking
     /**
      * @param  array<int>  $serviceIds
      * @param  array{name: string, phone: string, email: string, notes?: ?string}  $customerData
+     * @param  ?int  $staffId  funcionário escolhido pelo cliente; null = "Qualquer disponível"
      */
-    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted): Booking
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null): Booking
     {
         if (! $rulesAccepted) {
             throw ValidationException::withMessages(['rules' => 'Tem de aceitar as regras do negócio para marcar.']);
@@ -44,7 +45,7 @@ class CreateBooking
         $duration = (int) $services->sum('duration_minutes');
         $startsAt = $startsAt->second(0);
 
-        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -69,7 +70,11 @@ class CreateBooking
                 ]);
             }
 
-            if (! (new Availability($business))->isAvailable($startsAt, $duration)) {
+            $staff = self::candidateStaff($business, $services->pluck('id')->all(), $staffId);
+            $availability = new Availability($business);
+            $free = $availability->freeStaffAt($startsAt, $duration, $staff);
+
+            if ($free->isEmpty()) {
                 throw ValidationException::withMessages([
                     'slot' => 'Este horário acabou de ficar ocupado. Por favor escolha outro.',
                 ]);
@@ -77,6 +82,8 @@ class CreateBooking
 
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
+                'staff_member_id' => $availability->pickLeastBusy($free, $startsAt)->id,
+                'staff_requested' => $staffId !== null,
                 'code' => self::uniqueCode(),
                 'manage_token' => Str::random(48),
                 'starts_at' => $startsAt,
@@ -120,6 +127,31 @@ class CreateBooking
         }
 
         return '+'.$digits;
+    }
+
+    /**
+     * Funcionários que podem fazer a marcação: o escolhido pelo cliente, ou
+     * todos os ativos que fazem os serviços ("Qualquer disponível").
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\StaffMember>
+     */
+    public static function candidateStaff(Business $business, array $serviceIds, ?int $staffId): \Illuminate\Database\Eloquent\Collection
+    {
+        $staff = $business->eligibleStaff($serviceIds);
+
+        if ($staffId !== null) {
+            $staff = $staff->where('id', $staffId)->values();
+
+            if ($staff->isEmpty()) {
+                throw ValidationException::withMessages(['staff' => 'Este profissional não está disponível para os serviços escolhidos.']);
+            }
+        }
+
+        if ($staff->isEmpty()) {
+            throw ValidationException::withMessages(['services' => 'Nenhum profissional faz todos estes serviços juntos. Marque-os em separado.']);
+        }
+
+        return $staff;
     }
 
     public static function uniqueCode(): string

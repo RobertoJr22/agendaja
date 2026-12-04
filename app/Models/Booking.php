@@ -16,7 +16,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
+        'customer_id', 'staff_member_id', 'staff_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
@@ -40,6 +40,7 @@ class Booking extends Model
             'cancelled_by' => Party::class,
             'payment_method' => PaymentMethod::class,
             'is_walk_in' => 'boolean',
+            'staff_requested' => 'boolean',
             'late_fee_waived' => 'boolean',
             'total_price' => 'decimal:2',
             'late_fee' => 'decimal:2',
@@ -55,6 +56,29 @@ class Booking extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    protected static function booted(): void
+    {
+        // Toda a marcação pertence a um funcionário; sem indicação, fica com o primeiro da equipa.
+        static::creating(function (Booking $booking) {
+            $booking->staff_member_id ??= StaffMember::query()
+                ->where('business_id', $booking->business_id)
+                ->active()
+                ->ordered()
+                ->value('id');
+        });
+    }
+
+    public function staffMember(): BelongsTo
+    {
+        return $this->belongsTo(StaffMember::class);
+    }
+
+    /** IDs dos serviços da marcação que ainda existem. */
+    public function serviceIds(): array
+    {
+        return $this->items->pluck('service_id')->filter()->map(fn ($id) => (int) $id)->values()->all();
     }
 
     public function items(): HasMany

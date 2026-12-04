@@ -30,11 +30,17 @@ class RescheduleBooking
         DB::transaction(function () use ($booking, $newStart, $duration) {
             $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
 
-            if (! (new Availability($business))->isAvailable($newStart, $duration, ignoreBookingId: $booking->id)) {
+            $availability = new Availability($business);
+            $free = $availability->freeStaffAt($newStart, $duration, self::candidateStaff($booking), $booking->id);
+
+            if ($free->isEmpty()) {
                 throw ValidationException::withMessages(['reschedule' => 'Este horário já não está livre. Escolha outro.']);
             }
 
             $booking->update([
+                'staff_member_id' => $free->contains('id', $booking->staff_member_id)
+                    ? $booking->staff_member_id
+                    : $availability->pickLeastBusy($free, $newStart, $booking->id)->id,
                 'starts_at' => $newStart,
                 'ends_at' => $newStart->addMinutes($duration),
                 'occupied_until' => $newStart->addMinutes($duration + $business->buffer_minutes),
@@ -42,10 +48,34 @@ class RescheduleBooking
             ]);
         });
 
-        $booking->refresh()->load(['business.owner', 'customer']);
+        $booking->refresh()->load(['business.owner', 'customer', 'staffMember']);
         Notify::send($booking->customer, new BookingRescheduled($booking, $previous));
         Notify::send($booking->business->owner, new BookingRescheduled($booking, $previous, forOwner: true));
 
         return $booking;
+    }
+
+    /**
+     * Quem pode atender a marcação remarcada: o mesmo funcionário, se o cliente o
+     * escolheu; senão, qualquer funcionário ativo que faça os serviços.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\StaffMember>
+     */
+    public static function candidateStaff(Booking $booking): \Illuminate\Support\Collection
+    {
+        $booking->loadMissing(['items', 'staffMember', 'business']);
+        $current = $booking->staffMember;
+
+        if ($booking->staff_requested && $current?->is_active) {
+            return collect([$current]);
+        }
+
+        $serviceIds = $booking->serviceIds();
+        $staff = count($serviceIds) === $booking->items->count()
+            ? $booking->business->eligibleStaff($serviceIds)
+            : collect();
+
+        // Serviços entretanto apagados: mantém o mesmo funcionário.
+        return $staff->isNotEmpty() ? $staff->values() : collect([$current])->filter(fn ($m) => $m?->is_active)->values();
     }
 }

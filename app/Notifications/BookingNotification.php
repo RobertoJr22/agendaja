@@ -21,12 +21,18 @@ abstract class BookingNotification extends Notification
     /** Bloco com os detalhes da marcação, igual em todos os emails. */
     protected function details(MailMessage $mail): MailMessage
     {
-        $b = $this->booking->loadMissing(['business', 'items', 'customer']);
+        $b = $this->booking->loadMissing(['business', 'items', 'customer', 'staffMember']);
 
-        return $mail
+        $mail = $mail
             ->line('**Código:** '.$b->code)
             ->line('**Quando:** '.ucfirst($b->starts_at->translatedFormat('l, j \d\e F')).', '.$b->starts_at->format('H:i').'–'.$b->ends_at->format('H:i'))
-            ->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price))
+            ->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price));
+
+        if ($b->staffMember) {
+            $mail->line('**Com:** '.$b->staffMember->name);
+        }
+
+        return $mail
             ->line('**Onde:** '.$b->business->name.($b->business->address ? ' — '.$b->business->address : ''));
     }
 

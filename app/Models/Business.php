@@ -41,6 +41,14 @@ class Business extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Todo o negócio começa com um funcionário (com o nome do dono), para poder receber marcações.
+        static::created(function (Business $business) {
+            $business->staffMembers()->create(['name' => $business->owner?->name ?: $business->name]);
+        });
+    }
+
     public function getRouteKeyName(): string
     {
         return 'slug';
@@ -54,6 +62,17 @@ class Business extends Model
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
+    }
+
+    public function staffMembers(): HasMany
+    {
+        return $this->hasMany(StaffMember::class);
+    }
+
+    /** Funcionários ativos que fazem todos estes serviços, pela ordem da equipa. */
+    public function eligibleStaff(array $serviceIds = []): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
     }
 
     public function workingHours(): HasMany
@@ -95,7 +114,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**
