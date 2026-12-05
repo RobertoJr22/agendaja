@@ -9,7 +9,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | Fase | O que traz | Estado |
 |---|---|---|
 | 1 | Equipa dentro do negócio: uma agenda por funcionário | **concluída** |
-| 2 | Contas Empresa e Pessoa, regra do tempo, reclamações | planeada |
+| 2 | Contas Empresa e Pessoa, regra do tempo | planeada |
 | 3 | Vagas, perfis, feed e conversas | planeada |
 
 ---
@@ -68,7 +68,7 @@ Nesta fase, cada funcionário é apenas um **registo** (nome, serviços, horári
 
 ### Tipos de conta
 - **Conta Empresa (dono)**
-  - Representa o negócio: gere serviços, horários, equipa, marcações e reclamações.
+  - Representa o negócio: gere serviços, horários, equipa e marcações.
   - **Não pode ser funcionário.** Se o dono também quiser trabalhar como funcionário, cria uma conta Pessoa separada.
 - **Conta Pessoa (profissional e cliente)**
   - Pode trabalhar como funcionário num ou mais negócios.
@@ -97,14 +97,6 @@ Esta regra só se aplica quando a pessoa marca **com a sua conta**. Quem marca s
 - Continua a ser possível **marcar sem conta**.
 - As faltas contam **por negócio** e quem decide o que fazer é o dono, como acontece hoje.
 
-### Reclamações (privadas)
-- Ficam no link privado da marcação, depois de a marcação estar concluída.
-- O prazo é de **7 dias**, com uma reclamação por marcação.
-- O cliente reclama **do serviço**, **do profissional que o atendeu**, ou dos dois.
-- **Só o dono vê a reclamação.** O profissional não a vê, e ela nunca é pública.
-- O dono responde e o cliente recebe a resposta por email. A reclamação fica **aberta** ou **resolvida**.
-- No ecrã do dono há uma lista de reclamações. Na ficha de cada funcionário aparece quantas reclamações recebeu.
-
 ---
 
 ## Fase 3: Vagas, perfis, feed e conversas
@@ -132,6 +124,16 @@ Esta regra só se aplica quando a pessoa marca **com a sua conta**. Quem marca s
 - A regra do tempo continua a valer: o horário de trabalho não pode sobrepor-se a outro emprego.
 
 ---
+
+## Melhorias futuras
+
+### Reclamações privadas
+- Ficam no link privado da marcação, depois de a marcação estar concluída.
+- O prazo é de **7 dias**, com uma reclamação por marcação.
+- O cliente reclama **do serviço**, **do profissional que o atendeu**, ou dos dois.
+- **Só o dono vê a reclamação.** O profissional não a vê, e ela nunca é pública.
+- O dono responde e o cliente recebe a resposta por email. A reclamação fica **aberta** ou **resolvida**.
+- No ecrã do dono há uma lista de reclamações. Na ficha de cada funcionário aparece quantas reclamações recebeu.
 
 ## Decidir mais tarde
 - Funcionário pode ver a agenda dos colegas (só leitura)?

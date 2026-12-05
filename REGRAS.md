@@ -19,7 +19,7 @@ Sistema de marcações online para pequenos negócios (salões, barbearias, clí
 - **Cliente**: não precisa de conta. Marca pela página pública do negócio e gere a marcação por um link/código.
 
 **Cada conta tem um negócio.** Cada negócio tem **um ou mais profissionais**, e cada profissional tem a sua agenda.
-O plano para as contas de profissional, as reclamações e as vagas está em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 
 ## 3. Serviços
 
@@ -150,7 +150,8 @@ Confirmada ──► Concluída
 
 ## 13. Melhorias futuras
 
-- Contas de profissional, reclamações privadas, vagas e perfis: ver as fases 2 e 3 em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+- Contas de profissional, vagas e perfis: ver as fases 2 e 3 em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+- Reclamações privadas (só o dono vê): ver as melhorias futuras em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
 - Envio de emails em fila (queue) em vez de no momento do pedido.
