@@ -162,7 +162,7 @@ Confirmada ──► Concluída
 
 ## 14. Melhorias futuras
 
-- Contas de profissional, vagas e perfis: ver as fases 2 e 3 em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+- Conta Cliente, zona Explorar e domicílio (Fase 2), contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
 - Serviços em grupo (várias pessoas ao mesmo tempo).

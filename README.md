@@ -162,8 +162,9 @@ Os testes cobrem:
 ## Melhorias futuras
 
 O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
-- **Fase 2**: contas Empresa e Pessoa, profissionais com conta (por convite), regra do tempo entre negócios.
-- **Fase 3**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
+- **Fase 2** (em curso): conta Cliente com área própria (marcações geridas no cartão, histórico, favoritos), zona Explorar com pesquisa e mapa, e serviços no local ou ao domicílio.
+- **Fase 3**: profissionais com conta (por convite) e regra do tempo entre negócios.
+- **Fase 4**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 
 Outras melhorias:
 - Pagamento online (ex.: Multicaixa Express).
