@@ -108,8 +108,9 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
             <flux:text class="mt-1 max-w-sm">
                 {{ $tab === 'historico' ? 'As marcações passadas aparecem aqui, com a opção de marcar de novo.' : 'Quando marcar um serviço, a marcação aparece aqui e pode geri-la sem links.' }}
             </flux:text>
+            <flux:button class="mt-5" variant="primary" icon="magnifying-glass" :href="route('explore')">Explorar serviços</flux:button>
             @if (auth()->user()->favorites()->exists())
-                <flux:button class="mt-5" variant="primary" icon="heart" :href="route('client.favorites')" wire:navigate>Ver os favoritos</flux:button>
+                <flux:button class="mt-2" variant="ghost" icon="heart" :href="route('client.favorites')" wire:navigate>Ver os favoritos</flux:button>
             @endif
         </div>
     @else

@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Enums\BusinessCategory;
 use App\Enums\LateFeeType;
+use App\Services\Availability;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 
 class Business extends Model
 {
@@ -15,6 +21,7 @@ class Business extends Model
 
     protected $fillable = [
         'name', 'slug', 'phone', 'address', 'description', 'notice',
+        'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
         'cancel_deadline_minutes', 'tolerance_minutes',
         'max_active_bookings_per_phone', 'no_show_block_threshold',
@@ -39,6 +46,9 @@ class Business extends Model
             'late_fee_enabled' => 'boolean',
             'late_fee_type' => LateFeeType::class,
             'late_fee_value' => 'decimal:2',
+            'category' => BusinessCategory::class,
+            'latitude' => 'float',
+            'longitude' => 'float',
         ];
     }
 
@@ -101,6 +111,126 @@ class Business extends Model
         return $this->hasMany(Booking::class);
     }
 
+    // ── Explorar: categoria, localização e disponibilidade ──────────
+
+    /**
+     * Negócios que aparecem no Explorar: com categoria, município e pelo
+     * menos um serviço ativo.
+     */
+    public function scopeListed(Builder $query): void
+    {
+        $query->whereNotNull('category')->whereNotNull('municipality')
+            ->whereHas('services', fn (Builder $q) => $q->where('is_active', true));
+    }
+
+    /** Regras de validação da categoria e da localização (configuração e definições). */
+    public static function profileRules(): array
+    {
+        return [
+            'category' => ['required', Rule::enum(BusinessCategory::class)],
+            'category_other' => ['nullable', 'required_if:category,outro', 'string', 'max:40'],
+            'municipality' => ['required', Rule::in(config('agendaja.municipalities'))],
+            'neighborhood' => ['required', 'string', 'max:60'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'landmark' => ['nullable', 'string', 'max:160'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+        ];
+    }
+
+    public const PROFILE_ATTRIBUTES = [
+        'category' => 'categoria', 'category_other' => 'categoria', 'municipality' => 'município',
+        'neighborhood' => 'bairro', 'address' => 'morada', 'landmark' => 'ponto de referência',
+    ];
+
+    /** Ainda falta algo para aparecer no Explorar? */
+    public function isListed(): bool
+    {
+        return $this->category && $this->municipality && $this->services()->active()->exists();
+    }
+
+    /** "Barbearia", ou o texto do dono quando escolheu "Outro". */
+    public function categoryLabel(): ?string
+    {
+        if ($this->category === BusinessCategory::Other) {
+            return $this->category_other ?: BusinessCategory::Other->label();
+        }
+
+        return $this->category?->label();
+    }
+
+    /** "Kilamba, Belas" */
+    public function locationLine(): ?string
+    {
+        return collect([$this->neighborhood, $this->municipality])->filter()->unique()->implode(', ') ?: null;
+    }
+
+    public function hasPin(): bool
+    {
+        return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /** Abre o sítio no Google Maps: pelo pino, ou pela morada escrita. */
+    public function googleMapsUrl(): ?string
+    {
+        if ($this->hasPin()) {
+            return 'https://www.google.com/maps/search/?api=1&query='.$this->latitude.','.$this->longitude;
+        }
+
+        $query = collect([$this->address, $this->neighborhood, $this->municipality])->filter();
+
+        return $query->isEmpty() ? null
+            : 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($query->push('Luanda')->implode(', '));
+    }
+
+    /** Aberto nesse momento (horário semanal, sem dias bloqueados)? */
+    public function isOpenAt(CarbonInterface $at): bool
+    {
+        $time = $at->format('H:i:s');
+
+        $open = $this->workingHours->contains(fn (WorkingHour $h) => (int) $h->weekday === $at->dayOfWeek
+            && $h->opens_at <= $time && $h->closes_at > $time);
+
+        return $open && ! $this->blockedPeriods()->where('starts_at', '<=', $at)->where('ends_at', '>', $at)->exists();
+    }
+
+    /** Só negócios abertos neste momento. */
+    public function scopeOpenAt(Builder $query, CarbonInterface $at): void
+    {
+        $time = $at->format('H:i:s');
+
+        $query->whereHas('workingHours', fn (Builder $q) => $q->where('weekday', $at->dayOfWeek)
+            ->where('opens_at', '<=', $time)->where('closes_at', '>', $time))
+            ->whereDoesntHave('blockedPeriods', fn (Builder $q) => $q->where('starts_at', '<=', $at)->where('ends_at', '>', $at));
+    }
+
+    /**
+     * Próxima hora livre para o serviço mais curto, nos próximos dias.
+     * Serve de pista no Explorar; a marcação volta a confirmar tudo.
+     */
+    public function nextFreeSlot(int $days = 7): ?CarbonImmutable
+    {
+        $duration = $this->services()->active()->min('duration_minutes');
+
+        if (! $duration) {
+            return null;
+        }
+
+        $availability = new Availability($this);
+        [$first, $last] = $availability->bookingWindow();
+        $open = $availability->openWeekdays();
+        $staff = $this->eligibleStaff();
+
+        for ($day = $first, $i = 0; $i < $days && $day->lte($last); $day = $day->addDay(), $i++) {
+            if (in_array($day->dayOfWeek, $open, true)
+                && ($slot = $availability->slotsFor($day, (int) $duration, null, $staff)->first())) {
+                return $slot;
+            }
+        }
+
+        return null;
+    }
+
     /** Horário inicial sugerido: seg–sex 08:00–12:00 e 13:00–17:00, sábado 08:00–13:00. */
     public function createDefaultSchedule(): void
     {
@@ -120,7 +250,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'conta', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
+@import 'leaflet/dist/leaflet.css';
 
 @source "../views";
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -145,3 +146,18 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+/* Pino do mapa (Leaflet divIcon), na cor da marca */
+.map-pin {
+    display: block;
+    width: 28px;
+    height: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    background: var(--color-brand-600);
+    border: 3px solid #fff;
+    box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+}
+.leaflet-container { font-family: inherit; }
+
+[x-cloak] { display: none !important; }

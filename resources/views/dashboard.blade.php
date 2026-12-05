@@ -8,6 +8,7 @@
 
     $steps = [
         ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
+        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
         ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
         ['done' => $hasHours, 'title' => 'Definir horários', 'text' => 'Quando está disponível.', 'href' => route('schedule.index')],
         ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou redes sociais.', 'href' => url($business->slug)],

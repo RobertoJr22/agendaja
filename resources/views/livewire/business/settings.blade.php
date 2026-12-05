@@ -17,6 +17,15 @@ new #[Title('Negócio')] class extends Component {
     public string $description = '';
     public string $notice = '';
 
+    // Categoria e localização (Explorar)
+    public string $category = '';
+    public string $category_other = '';
+    public string $municipality = '';
+    public string $neighborhood = '';
+    public string $landmark = '';
+    public ?float $latitude = null;
+    public ?float $longitude = null;
+
     // Agenda
     public int|string $buffer_minutes = 0;
     public int|string $min_notice_minutes = 60;
@@ -55,6 +64,13 @@ new #[Title('Negócio')] class extends Component {
         $this->address = (string) $b->address;
         $this->description = (string) $b->description;
         $this->notice = (string) $b->notice;
+        $this->category = (string) $b->category?->value;
+        $this->category_other = (string) $b->category_other;
+        $this->municipality = (string) $b->municipality;
+        $this->neighborhood = (string) $b->neighborhood;
+        $this->landmark = (string) $b->landmark;
+        $this->latitude = $b->latitude;
+        $this->longitude = $b->longitude;
         $this->late_fee_type = $b->late_fee_type?->value ?? 'percent';
         $this->late_fee_value = $b->late_fee_value !== null ? (float) $b->late_fee_value : 10;
     }
@@ -70,13 +86,25 @@ new #[Title('Negócio')] class extends Component {
             'name' => ['required', 'string', 'max:80'],
             'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')->ignore($this->business->id)],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
-            'address' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:500'],
             'notice' => ['nullable', 'string', 'max:280'],
-        ], [], ['name' => 'nome', 'slug' => 'link', 'phone' => 'telefone', 'address' => 'morada', 'description' => 'descrição', 'notice' => 'aviso']);
+        ], [], ['name' => 'nome', 'slug' => 'link', 'phone' => 'telefone', 'description' => 'descrição', 'notice' => 'aviso']);
 
         $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));
         $this->savedSection = 'info';
+    }
+
+    public function saveLocation(): void
+    {
+        $validated = $this->validate(Business::profileRules(), [], Business::PROFILE_ATTRIBUTES);
+
+        if ($validated['category'] !== 'outro') {
+            $validated['category_other'] = null;
+        }
+
+        $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));
+        unset($this->business);
+        $this->savedSection = 'location';
     }
 
     public function saveRules(): void
@@ -122,7 +150,6 @@ new #[Title('Negócio')] class extends Component {
                     <flux:error name="slug" />
                 </flux:field>
                 <flux:input wire:model="phone" label="Telefone" type="tel" required />
-                <flux:input wire:model="address" label="Morada" />
             </div>
 
             <flux:textarea wire:model="description" label="Descrição" rows="2" />
@@ -135,6 +162,34 @@ new #[Title('Negócio')] class extends Component {
             </flux:field>
 
             <x-form-actions :saved="$savedSection === 'info'" label="Guardar dados" />
+        </form>
+
+        {{-- Categoria e localização --}}
+        <form wire:submit="saveLocation" id="localizacao" class="card scroll-mt-6 space-y-6 p-5 sm:p-6 animate-fade-up [animation-delay:40ms]">
+            <div>
+                <flux:heading size="lg" class="!font-bold">Categoria e localização</flux:heading>
+                <flux:text class="mt-1">É assim que os clientes o encontram no Explorar.</flux:text>
+            </div>
+
+            @unless ($this->business->isListed())
+                <flux:callout icon="magnifying-glass" color="amber" class="!rounded-xl">
+                    <flux:callout.text>
+                        O seu negócio ainda <strong>não aparece no Explorar</strong>.
+                        Precisa de categoria, município e pelo menos um serviço ativo.
+                    </flux:callout.text>
+                </flux:callout>
+            @endunless
+
+            @include('livewire.business.partials.profile-fields')
+
+            <flux:field>
+                <flux:label>Sítio no mapa</flux:label>
+                <flux:description>Opcional, mas ajuda o cliente a chegar: aparece no mapa da sua página e no botão "Abrir no Google Maps".</flux:description>
+                <x-map :lat="$latitude" :lng="$longitude" editable class="mt-2" />
+                <flux:error name="latitude" />
+            </flux:field>
+
+            <x-form-actions :saved="$savedSection === 'location'" label="Guardar localização" />
         </form>
 
         {{-- Regras --}}

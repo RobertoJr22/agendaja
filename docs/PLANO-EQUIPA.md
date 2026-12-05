@@ -94,9 +94,9 @@ Os funcionários continuam a ser registos criados pelo dono, sem conta.
   - Só o telefone não chega: sem uma verificação por SMS, qualquer pessoa podia escrever o número de outra e ver ou cancelar as marcações dela.
 - As faltas e o bloqueio continuam a contar **por negócio**, pelo telefone.
 
-### 2b. Zona Explorar
+### 2b. Zona Explorar (feito)
 - **Pesquisa** por nome do negócio ou do serviço.
-- **Filtros:** categoria, município e bairro, "Ao domicílio", "Aberto agora" e preço.
+- **Filtros:** categoria, município, "Aberto agora" e preço. O filtro "Ao domicílio" entra com a parte 2c.
 - **Resultados em cartões:** nome, categoria, bairro, "desde X Kz", se atende ao domicílio e a próxima hora livre.
 - **Página do negócio:** serviços, equipa, horário, morada com mapa (OpenStreetMap) e um botão "Abrir no Google Maps".
 - O dono indica a **categoria** e a **localização** do negócio: município, bairro, morada, ponto de referência e o sítio no mapa.

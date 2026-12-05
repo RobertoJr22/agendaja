@@ -9,6 +9,7 @@ Route::get('/', function () {
 
 // Termos e privacidade (públicos)
 Route::view('termos', 'legal.terms')->name('legal.terms');
+Volt::route('explorar', 'explore.index')->name('explore');
 Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
 
 Route::middleware(['auth'])->group(function () {

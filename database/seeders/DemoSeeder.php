@@ -52,6 +52,7 @@ class DemoSeeder extends Seeder
         // Recomeça do zero se já existir.
         Business::where('slug', 'demo')->delete();
         User::whereIn('email', ['demo@agendaja.test', 'cliente@agendaja.test'])->delete();
+        User::where('email', 'like', 'demo-%@agendaja.test')->delete(); // negócios de exemplo do Explorar
 
         $owner = User::create([
             'name' => 'Carlos Demo',
@@ -64,7 +65,13 @@ class DemoSeeder extends Seeder
             'name' => 'Barbearia Estilo',
             'slug' => 'demo',
             'phone' => '923 000 000',
-            'address' => 'Rua do Kilamba, Bloco T, Luanda',
+            'address' => 'Rua do Kilamba, Bloco T',
+            'category' => 'barbearia',
+            'municipality' => 'Kilamba',
+            'neighborhood' => 'Cidade do Kilamba',
+            'landmark' => 'Em frente ao Kero do Kilamba',
+            'latitude' => -8.9947,
+            'longitude' => 13.2706,
             'description' => 'Cortes clássicos e modernos, barba e tranças. Ambiente tranquilo e pontualidade.',
             'notice' => 'Isto é uma demonstração do AgendaJá: pode marcar à vontade, nenhum email real é enviado.',
             'buffer_minutes' => 5,
@@ -105,6 +112,7 @@ class DemoSeeder extends Seeder
         $this->seedMessages();
         $this->seedComplaints();
         $this->seedClientAccount();
+        $this->seedExploreBusinesses();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -276,6 +284,49 @@ class DemoSeeder extends Seeder
 
         $client->favorites()->create(['business_id' => $this->business->id]);
         $client->favorites()->create(['business_id' => $this->business->id, 'service_id' => $this->services['corte']->id]);
+    }
+
+    /**
+     * Mais alguns negócios de exemplo, para o Explorar ter que mostrar.
+     *
+     * Donos demo-*@agendaja.test (sem uso no painel), horário inicial e 3 serviços.
+     */
+    private function seedExploreBusinesses(): void
+    {
+        $examples = [
+            ['Salão Rainha Ginga', 'demo-salao', 'salao', 'Talatona', 'Talatona', 'Rua do Talatona Shopping', -8.9160, 13.1830, [
+                ['Tranças box braids', 240, 15000], ['Lavar e secar', 45, 4000], ['Manicure', 40, 3500]]],
+            ['Unhas da Nádia', 'demo-unhas', 'unhas', 'Maianga', 'Alvalade', 'Rua Comandante Gika', -8.8270, 13.2370, [
+                ['Gel nas mãos', 60, 6000], ['Pedicure', 45, 4500], ['Verniz simples', 20, 1500]]],
+            ['Kudiwana Spa', 'demo-spa', 'massagem', 'Ingombota', 'Ingombota', 'Largo do Kinaxixi', -8.8160, 13.2390, [
+                ['Massagem relaxante', 60, 18000], ['Massagem às costas', 30, 9000], ['Esfoliação', 45, 12000]]],
+            ['Foto Estúdio Mwangolé', 'demo-foto', 'outro', 'Viana', 'Zango 1', null, null, null, [
+                ['Sessão fotográfica', 60, 20000], ['Foto tipo passe', 15, 1000], ['Sessão de família', 90, 30000]]],
+        ];
+
+        foreach ($examples as [$name, $slug, $category, $municipality, $neighborhood, $address, $lat, $lng, $services]) {
+            $owner = User::create(['name' => $name, 'email' => $slug.'@agendaja.test', 'password' => Hash::make(Str::random(32))]);
+            $owner->forceFill(['email_verified_at' => now()])->save();
+
+            $business = $owner->business()->create([
+                'name' => $name,
+                'slug' => $slug,
+                'phone' => '92'.random_int(1000000, 9999999),
+                'category' => $category,
+                'category_other' => $category === 'outro' ? 'Fotografia' : null,
+                'municipality' => $municipality,
+                'neighborhood' => $neighborhood,
+                'address' => $address,
+                'latitude' => $lat,
+                'longitude' => $lng,
+                'notice' => 'Negócio de exemplo da demonstração.',
+            ]);
+            $business->createDefaultSchedule();
+
+            foreach ($services as [$serviceName, $duration, $price]) {
+                $business->services()->create(['name' => $serviceName, 'duration_minutes' => $duration, 'price' => $price]);
+            }
+        }
     }
 
     /** Três reclamações privadas recentes: duas por resolver e uma já respondida. */

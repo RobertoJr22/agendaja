@@ -446,8 +446,11 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $business->description }}</p>
                 @endif
                 <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
-                    @if ($business->address)
-                        <span class="inline-flex items-center gap-1"><flux:icon.map-pin variant="micro" /> {{ $business->address }}</span>
+                    @if ($business->categoryLabel())
+                        <span class="inline-flex items-center gap-1"><flux:icon :name="$business->category->icon()" variant="micro" /> {{ $business->categoryLabel() }}</span>
+                    @endif
+                    @if ($business->locationLine() || $business->address)
+                        <span class="inline-flex items-center gap-1"><flux:icon.map-pin variant="micro" /> {{ $business->locationLine() ?? $business->address }}</span>
                     @endif
                     @if ($business->phone)
                         <a href="tel:{{ preg_replace('/\s+/', '', $business->phone) }}" class="inline-flex items-center gap-1 hover:text-brand-600"><flux:icon.phone variant="micro" /> {{ $business->phone }}</a>
@@ -532,6 +535,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                             @endforeach
                         </div>
                     @endif
+
+                    @include('livewire.booking.partials.business-info')
                 </section>
             @endif
 

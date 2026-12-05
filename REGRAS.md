@@ -23,6 +23,14 @@ Sistema de marcações online para pequenos negócios (salões, barbearias, clí
 Há dois tipos de conta: **Empresa** (dono) e **Cliente**. **Cada conta Empresa tem um negócio.** Cada negócio tem **um ou mais profissionais**, e cada profissional tem a sua agenda.
 O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 
+### Encontrar negócios (Explorar)
+
+- O dono indica a **categoria** (lista do AgendaJá ou "Outro", com o texto dele) e a **localização**: município e bairro (obrigatórios), morada, ponto de referência e, opcionalmente, o sítio no mapa.
+- Um negócio só aparece no Explorar com **categoria, município e pelo menos um serviço ativo**. Até lá, o painel avisa o dono.
+- A pesquisa procura no nome do negócio, nos serviços ativos, no bairro e na categoria. Os filtros são categoria, município, preço máximo de um serviço e "Aberto agora" (horário semanal, sem dias bloqueados).
+- Cada cartão mostra o preço mais baixo e a **próxima vaga** do serviço mais curto, nos próximos 7 dias. É só uma pista: a marcação volta a confirmar tudo.
+- A página do negócio mostra onde fica (mapa e "Abrir no Google Maps", pelo pino ou pela morada), o horário da semana e a equipa.
+
 ## 3. Serviços
 
 - O dono cria quantos serviços quiser, cada um com **nome, duração, preço** e estado (ativo/inativo).

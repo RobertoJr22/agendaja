@@ -25,11 +25,18 @@ class OwnerScreensTest extends TestCase
             ->assertSet('slug', 'barbearia-kilamba')
             ->set('phone', '923 000 000')
             ->call('save')
+            ->assertHasErrors(['category', 'municipality', 'neighborhood'])
+            ->set('category', 'barbearia')
+            ->set('municipality', 'Kilamba')
+            ->set('neighborhood', 'Cidade do Kilamba')
+            ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('services.index'));
 
         $business = $user->fresh()->business;
         $this->assertSame('barbearia-kilamba', $business->slug);
+        $this->assertSame('Barbearia', $business->categoryLabel());
+        $this->assertSame('Cidade do Kilamba, Kilamba', $business->locationLine());
         $this->assertSame(11, $business->workingHours()->count()); // 5 dias × 2 períodos + sábado
     }
 

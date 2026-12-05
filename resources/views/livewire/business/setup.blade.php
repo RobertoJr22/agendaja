@@ -13,6 +13,13 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
     public string $phone = '';
     public string $address = '';
     public string $description = '';
+    public string $category = '';
+    public string $category_other = '';
+    public string $municipality = '';
+    public string $neighborhood = '';
+    public string $landmark = '';
+    public ?float $latitude = null;
+    public ?float $longitude = null;
 
     /** Enquanto o dono não mexer no link, ele acompanha o nome. */
     public bool $slugTouched = false;
@@ -43,17 +50,21 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
             'name' => ['required', 'string', 'max:80'],
             'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
-            'address' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:500'],
+            ...Business::profileRules(),
         ], [], [
             'name' => 'nome do negócio',
             'slug' => 'link',
             'phone' => 'telefone',
-            'address' => 'morada',
             'description' => 'descrição',
+            ...Business::PROFILE_ATTRIBUTES,
         ]);
 
-        $business = auth()->user()->business()->create($validated);
+        if ($validated['category'] !== 'outro') {
+            $validated['category_other'] = null;
+        }
+
+        $business = auth()->user()->business()->create(array_map(fn ($v) => $v === '' ? null : $v, $validated));
         $business->createDefaultSchedule();
 
         session()->flash('status', 'Negócio criado! Agora adicione os seus serviços.');
@@ -84,10 +95,10 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
             <flux:error name="slug" />
         </flux:field>
 
-        <div class="grid gap-6 sm:grid-cols-2">
-            <flux:input wire:model="phone" label="Telefone" type="tel" placeholder="923 000 000" required />
-            <flux:input wire:model="address" label="Morada" placeholder="Opcional" />
-        </div>
+        <flux:input wire:model="phone" label="Telefone" type="tel" placeholder="923 000 000" required />
+
+        @include('livewire.business.partials.profile-fields')
+        <flux:text class="!-mt-3 text-sm">A categoria e o bairro ajudam os clientes a encontrá-lo no Explorar. O sítio exato no mapa pode marcar depois, em Negócio.</flux:text>
 
         <flux:textarea wire:model="description" label="Descrição" rows="3" placeholder="Conte em poucas palavras o que faz (opcional)" />
 

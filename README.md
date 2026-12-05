@@ -21,7 +21,8 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 **Para o cliente** (conta Cliente):
 
-- Página pública do negócio, em `/{nome-do-negocio}`.
+- **Explorar** (`/explorar`): pesquisa por negócio, serviço ou bairro, filtros por categoria, município, preço e "Aberto agora", e cartões com o preço mínimo e a próxima vaga.
+- Página pública do negócio, em `/{nome-do-negocio}`: serviços, onde fica (mapa do OpenStreetMap e "Abrir no Google Maps"), horário e equipa.
 - Marcação em 3 passos: serviços (pode juntar vários), profissional, dia e hora, e dados.
 - Escolhe **com quem** quer ser atendido, ou "Qualquer disponível": o sistema atribui o profissional menos ocupado nesse dia.
 - Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
@@ -34,7 +35,8 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 **Para o dono:**
 
-- Configuração guiada: negócio, serviços (duração e preço) e horário semanal com pausas e dias bloqueados.
+- Configuração guiada: negócio (com categoria e localização), serviços (duração e preço) e horário semanal com pausas e dias bloqueados.
+- **Categoria e localização** para aparecer no Explorar: categoria da lista (ou "Outro", escrita pelo dono), município, bairro, morada, ponto de referência e o sítio no mapa.
 - **Equipa**: profissionais com cor, serviços que fazem, horário próprio e folgas. Cada profissional tem a sua agenda, por isso o negócio atende vários clientes à mesma hora.
 - Agenda do dia e da semana, filtrável por profissional:
   - chegada, atraso e multa sugerida (aplicar ou perdoar);
@@ -165,7 +167,7 @@ Os testes cobrem:
 ## Melhorias futuras
 
 O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
-- **Fase 2** (em curso): a conta Cliente e a área do cliente já estão feitas; faltam a zona Explorar com pesquisa e mapa, e os serviços no local ou ao domicílio.
+- **Fase 2** (em curso): a conta Cliente, a área do cliente e a zona Explorar já estão feitas; faltam os serviços no local ou ao domicílio.
 - **Fase 3**: profissionais com conta (por convite) e regra do tempo entre negócios.
 - **Fase 4**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 

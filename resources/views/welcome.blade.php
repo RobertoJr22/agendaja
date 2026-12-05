@@ -35,6 +35,7 @@
                 <a href="{{ route('home') }}"><x-app-logo /></a>
 
                 <nav class="ml-6 hidden gap-6 text-sm font-medium text-zinc-600 md:flex dark:text-zinc-400">
+                    <a href="{{ route('explore') }}" class="transition hover:text-brand-600">Explorar</a>
                     <a href="#funcionalidades" class="transition hover:text-brand-600">Funcionalidades</a>
                     <a href="#como-funciona" class="transition hover:text-brand-600">Como funciona</a>
                     @if ($demo)
@@ -82,6 +83,9 @@
                         </div>
 
                         <p class="mt-4 text-sm text-zinc-500">Sem cartão. Os pagamentos continuam a ser feitos no local.</p>
+                        <a href="{{ route('explore') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                            <flux:icon.magnifying-glass variant="micro" /> Quer marcar um serviço? Explore os negócios
+                        </a>
                     </div>
 
                     {{-- Ilustração: pré-visualização da página de marcação --}}

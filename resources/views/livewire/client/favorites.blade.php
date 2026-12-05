@@ -40,6 +40,7 @@ new #[Layout('components.layouts.client'), Title('Favoritos')] class extends Com
             </div>
             <flux:heading size="lg">Ainda sem favoritos</flux:heading>
             <flux:text class="mt-1 max-w-sm">Guarde os negócios e serviços de que mais gosta para marcar de novo com um toque.</flux:text>
+            <flux:button class="mt-5" variant="primary" icon="magnifying-glass" :href="route('explore')">Explorar serviços</flux:button>
         </div>
     @endif
 

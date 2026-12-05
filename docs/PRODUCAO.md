@@ -18,6 +18,7 @@ Este guia descreve como instalar o AgendaJá num servidor Linux (por exemplo Ubu
 | Domínio e certificado HTTPS (por exemplo, Let's Encrypt) | Endereço público e ligação cifrada |
 | Serviço de email SMTP (Brevo, Mailgun, Amazon SES…) com o domínio verificado (SPF e DKIM) | Confirmações, lembretes e recuperação de palavra-passe |
 | Cópias de segurança da base de dados | Recuperar dados em caso de falha |
+| Mapas: os mosaicos vêm de `tile.openstreetmap.org`, que serve pouco tráfego e exige a atribuição (já incluída). Com muito tráfego, usar um fornecedor de mosaicos (MapTiler, Stadia…) | Mapa da página do negócio e do sítio no mapa |
 | Revisão dos Termos e da Política de privacidade por um jurista | Os textos são uma base e devem ser adaptados à entidade responsável |
 
 ## 1. Instalar
