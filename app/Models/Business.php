@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BusinessCategory;
 use App\Enums\LateFeeType;
+use App\Enums\ServiceLocation;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -22,6 +23,7 @@ class Business extends Model
     protected $fillable = [
         'name', 'slug', 'phone', 'address', 'description', 'notice',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
+        'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
         'cancel_deadline_minutes', 'tolerance_minutes',
         'max_active_bookings_per_phone', 'no_show_block_threshold',
@@ -38,6 +40,7 @@ class Business extends Model
         'max_active_bookings_per_phone' => 2,
         'no_show_block_threshold' => 3,
         'late_fee_enabled' => false,
+        'home_travel_minutes' => 30,
     ];
 
     protected function casts(): array
@@ -49,6 +52,8 @@ class Business extends Model
             'category' => BusinessCategory::class,
             'latitude' => 'float',
             'longitude' => 'float',
+            'home_zones' => 'array',
+            'home_fee' => 'decimal:2',
         ];
     }
 
@@ -229,6 +234,37 @@ class Business extends Model
         }
 
         return null;
+    }
+
+    // ── Domicílio ───────────────────────────────────────────────────
+
+    /** Tem algum serviço ativo que se faz ao domicílio? */
+    public function offersHome(): bool
+    {
+        return $this->services()->active()->atHome()->exists();
+    }
+
+    /** Municípios atendidos ao domicílio; sem escolha, todos os da lista. */
+    public function homeZones(): array
+    {
+        return $this->home_zones ?: config('agendaja.municipalities');
+    }
+
+    public function servesZone(?string $municipality): bool
+    {
+        return $municipality !== null && in_array($municipality, $this->homeZones(), true);
+    }
+
+    /** Taxa de deslocação (0 = sem taxa). */
+    public function homeFee(): float
+    {
+        return (float) ($this->home_fee ?? 0);
+    }
+
+    /** Minutos de deslocação aplicados a uma marcação neste sítio. */
+    public function travelMinutesFor(ServiceLocation $place): int
+    {
+        return $place === ServiceLocation::Home ? (int) $this->home_travel_minutes : 0;
     }
 
     /** Horário inicial sugerido: seg–sex 08:00–12:00 e 13:00–17:00, sábado 08:00–13:00. */

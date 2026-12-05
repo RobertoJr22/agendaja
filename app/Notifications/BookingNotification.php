@@ -44,10 +44,15 @@ abstract class BookingNotification extends Notification implements ShouldQueue
         $mail = $mail
             ->line('**Código:** '.$b->code)
             ->line('**Quando:** '.ucfirst($b->starts_at->translatedFormat('l, j \d\e F')).', '.$b->starts_at->format('H:i').'–'.$b->ends_at->format('H:i'))
-            ->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price));
+            ->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price)
+                .($b->travel_fee > 0 ? ' (inclui deslocação de '.format_kz($b->travel_fee).')' : ''));
 
         if ($b->staffMember) {
             $mail->line('**Com:** '.$b->staffMember->name);
+        }
+
+        if ($b->isAtHome()) {
+            return $mail->line('**Onde:** ao domicílio — '.$b->homeAddressLine().($b->home_landmark ? ' (referência: '.$b->home_landmark.')' : ''));
         }
 
         return $mail

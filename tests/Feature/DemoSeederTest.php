@@ -19,7 +19,8 @@ class DemoSeederTest extends TestCase
 
         $business = Business::where('slug', 'demo')->sole();
 
-        $this->assertSame(5, $business->services()->count());
+        $this->assertSame(6, $business->services()->count());
+        $this->assertTrue($business->offersHome());
         $this->assertTrue($business->bookings()->where('status', BookingStatus::Completed)->exists());
         $this->assertTrue($business->bookings()->where('status', BookingStatus::Confirmed)->exists());
         $this->assertTrue($business->customers()->where('is_blocked', true)->exists());

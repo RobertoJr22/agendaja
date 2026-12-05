@@ -4,10 +4,12 @@ namespace App\Actions;
 
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\StaffMember;
 use App\Notifications\BookingRescheduled;
 use App\Services\Availability;
 use App\Support\Notify;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -30,7 +32,7 @@ class RescheduleBooking
         DB::transaction(function () use ($booking, $newStart, $duration) {
             $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
 
-            $availability = new Availability($business);
+            $availability = (new Availability($business))->withTravel((int) $booking->travel_minutes);
             $free = $availability->freeStaffAt($newStart, $duration, self::candidateStaff($booking), $booking->id);
 
             if ($free->isEmpty()) {
@@ -43,7 +45,7 @@ class RescheduleBooking
                     : $availability->pickLeastBusy($free, $newStart, $booking->id)->id,
                 'starts_at' => $newStart,
                 'ends_at' => $newStart->addMinutes($duration),
-                'occupied_until' => $newStart->addMinutes($duration + $business->buffer_minutes),
+                'occupied_until' => $availability->occupancy($newStart, $duration)[1],
                 'reminder_sent_at' => null,
             ]);
         });
@@ -59,9 +61,9 @@ class RescheduleBooking
      * Quem pode atender a marcação remarcada: o mesmo funcionário, se o cliente o
      * escolheu; senão, qualquer funcionário ativo que faça os serviços.
      *
-     * @return \Illuminate\Support\Collection<int, \App\Models\StaffMember>
+     * @return Collection<int, StaffMember>
      */
-    public static function candidateStaff(Booking $booking): \Illuminate\Support\Collection
+    public static function candidateStaff(Booking $booking): Collection
     {
         $booking->loadMissing(['items', 'staffMember', 'business']);
         $current = $booking->staffMember;

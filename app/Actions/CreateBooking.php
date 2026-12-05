@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\BookingStatus;
+use App\Enums\ServiceLocation;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\StaffMember;
@@ -30,8 +31,9 @@ class CreateBooking
      * @param  array{name: string, phone: string, email: string, notes?: ?string}  $customerData
      * @param  ?int  $staffId  funcionário escolhido pelo cliente; null = "Qualquer disponível"
      * @param  ?User  $user  conta Cliente que marca (a marcação online exige conta)
+     * @param  ?array{municipality: string, neighborhood: string, address: string, landmark?: ?string}  $home  morada, se for ao domicílio
      */
-    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null): Booking
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null, ?array $home = null): Booking
     {
         if ($user && ! $user->isClient()) {
             throw ValidationException::withMessages(['account' => 'Está a usar uma conta Empresa. Para marcar, entre com uma conta Cliente.']);
@@ -47,11 +49,15 @@ class CreateBooking
             throw ValidationException::withMessages(['services' => 'Escolha pelo menos um serviço disponível.']);
         }
 
+        $place = $home ? ServiceLocation::Home : ServiceLocation::OnSite;
+        self::ensurePlaceAllowed($business, $services, $place, $home);
+
         $phone = self::normalizePhone($customerData['phone']);
         $duration = (int) $services->sum('duration_minutes');
         $startsAt = $startsAt->second(0);
+        $fee = $place === ServiceLocation::Home ? $business->homeFee() : 0.0;
 
-        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user, $place, $home, $fee) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -77,7 +83,7 @@ class CreateBooking
             }
 
             $staff = self::candidateStaff($business, $services->pluck('id')->all(), $staffId);
-            $availability = new Availability($business);
+            $availability = (new Availability($business))->withTravel($business->travelMinutesFor($place));
             $free = $availability->freeStaffAt($startsAt, $duration, $staff);
 
             if ($free->isEmpty()) {
@@ -95,11 +101,18 @@ class CreateBooking
                 'manage_token' => Str::random(48),
                 'starts_at' => $startsAt,
                 'ends_at' => $startsAt->addMinutes($duration),
-                'occupied_until' => $startsAt->addMinutes($duration + $business->buffer_minutes),
+                'occupied_until' => $availability->occupancy($startsAt, $duration)[1],
+                'location' => $place,
+                'travel_minutes' => $business->travelMinutesFor($place),
+                'travel_fee' => $fee,
+                'home_municipality' => $home['municipality'] ?? null,
+                'home_neighborhood' => $home['neighborhood'] ?? null,
+                'home_address' => $home['address'] ?? null,
+                'home_landmark' => ($home['landmark'] ?? null) ?: null,
                 'status' => BookingStatus::Confirmed,
                 'notes' => ($customerData['notes'] ?? null) ?: null,
                 'rules_accepted_at' => now(),
-                'total_price' => $services->sum('price'),
+                'total_price' => $services->sum('price') + $fee, // inclui a taxa de deslocação
             ]);
 
             $booking->items()->createMany(self::snapshot($services));
@@ -159,6 +172,31 @@ class CreateBooking
         }
 
         return $staff;
+    }
+
+    /**
+     * Todos os serviços têm de se fazer no sítio escolhido; ao domicílio, o
+     * negócio tem de atender o município e a morada tem de estar indicada.
+     */
+    public static function ensurePlaceAllowed(Business $business, Collection $services, ServiceLocation $place, ?array $home): void
+    {
+        if (! in_array($place, ServiceLocation::common($services->pluck('location')), true)) {
+            throw ValidationException::withMessages(['location' => $place === ServiceLocation::Home
+                ? 'Algum destes serviços não se faz ao domicílio.'
+                : 'Algum destes serviços só se faz ao domicílio.']);
+        }
+
+        if ($place !== ServiceLocation::Home) {
+            return;
+        }
+
+        if (blank($home['address'] ?? null) || blank($home['neighborhood'] ?? null)) {
+            throw ValidationException::withMessages(['home_address' => 'Indique a morada onde quer ser atendido.']);
+        }
+
+        if (! $business->servesZone($home['municipality'] ?? null)) {
+            throw ValidationException::withMessages(['home_municipality' => 'O negócio não atende ao domicílio neste município.']);
+        }
     }
 
     public static function uniqueCode(): string

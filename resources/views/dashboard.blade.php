@@ -106,7 +106,7 @@
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-semibold">{{ $booking->customer->name }}</span>
-                            <span class="block truncate text-sm text-zinc-500">{{ $booking->items->pluck('name')->implode(', ') }}</span>
+                            <span class="block truncate text-sm text-zinc-500">@if ($booking->isAtHome())<flux:icon.home variant="micro" class="inline size-3.5" /> @endif{{ $booking->items->pluck('name')->implode(', ') }}</span>
                         </span>
                         <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">{{ format_kz($booking->total_price) }}</span>
                     </a>

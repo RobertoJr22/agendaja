@@ -9,7 +9,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | Fase | O que traz | Estado |
 |---|---|---|
 | 1 | Equipa dentro do negócio: uma agenda por funcionário | **concluída** |
-| 2 | Clientes com conta, zona Explorar e serviços ao domicílio | **em curso** |
+| 2 | Clientes com conta, zona Explorar e serviços ao domicílio | feita |
 | 3 | Profissionais com conta (convite), regra do tempo | planeada |
 | 4 | Vagas, perfis, feed e conversas | planeada |
 
@@ -67,7 +67,7 @@ Nesta fase, cada funcionário é apenas um **registo** (nome, serviços, horári
 
 ---
 
-## Fase 2: Clientes com conta, Explorar e domicílio
+## Fase 2: Clientes com conta, Explorar e domicílio (feita)
 
 Com muitos negócios na plataforma, o cliente precisa de um sítio para **procurar e escolher**, e de uma **conta** para gerir as marcações sem links.
 
@@ -96,13 +96,13 @@ Os funcionários continuam a ser registos criados pelo dono, sem conta.
 
 ### 2b. Zona Explorar (feito)
 - **Pesquisa** por nome do negócio ou do serviço.
-- **Filtros:** categoria, município, "Aberto agora" e preço. O filtro "Ao domicílio" entra com a parte 2c.
+- **Filtros:** categoria, município, "Aberto agora", preço e "Ao domicílio" (com o município, mostra só quem atende lá).
 - **Resultados em cartões:** nome, categoria, bairro, "desde X Kz", se atende ao domicílio e a próxima hora livre.
 - **Página do negócio:** serviços, equipa, horário, morada com mapa (OpenStreetMap) e um botão "Abrir no Google Maps".
 - O dono indica a **categoria** e a **localização** do negócio: município, bairro, morada, ponto de referência e o sítio no mapa.
 - **Categorias:** uma lista definida pelo AgendaJá (Barbearia, Salão, Unhas, Estética, Massagem, Clínica…) e a opção **"Outro"**, em que o dono escreve a sua.
 
-### 2c. No local ou ao domicílio
+### 2c. No local ou ao domicílio (feito)
 - Em cada serviço, o dono escolhe **onde atende**: no estabelecimento, ao domicílio, ou os dois (o cliente escolhe).
 - **No estabelecimento:** o cliente vê a morada, o ponto de referência e o mapa antes de marcar.
 - **Ao domicílio:**

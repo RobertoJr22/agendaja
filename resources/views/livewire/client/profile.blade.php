@@ -64,6 +64,21 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
 
         Flux::toast(text: 'Palavra-passe alterada.', variant: 'success');
     }
+
+    /** Moradas guardadas ao marcar serviços ao domicílio. */
+    #[\Livewire\Attributes\Computed]
+    public function addresses()
+    {
+        return Auth::user()->addresses()->get();
+    }
+
+    public function removeAddress(int $id): void
+    {
+        Auth::user()->addresses()->whereKey($id)->delete();
+        unset($this->addresses);
+
+        Flux::toast(text: 'Morada removida.');
+    }
 }; ?>
 
 <div class="space-y-6">
@@ -83,6 +98,25 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
             <flux:button type="submit" variant="primary">Guardar</flux:button>
         </div>
     </form>
+
+    <section class="card space-y-4 p-5 sm:p-6">
+        <div>
+            <flux:heading>Moradas</flux:heading>
+            <flux:text class="mt-1 text-sm">Para os serviços ao domicílio. Guardam-se quando marca e escolhe "Guardar esta morada".</flux:text>
+        </div>
+        @forelse ($this->addresses as $address)
+            <div wire:key="address-{{ $address->id }}" class="flex items-start gap-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+                <flux:icon.home variant="mini" class="mt-0.5 shrink-0 text-zinc-400" />
+                <div class="min-w-0 flex-1">
+                    <div class="font-medium">{{ $address->line() }}</div>
+                    @if ($address->landmark)<div class="text-zinc-500">Referência: {{ $address->landmark }}</div>@endif
+                </div>
+                <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeAddress({{ $address->id }})" wire:confirm="Remover esta morada?" aria-label="Remover morada" />
+            </div>
+        @empty
+            <p class="text-sm text-zinc-500">Ainda não tem moradas guardadas.</p>
+        @endforelse
+    </section>
 
     <form wire:submit="savePassword" class="card space-y-5 p-5 sm:p-6">
         <flux:heading>Palavra-passe</flux:heading>

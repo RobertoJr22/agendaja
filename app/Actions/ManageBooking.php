@@ -8,10 +8,10 @@ use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\StaffMember;
-use App\Notifications\BookingStaffChanged;
-use App\Services\Availability;
 use App\Notifications\BookingCancelled;
+use App\Notifications\BookingStaffChanged;
 use App\Notifications\NoShowRecorded;
+use App\Services\Availability;
 use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -183,7 +183,7 @@ class ManageBooking
         DB::transaction(function () use ($booking, $member) {
             $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
 
-            if (! (new Availability($business))->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id)) {
+            if (! (new Availability($business))->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id, $booking->occupied_from)) {
                 throw ValidationException::withMessages(['staff' => $member->name.' não está livre a essa hora.']);
             }
 

@@ -73,6 +73,18 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 - Antecedência mínima de **1 hora** e máxima de **30 dias**.
 - Ao bloquear um dia que já tem marcações, o sistema avisa o dono para as remarcar.
 
+### No estabelecimento ou ao domicílio
+
+- Em cada serviço, o dono escolhe **onde o faz**: no estabelecimento, ao domicílio, ou nos dois (o cliente escolhe).
+- Só se juntam na mesma marcação serviços que se possam fazer no mesmo sítio. Um serviço só do estabelecimento e outro só ao domicílio marcam-se em separado.
+- Regras do domicílio, decididas pelo dono:
+  - **zonas** (municípios) que atende; sem nenhuma marcada, atende em todos;
+  - **taxa de deslocação** opcional, somada ao total da marcação (o total guardado já a inclui);
+  - **tempo de deslocação** (por defeito 30 min).
+- Ao domicílio, o profissional fica ocupado **desde a saída até ao regresso**: [início − deslocação, fim + deslocação). A saída tem de ser dentro do horário de trabalho. A deslocação de volta substitui o intervalo entre marcações.
+- O cliente indica a morada (município das zonas, bairro, morada e ponto de referência) ou escolhe uma das guardadas na conta (até 5).
+- Remarcar mantém o sítio, a morada e a deslocação. As marcações ao balcão são sempre no estabelecimento.
+
 ## 6. Marcação
 
 - Depois de escolher os serviços, o cliente escolhe **com quem**:
@@ -181,7 +193,7 @@ Confirmada ──► Concluída
 
 ## 14. Melhorias futuras
 
-- Zona Explorar e domicílio (resto da Fase 2), contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+- Contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
 - Serviços em grupo (várias pessoas ao mesmo tempo).

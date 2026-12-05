@@ -125,6 +125,7 @@ trait ManagesBookingAsCustomer
         $duration = (int) $this->booking->items->sum('duration_minutes');
 
         return (new Availability($this->booking->business))
+            ->withTravel((int) $this->booking->travel_minutes)
             ->slotsFor(CarbonImmutable::parse($this->newDate), $duration, $this->booking->id, RescheduleBooking::candidateStaff($this->booking))
             ->reject(fn ($slot) => $slot->equalTo($this->booking->starts_at))
             ->map->format('H:i')

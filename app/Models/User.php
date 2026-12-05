@@ -100,6 +100,12 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Favorite::class);
     }
 
+    /** Moradas guardadas (serviços ao domicílio), da mais recente para a mais antiga. */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(ClientAddress::class)->latest('id');
+    }
+
     public function business(): HasOne
     {
         return $this->hasOne(Business::class);

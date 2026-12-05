@@ -1,6 +1,9 @@
 <?php
 
 use App\Actions\CreateBooking;
+use App\Enums\ServiceLocation;
+use App\Models\ClientAddress;
+use Illuminate\Validation\Rule;
 use App\Models\Business;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
@@ -41,14 +44,25 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $loginEmail = '';
     public string $loginPassword = '';
 
+    // Onde: no estabelecimento ou ao domicílio (com a morada do cliente).
+    public string $place = 'on_site';
+    public ?int $addressId = null;
+    public string $home_municipality = '';
+    public string $home_neighborhood = '';
+    public string $home_address = '';
+    public string $home_landmark = '';
+    public bool $saveAddress = true;
+
     public function mount(Business $business): void
     {
         $this->business = $business;
         $this->fillFromAccount();
+        $this->addressId = auth()->user()?->isClient() ? auth()->user()->addresses()->value('id') : null;
 
         // "Marcar de novo" e favoritos: serviços já escolhidos (?servicos=1,2).
         $ids = collect(explode(',', (string) request('servicos')))->map(fn ($id) => (int) $id)->filter()->all();
         $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
+        $this->syncPlace();
     }
 
     /** Preenche os dados com os da conta Cliente com sessão iniciada. */
@@ -124,7 +138,56 @@ new #[Layout('components.layouts.public')] class extends Component {
     #[Computed]
     public function total(): float
     {
-        return (float) $this->chosen->sum('price');
+        return (float) $this->chosen->sum('price') + $this->travelFee;
+    }
+
+    /** Onde se podem fazer os serviços escolhidos, juntos. */
+    #[Computed]
+    public function placeOptions(): array
+    {
+        return ServiceLocation::common($this->chosen->pluck('location'));
+    }
+
+    #[Computed]
+    public function isHome(): bool
+    {
+        return $this->place === ServiceLocation::Home->value;
+    }
+
+    #[Computed]
+    public function travelFee(): float
+    {
+        return $this->isHome ? $this->business->homeFee() : 0.0;
+    }
+
+    #[Computed]
+    public function savedAddresses()
+    {
+        return auth()->user()?->isClient() ? auth()->user()->addresses()->get() : collect();
+    }
+
+    /** Com os serviços escolhidos, fica o único sítio possível, ou mantém-se a escolha. */
+    private function syncPlace(): void
+    {
+        unset($this->chosen, $this->placeOptions, $this->isHome, $this->travelFee, $this->total);
+        $options = array_map(fn (ServiceLocation $p) => $p->value, $this->placeOptions);
+
+        if (count($options) === 1) {
+            $this->place = $options[0];
+        } elseif (count($options) === 2 && ! in_array($this->place, $options, true)) {
+            $this->place = ServiceLocation::OnSite->value;
+        }
+
+        unset($this->isHome, $this->travelFee, $this->total);
+    }
+
+    public function selectPlace(string $place): void
+    {
+        if (in_array(ServiceLocation::tryFrom($place), $this->placeOptions, true)) {
+            $this->place = $place;
+            $this->time = null;
+            unset($this->isHome, $this->travelFee, $this->total, $this->availableTimes);
+        }
     }
 
     /** Profissionais que fazem todos os serviços escolhidos. */
@@ -167,6 +230,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         $staff = $this->chosenStaff ? [$this->chosenStaff] : $this->staffOptions;
 
         return (new Availability($this->business))
+            ->withTravel($this->business->travelMinutesFor(ServiceLocation::from($this->place)))
             ->slotsFor(CarbonImmutable::parse($this->date), $this->duration, staff: $staff)
             ->groupBy(fn ($slot) => match (true) {
                 $slot->hour < 12 => 'Manhã',
@@ -187,7 +251,8 @@ new #[Layout('components.layouts.public')] class extends Component {
 
         // Mudou a duração: o horário escolhido pode já não servir.
         $this->time = null;
-        unset($this->staffOptions, $this->chosenStaff);
+        unset($this->staffOptions, $this->chosenStaff, $this->availableTimes);
+        $this->syncPlace();
 
         // O profissional escolhido pode não fazer o novo serviço.
         if ($this->staffId && ! $this->chosenStaff) {
@@ -210,6 +275,12 @@ new #[Layout('components.layouts.public')] class extends Component {
     {
         if (! $this->chosen->count()) {
             $this->addError('services', 'Escolha pelo menos um serviço.');
+
+            return;
+        }
+
+        if ($this->placeOptions === []) {
+            $this->addError('location', 'Estes serviços não se podem marcar juntos: uns são só no estabelecimento e outros só ao domicílio.');
 
             return;
         }
@@ -268,6 +339,19 @@ new #[Layout('components.layouts.public')] class extends Component {
             'accept' => ['accepted'],
         ], ['accept.accepted' => 'Tem de aceitar as regras para marcar.'], ['notes' => 'observações']);
 
+        $newAddress = $this->isHome && ! $this->chosenAddress();
+
+        if ($newAddress) {
+            $this->validate([
+                'home_municipality' => ['required', Rule::in($this->business->homeZones())],
+                'home_neighborhood' => ['required', 'string', 'max:60'],
+                'home_address' => ['required', 'string', 'max:255'],
+                'home_landmark' => ['nullable', 'string', 'max:160'],
+            ], ['home_municipality.in' => 'O negócio não atende ao domicílio neste município.'], [
+                'home_municipality' => 'município', 'home_neighborhood' => 'bairro', 'home_address' => 'morada', 'home_landmark' => 'ponto de referência',
+            ]);
+        }
+
         // Sem sessão: cria a conta Cliente ou entra, sem sair da marcação.
         if (! auth()->check()) {
             $this->authMode === 'login' ? $this->loginClient() : $this->registerClient();
@@ -308,6 +392,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 $this->accept,
                 $this->staffId,
                 $user,
+                $this->isHome ? $this->homeData() : null,
             );
         } catch (ValidationException $e) {
             // O horário pode ter sido ocupado por outra pessoa entretanto: volta à escolha de horário.
@@ -317,7 +402,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 unset($this->availableTimes);
             }
 
-            if (isset($e->errors()['services'])) {
+            if (isset($e->errors()['services']) || isset($e->errors()['location'])) {
                 $this->step = 1;
             }
 
@@ -331,7 +416,34 @@ new #[Layout('components.layouts.public')] class extends Component {
             throw $e;
         }
 
+        if ($newAddress && $this->saveAddress) {
+            $this->rememberAddress($user);
+        }
+
         $this->redirectRoute('client.home', ['nova' => $booking->id]);
+    }
+
+    /** Morada guardada escolhida (só da própria conta). */
+    private function chosenAddress(): ?ClientAddress
+    {
+        return $this->addressId ? $this->savedAddresses->firstWhere('id', $this->addressId) : null;
+    }
+
+    private function homeData(): array
+    {
+        $saved = $this->chosenAddress();
+
+        return $saved
+            ? $saved->only(['municipality', 'neighborhood', 'address', 'landmark'])
+            : ['municipality' => $this->home_municipality, 'neighborhood' => trim($this->home_neighborhood), 'address' => trim($this->home_address), 'landmark' => trim($this->home_landmark)];
+    }
+
+    /** Guarda a morada nova na conta (no máximo ClientAddress::MAX_PER_USER, as mais recentes). */
+    private function rememberAddress(User $user): void
+    {
+        $user->addresses()->firstOrCreate(collect($this->homeData())->map(fn ($v) => $v ?: null)->all());
+
+        $user->addresses()->get()->slice(ClientAddress::MAX_PER_USER)->each->delete();
     }
 
     private function registerClient(): void
@@ -522,6 +634,11 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     </span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block pr-7 font-semibold">{{ $service->name }}</span>
+                                        @if ($service->location !== ServiceLocation::OnSite)
+                                            <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">
+                                                <flux:icon :name="$service->location->icon()" variant="micro" class="size-3" /> {{ $service->location->shortLabel() }}
+                                            </span>
+                                        @endif
                                         @if ($service->description)
                                             <span class="mt-0.5 block text-sm text-zinc-500 line-clamp-2">{{ $service->description }}</span>
                                         @endif
@@ -535,6 +652,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                             @endforeach
                         </div>
                     @endif
+
+                    @include('livewire.booking.partials.place-choice')
 
                     @include('livewire.booking.partials.business-info')
                 </section>
@@ -627,6 +746,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <h2 class="mb-4 text-lg font-bold">Os seus dados</h2>
 
                     <form id="booking-form" wire:submit="confirm" class="space-y-6">
+                        @include('livewire.booking.partials.home-address')
+
                         <div class="card space-y-5 p-5 sm:p-6">
                             @auth
                                 @if (auth()->user()->isClient())
@@ -709,7 +830,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         {{-- Resumo (fixo ao lado no computador, barra em baixo no telemóvel) --}}
         <aside class="lg:col-span-1">
             <div class="card hidden p-5 lg:sticky lg:top-6 lg:block animate-fade-up [animation-delay:120ms]">
-                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1])
+                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee])
             </div>
         </aside>
     </div>

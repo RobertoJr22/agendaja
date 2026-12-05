@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ServiceLocation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,13 +13,16 @@ class Service extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'duration_minutes', 'price', 'is_active'];
+    protected $fillable = ['name', 'description', 'duration_minutes', 'price', 'is_active', 'location'];
+
+    protected $attributes = ['location' => 'on_site'];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
             'is_active' => 'boolean',
+            'location' => ServiceLocation::class,
         ];
     }
 
@@ -43,5 +47,11 @@ class Service extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /** Serviços que se podem fazer ao domicílio (só ao domicílio ou nos dois). */
+    public function scopeAtHome(Builder $query): void
+    {
+        $query->whereIn('location', [ServiceLocation::Home, ServiceLocation::Both]);
     }
 }

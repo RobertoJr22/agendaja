@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BookingStatus;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
+use App\Enums\ServiceLocation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +23,10 @@ class Booking extends Model
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
         'reminder_sent_at',
+        'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
     ];
+
+    protected $attributes = ['location' => 'on_site', 'travel_minutes' => 0, 'travel_fee' => 0];
 
     protected $hidden = ['manage_token'];
 
@@ -32,6 +36,9 @@ class Booking extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'occupied_until' => 'datetime',
+            'occupied_from' => 'datetime',
+            'location' => ServiceLocation::class,
+            'travel_fee' => 'decimal:2',
             'cancelled_at' => 'datetime',
             'rules_accepted_at' => 'datetime',
             'arrived_at' => 'datetime',
@@ -69,6 +76,26 @@ class Booking extends Model
                 ->ordered()
                 ->value('id');
         });
+
+        // O profissional fica ocupado desde a saída para o domicílio (deslocação antes do atendimento).
+        static::saving(function (Booking $booking) {
+            if ($booking->starts_at && ($booking->occupied_from === null || $booking->isDirty(['starts_at', 'travel_minutes']))) {
+                $booking->occupied_from = $booking->starts_at->copy()->subMinutes((int) $booking->travel_minutes);
+            }
+        });
+    }
+
+    public function isAtHome(): bool
+    {
+        return $this->location === ServiceLocation::Home;
+    }
+
+    /** "Rua 5, casa 12, Morro Bento, Belas" */
+    public function homeAddressLine(): ?string
+    {
+        return $this->isAtHome()
+            ? collect([$this->home_address, $this->home_neighborhood, $this->home_municipality])->filter()->unique()->implode(', ')
+            : null;
     }
 
     /** Conta Cliente da marcação (vazio nas marcações ao balcão e nas antigas ainda não recuperadas). */

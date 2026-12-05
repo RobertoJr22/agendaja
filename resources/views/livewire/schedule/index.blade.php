@@ -200,7 +200,7 @@ new #[Title('Horários')] class extends Component {
         // Avisa se já há marcações nesse período (regra 4: o dono deve remarcá-las).
         $affected = $this->business->bookings()
             ->occupying()
-            ->where('starts_at', '<', $end)
+            ->where('occupied_from', '<', $end)
             ->where('occupied_until', '>', $start)
             ->count();
 

@@ -117,8 +117,10 @@ new class extends Component {
                     <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->starts_at->format('H:i') }} – {{ $booking->ends_at->format('H:i') }} · Código <span class="font-mono">{{ $booking->code }}</span></div>
                 </div>
                 <div class="space-y-1">
-                    @if ($business->address)
-                        <div class="flex gap-1.5 text-zinc-600 dark:text-zinc-400"><flux:icon.map-pin variant="micro" class="mt-0.5 shrink-0" /> {{ $business->address }}</div>
+                    @if ($booking->isAtHome())
+                        <div class="flex gap-1.5 text-zinc-600 dark:text-zinc-400"><flux:icon.home variant="micro" class="mt-0.5 shrink-0" /> Ao domicílio: {{ $booking->homeAddressLine() }}</div>
+                    @elseif ($business->address || $business->locationLine())
+                        <a href="{{ $business->googleMapsUrl() }}" target="_blank" rel="noopener" class="flex gap-1.5 text-zinc-600 hover:text-brand-600 dark:text-zinc-400"><flux:icon.map-pin variant="micro" class="mt-0.5 shrink-0" /> {{ collect([$business->address, $business->locationLine()])->filter()->implode(' · ') }}</a>
                     @endif
                     @if ($business->phone)
                         <a href="tel:{{ preg_replace('/\s+/', '', $business->phone) }}" class="flex gap-1.5 text-zinc-600 hover:text-brand-600 dark:text-zinc-400"><flux:icon.phone variant="micro" class="mt-0.5 shrink-0" /> {{ $business->phone }}</a>
@@ -130,6 +132,9 @@ new class extends Component {
                 @foreach ($booking->items as $item)
                     <div class="flex justify-between gap-3"><span>{{ $item->name }}</span><span>{{ format_kz($item->price) }}</span></div>
                 @endforeach
+                @if ($booking->travel_fee > 0)
+                    <div class="flex justify-between gap-3"><span>Deslocação</span><span>{{ format_kz($booking->travel_fee) }}</span></div>
+                @endif
                 <div class="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-bold dark:border-zinc-700">
                     <span>Total <span class="text-xs font-normal text-zinc-500">(pago no local)</span></span><span>{{ format_kz($booking->total_price) }}</span>
                 </div>

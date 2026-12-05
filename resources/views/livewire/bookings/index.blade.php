@@ -177,7 +177,7 @@ new #[Title('Marcações')] class extends Component {
                 $reason = match (true) {
                     $member->id === $booking->staff_member_id => 'Atual',
                     count(array_diff($serviceIds, $member->services->pluck('id')->all())) > 0 => 'Não faz este serviço',
-                    ! $availability->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id) => 'Ocupado ou fora do horário',
+                    ! $availability->staffCanTake($member, $booking->starts_at, $booking->ends_at, $booking->occupied_until, $booking->id, $booking->occupied_from) => 'Ocupado ou fora do horário',
                     default => null,
                 };
 
@@ -492,7 +492,20 @@ new #[Title('Marcações')] class extends Component {
                     <div class="mt-2 text-sm">
                         {{ $booking->items->pluck('name')->join(' + ') }}
                         <span class="font-semibold">· {{ format_kz($booking->total_price) }}</span>
+                        @if ($booking->travel_fee > 0) <span class="text-zinc-500">(inclui deslocação {{ format_kz($booking->travel_fee) }})</span> @endif
                     </div>
+
+                    @if ($booking->isAtHome())
+                        <div class="mt-2 flex items-start gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:bg-brand-950/40 dark:text-brand-100">
+                            <flux:icon.home variant="micro" class="mt-0.5 shrink-0" />
+                            <span>
+                                <strong>Ao domicílio:</strong>
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ rawurlencode($booking->homeAddressLine().', Luanda') }}" target="_blank" rel="noopener" class="underline">{{ $booking->homeAddressLine() }}</a>
+                                @if ($booking->home_landmark) · {{ $booking->home_landmark }} @endif
+                                <span class="block text-xs opacity-75">Sair às {{ $booking->occupied_from->format('H:i') }} · regresso por volta das {{ $booking->occupied_until->format('H:i') }}</span>
+                            </span>
+                        </div>
+                    @endif
 
                     @if ($booking->notes)
                         <div class="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">“{{ $booking->notes }}”</div>

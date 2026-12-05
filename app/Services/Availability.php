@@ -19,12 +19,40 @@ use Illuminate\Support\Collection;
  * - O atendimento tem de terminar dentro de um período de trabalho;
  *   o intervalo de limpeza pode passar da hora de fecho.
  * - Inícios de 15 em 15 minutos, respeitando a antecedência mínima e máxima.
+ * - Ao domicílio (withTravel): o profissional fica ocupado desde a saída
+ *   [início − deslocação, fim + deslocação), e a saída tem de ser dentro do
+ *   período de trabalho. A deslocação de volta substitui o intervalo entre marcações.
  */
 class Availability
 {
     public const STEP_MINUTES = 15;
 
+    /** Minutos de deslocação antes e depois (marcações ao domicílio). */
+    private int $travel = 0;
+
     public function __construct(private readonly Business $business) {}
+
+    /** A mesma agenda, para uma marcação com esta deslocação. */
+    public function withTravel(int $minutes): static
+    {
+        $copy = clone $this;
+        $copy->travel = max(0, $minutes);
+
+        return $copy;
+    }
+
+    /**
+     * Período em que o profissional fica ocupado por um atendimento: [desde, até).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public function occupancy(CarbonInterface $start, int $durationMinutes): array
+    {
+        $start = CarbonImmutable::instance($start);
+        $after = $this->travel > 0 ? $this->travel : $this->business->buffer_minutes;
+
+        return [$start->subMinutes($this->travel), $start->addMinutes($durationMinutes + $after)];
+    }
 
     /** Primeiro e último dia em que se pode marcar. */
     public function bookingWindow(): array
@@ -80,17 +108,19 @@ class Availability
         }
 
         $earliest = CarbonImmutable::now()->addMinutes($this->business->min_notice_minutes);
-        $buffer = $this->business->buffer_minutes;
         $busy = $this->busyIntervals($member, $day, $ignoreBookingId);
         $slots = collect();
 
         foreach ($periods as [$opens, $closes]) {
-            for ($start = $opens; $start->addMinutes($durationMinutes)->lte($closes); $start = $start->addMinutes(self::STEP_MINUTES)) {
+            // Ao domicílio, a saída (início − deslocação) tem de ser dentro do período.
+            for ($start = $opens->addMinutes($this->travel); $start->addMinutes($durationMinutes)->lte($closes); $start = $start->addMinutes(self::STEP_MINUTES)) {
                 if ($start->lt($earliest)) {
                     continue;
                 }
 
-                if (! $this->overlapsAny($start, $start->addMinutes($durationMinutes + $buffer), $busy)) {
+                [$from, $until] = $this->occupancy($start, $durationMinutes);
+
+                if (! $this->overlapsAny($from, $until, $busy)) {
                     $slots->push($start);
                 }
             }
@@ -149,14 +179,14 @@ class Availability
      * Para marcações feitas pelo dono: só verifica choques com outras marcações
      * do mesmo funcionário. O dono pode atender fora do horário, se assim decidir.
      */
-    public function conflictsWithBookings(CarbonInterface $start, CarbonInterface $occupiedUntil, ?int $ignoreBookingId = null, ?StaffMember $member = null): bool
+    public function conflictsWithBookings(CarbonInterface $occupiedFrom, CarbonInterface $occupiedUntil, ?int $ignoreBookingId = null, ?StaffMember $member = null): bool
     {
         return $this->business->bookings()
             ->occupying()
             ->when($member, fn ($q) => $q->where('staff_member_id', $member->id))
             ->when($ignoreBookingId, fn ($q) => $q->whereKeyNot($ignoreBookingId))
-            ->where('starts_at', '<', $occupiedUntil)
-            ->where('occupied_until', '>', $start)
+            ->where('occupied_from', '<', $occupiedUntil)
+            ->where('occupied_until', '>', $occupiedFrom)
             ->exists();
     }
 
@@ -165,17 +195,18 @@ class Availability
      * trabalhar a essa hora, sem folga e sem outra marcação. Não aplica a
      * antecedência mínima (a marcação já existe).
      */
-    public function staffCanTake(StaffMember $member, CarbonInterface $start, CarbonInterface $end, CarbonInterface $occupiedUntil, ?int $ignoreBookingId = null): bool
+    public function staffCanTake(StaffMember $member, CarbonInterface $start, CarbonInterface $end, CarbonInterface $occupiedUntil, ?int $ignoreBookingId = null, ?CarbonInterface $occupiedFrom = null): bool
     {
         $start = CarbonImmutable::instance($start);
+        $from = CarbonImmutable::instance($occupiedFrom ?? $start);
         $day = CarbonImmutable::parse($start->toDateString());
 
         $fitsShift = collect($this->workPeriods($member, $day))
-            ->contains(fn ($p) => $start->gte($p[0]) && CarbonImmutable::instance($end)->lte($p[1]));
+            ->contains(fn ($p) => $from->gte($p[0]) && CarbonImmutable::instance($end)->lte($p[1]));
 
         return $member->is_active
             && $fitsShift
-            && ! $this->overlapsAny($start, CarbonImmutable::instance($occupiedUntil), $this->busyIntervals($member, $day, $ignoreBookingId));
+            && ! $this->overlapsAny($from, CarbonImmutable::instance($occupiedUntil), $this->busyIntervals($member, $day, $ignoreBookingId));
     }
 
     /**
@@ -227,10 +258,10 @@ class Availability
             ->occupying()
             ->where('staff_member_id', $member->id)
             ->when($ignoreBookingId, fn ($q) => $q->whereKeyNot($ignoreBookingId))
-            ->where('starts_at', '<', $dayEnd)
+            ->where('occupied_from', '<', $dayEnd)
             ->where('occupied_until', '>', $dayStart)
-            ->get(['starts_at', 'occupied_until'])
-            ->map(fn ($b) => [CarbonImmutable::instance($b->starts_at), CarbonImmutable::instance($b->occupied_until)]);
+            ->get(['occupied_from', 'occupied_until'])
+            ->map(fn ($b) => [CarbonImmutable::instance($b->occupied_from), CarbonImmutable::instance($b->occupied_until)]);
 
         $blocks = $this->business->blockedPeriods()
             ->where(fn ($q) => $q->whereNull('staff_member_id')->orWhere('staff_member_id', $member->id))

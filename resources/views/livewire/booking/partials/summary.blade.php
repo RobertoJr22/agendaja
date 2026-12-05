@@ -10,7 +10,20 @@
                 <span class="shrink-0 font-medium">{{ format_kz($service->price) }}</span>
             </li>
         @endforeach
+        @if (($travelFee ?? 0) > 0)
+            <li class="flex justify-between gap-3 animate-fade-in">
+                <span>Deslocação</span>
+                <span class="shrink-0 font-medium">{{ format_kz($travelFee) }}</span>
+            </li>
+        @endif
     </ul>
+
+    @if ($isHome ?? false)
+        <div class="mb-2 flex items-center gap-2 text-sm animate-fade-in">
+            <span class="flex size-6 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950"><flux:icon.home variant="micro" class="size-3.5" /></span>
+            <span>Ao domicílio</span>
+        </div>
+    @endif
 
     @if ($showStaff ?? false)
         <div class="mb-2 flex items-center gap-2 text-sm animate-fade-in">

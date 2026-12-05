@@ -72,9 +72,13 @@ class DemoSeeder extends Seeder
             'landmark' => 'Em frente ao Kero do Kilamba',
             'latitude' => -8.9947,
             'longitude' => 13.2706,
+            'home_zones' => ['Belas', 'Camama', 'Kilamba', 'Kilamba Kiaxi', 'Talatona'],
+            'home_fee' => 1500,
+            'home_travel_minutes' => 30,
             'description' => 'Cortes clássicos e modernos, barba e tranças. Ambiente tranquilo e pontualidade.',
             'notice' => 'Isto é uma demonstração do AgendaJá: pode marcar à vontade, nenhum email real é enviado.',
             'buffer_minutes' => 5,
+            'max_active_bookings_per_phone' => 10, // o cliente de demonstração já tem várias marcações e deve poder experimentar
             'late_fee_enabled' => true,
             'late_fee_type' => LateFeeType::Percent,
             'late_fee_value' => 10,
@@ -82,14 +86,15 @@ class DemoSeeder extends Seeder
         $this->business->createDefaultSchedule();
 
         foreach ([
-            'corte' => ['Corte simples', 30, 3000, 'Máquina e tesoura, com acabamento.'],
-            'barba' => ['Barba', 20, 2000, 'Navalha e toalha quente.'],
-            'combo' => ['Corte + barba', 50, 4500, 'O clássico completo.'],
-            'trancas' => ['Tranças', 120, 15000, 'Tranças nagô ou box braids. Traga o cabelo lavado.'],
-            'pintura' => ['Pintura', 45, 5000, 'Coloração completa.'],
-        ] as $key => [$name, $duration, $price, $description]) {
+            'corte' => ['Corte simples', 30, 3000, 'Máquina e tesoura, com acabamento.', 'both'],
+            'barba' => ['Barba', 20, 2000, 'Navalha e toalha quente.', 'on_site'],
+            'combo' => ['Corte + barba', 50, 4500, 'O clássico completo.', 'on_site'],
+            'trancas' => ['Tranças', 120, 15000, 'Tranças nagô ou box braids. Traga o cabelo lavado.', 'both'],
+            'pintura' => ['Pintura', 45, 5000, 'Coloração completa.', 'on_site'],
+            'evento' => ['Corte em casa para eventos', 90, 12000, 'Para noivos e padrinhos: vamos até si.', 'home'],
+        ] as $key => [$name, $duration, $price, $description, $location]) {
             $this->services[$key] = $this->business->services()->create([
-                'name' => $name, 'duration_minutes' => $duration, 'price' => $price, 'description' => $description,
+                'name' => $name, 'duration_minutes' => $duration, 'price' => $price, 'description' => $description, 'location' => $location,
             ]);
         }
 

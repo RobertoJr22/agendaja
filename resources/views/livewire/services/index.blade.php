@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ServiceLocation;
 use App\Models\Service;
+use Illuminate\Validation\Rule;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -14,6 +16,7 @@ new #[Title('Serviços')] class extends Component {
     public int|string $duration_minutes = 30;
     public int|string $price = '';
     public bool $is_active = true;
+    public string $location = 'on_site';
 
     public ?int $deletingId = null;
 
@@ -45,6 +48,7 @@ new #[Title('Serviços')] class extends Component {
         $this->duration_minutes = $service->duration_minutes;
         $this->price = (int) $service->price;
         $this->is_active = $service->is_active;
+        $this->location = $service->location->value;
         $this->resetValidation();
 
         Flux::modal('service-form')->show();
@@ -58,6 +62,7 @@ new #[Title('Serviços')] class extends Component {
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:720', 'multiple_of:5'],
             'price' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'is_active' => ['boolean'],
+            'location' => ['required', Rule::enum(ServiceLocation::class)],
         ], [
             'duration_minutes.multiple_of' => 'A duração deve ser em múltiplos de 5 minutos.',
         ], [
@@ -111,7 +116,7 @@ new #[Title('Serviços')] class extends Component {
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'description', 'duration_minutes', 'price', 'is_active']);
+        $this->reset(['editingId', 'name', 'description', 'duration_minutes', 'price', 'is_active', 'location']);
         $this->resetValidation();
     }
 }; ?>
@@ -153,6 +158,9 @@ new #[Title('Serviços')] class extends Component {
                         <span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
                             <flux:icon.clock variant="micro" /> {{ format_duration($service->duration_minutes) }}
                         </span>
+                        <span class="inline-flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400" title="{{ $service->location->label() }}">
+                            <flux:icon :name="$service->location->icon()" variant="micro" /> {{ $service->location->shortLabel() }}
+                        </span>
                         <span class="ml-auto text-lg font-bold text-brand-700 dark:text-brand-300">{{ format_kz($service->price) }}</span>
                     </div>
 
@@ -190,6 +198,13 @@ new #[Title('Serviços')] class extends Component {
 
                 <flux:input wire:model="price" label="Preço (Kz)" type="number" min="0" step="50" placeholder="3000" required />
             </div>
+
+            <flux:radio.group wire:model="location" label="Onde faz este serviço?" variant="cards" class="max-sm:flex-col">
+                @foreach (ServiceLocation::cases() as $place)
+                    <flux:radio :value="$place->value" :label="$place->shortLabel()" :icon="$place->icon()" />
+                @endforeach
+            </flux:radio.group>
+            <flux:text class="!-mt-3 text-sm">Ao domicílio, valem as zonas, a taxa e o tempo de deslocação definidos em <a href="{{ route('business.settings') }}#domicilio" class="font-medium text-brand-700 underline dark:text-brand-300">Negócio</a>.</flux:text>
 
             <flux:switch wire:model="is_active" label="Disponível para marcação" align="left" />
 

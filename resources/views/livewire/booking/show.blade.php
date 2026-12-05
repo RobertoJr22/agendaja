@@ -106,7 +106,12 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <flux:icon.building-storefront variant="mini" class="mt-0.5 shrink-0 text-zinc-400" />
                 <div>
                     <a href="{{ route('booking.public', $business) }}" class="font-semibold hover:text-brand-600">{{ $business->name }}</a>
-                    @if ($business->address) <div class="text-zinc-500">{{ $business->address }}</div> @endif
+                    @if ($booking->isAtHome())
+                        <div class="font-medium text-brand-700 dark:text-brand-300">Ao domicílio: {{ $booking->homeAddressLine() }}</div>
+                        @if ($booking->home_landmark) <div class="text-zinc-500">Referência: {{ $booking->home_landmark }}</div> @endif
+                    @elseif ($business->address || $business->locationLine())
+                        <div class="text-zinc-500">{{ collect([$business->address, $business->locationLine()])->filter()->implode(' · ') }}</div>
+                    @endif
                     @if ($business->phone) <a href="tel:{{ preg_replace('/\s+/', '', $business->phone) }}" class="text-zinc-500 hover:text-brand-600">{{ $business->phone }}</a> @endif
                 </div>
             </div>
@@ -120,6 +125,9 @@ new #[Layout('components.layouts.public')] class extends Component {
                             <span class="font-medium">{{ format_kz($item->price) }}</span>
                         </li>
                     @endforeach
+                    @if ($booking->travel_fee > 0)
+                        <li class="flex justify-between gap-3"><span>Deslocação</span><span class="font-medium">{{ format_kz($booking->travel_fee) }}</span></li>
+                    @endif
                 </ul>
                 <div class="mt-3 flex justify-between border-t border-zinc-200 pt-3 font-bold dark:border-zinc-700">
                     <span>Total <span class="text-xs font-normal text-zinc-500">(pago no local)</span></span>

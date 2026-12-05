@@ -26,6 +26,13 @@ new #[Title('Negócio')] class extends Component {
     public ?float $latitude = null;
     public ?float $longitude = null;
 
+    // Ao domicílio
+    /** @var array<string> */
+    public array $home_zones = [];
+    public bool $home_fee_enabled = false;
+    public int|string|null $home_fee = null;
+    public int|string $home_travel_minutes = 30;
+
     // Agenda
     public int|string $buffer_minutes = 0;
     public int|string $min_notice_minutes = 60;
@@ -71,6 +78,10 @@ new #[Title('Negócio')] class extends Component {
         $this->landmark = (string) $b->landmark;
         $this->latitude = $b->latitude;
         $this->longitude = $b->longitude;
+        $this->home_zones = $b->home_zones ?? [];
+        $this->home_fee_enabled = $b->homeFee() > 0;
+        $this->home_fee = $b->homeFee() > 0 ? (int) $b->home_fee : null;
+        $this->home_travel_minutes = $b->home_travel_minutes;
         $this->late_fee_type = $b->late_fee_type?->value ?? 'percent';
         $this->late_fee_value = $b->late_fee_value !== null ? (float) $b->late_fee_value : 10;
     }
@@ -105,6 +116,28 @@ new #[Title('Negócio')] class extends Component {
         $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));
         unset($this->business);
         $this->savedSection = 'location';
+    }
+
+    public function saveHome(): void
+    {
+        $validated = $this->validate([
+            'home_zones' => ['array'],
+            'home_zones.*' => [Rule::in(config('agendaja.municipalities'))],
+            'home_travel_minutes' => ['required', 'integer', 'min:0', 'max:180'],
+            'home_fee_enabled' => ['boolean'],
+            'home_fee' => ['nullable', 'required_if:home_fee_enabled,true', 'numeric', 'min:1', 'max:1000000'],
+        ], [], ['home_fee' => 'taxa de deslocação', 'home_travel_minutes' => 'tempo de deslocação']);
+
+        // Todos os municípios marcados é o mesmo que "todos" (vazio).
+        $zones = array_values(array_intersect(config('agendaja.municipalities'), $validated['home_zones']));
+
+        $this->business->update([
+            'home_zones' => count($zones) === count(config('agendaja.municipalities')) ? null : ($zones ?: null),
+            'home_travel_minutes' => (int) $validated['home_travel_minutes'],
+            'home_fee' => $this->home_fee_enabled ? $validated['home_fee'] : null,
+        ]);
+
+        $this->savedSection = 'home';
     }
 
     public function saveRules(): void
@@ -190,6 +223,51 @@ new #[Title('Negócio')] class extends Component {
             </flux:field>
 
             <x-form-actions :saved="$savedSection === 'location'" label="Guardar localização" />
+        </form>
+
+        {{-- Ao domicílio --}}
+        <form wire:submit="saveHome" id="domicilio" class="card scroll-mt-6 space-y-6 p-5 sm:p-6 animate-fade-up [animation-delay:60ms]">
+            <div>
+                <flux:heading size="lg" class="!font-bold">Ao domicílio</flux:heading>
+                <flux:text class="mt-1">Vale para os serviços que marcou como "Domicílio" ou "Local ou domicílio", em <a href="{{ route('services.index') }}" class="font-medium text-brand-700 underline dark:text-brand-300">Serviços</a>.</flux:text>
+            </div>
+
+            @unless ($this->business->offersHome())
+                <flux:callout icon="information-circle" color="zinc" class="!rounded-xl">
+                    <flux:callout.text>Ainda não tem serviços ao domicílio. Estas regras só se aplicam quando tiver.</flux:callout.text>
+                </flux:callout>
+            @endunless
+
+            <flux:field>
+                <flux:label>Zonas que atende</flux:label>
+                <flux:description>Os municípios onde vai a casa do cliente. Sem nenhum marcado, atende em todos.</flux:description>
+                <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    @foreach (config('agendaja.municipalities') as $m)
+                        <flux:checkbox wire:model="home_zones" :value="$m" :label="$m" />
+                    @endforeach
+                </div>
+                <flux:error name="home_zones" />
+            </flux:field>
+
+            <div class="grid gap-6 sm:grid-cols-2">
+                <flux:field>
+                    <flux:select wire:model="home_travel_minutes" label="Tempo de deslocação">
+                        @foreach ([0 => 'Sem tempo de deslocação', 15 => '15 min', 30 => '30 min', 45 => '45 min', 60 => '1 hora', 90 => '1h30', 120 => '2 horas'] as $m => $l)
+                            <flux:select.option :value="$m">{{ $l }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:description>Antes e depois do serviço o profissional fica ocupado (ida e volta), para não ser marcado outro cliente entretanto.</flux:description>
+                </flux:field>
+
+                <div class="space-y-4">
+                    <flux:switch wire:model.live="home_fee_enabled" label="Cobrar taxa de deslocação" description="Soma-se ao preço dos serviços." align="left" />
+                    @if ($home_fee_enabled)
+                        <flux:input wire:model="home_fee" type="number" min="0" step="100" label="Taxa (Kz)" placeholder="1500" class="animate-fade-in" />
+                    @endif
+                </div>
+            </div>
+
+            <x-form-actions :saved="$savedSection === 'home'" label="Guardar domicílio" />
         </form>
 
         {{-- Regras --}}

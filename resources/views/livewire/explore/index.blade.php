@@ -35,9 +35,12 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     #[Url(as: 'ate')]
     public string $maxPrice = '';
 
+    #[Url(as: 'domicilio')]
+    public bool $atHome = false;
+
     public function updated(string $property): void
     {
-        if (in_array($property, ['q', 'category', 'municipality', 'openNow', 'maxPrice'], true)) {
+        if (in_array($property, ['q', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome'], true)) {
             $this->resetPage();
         }
     }
@@ -50,14 +53,14 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 
     public function clearFilters(): void
     {
-        $this->reset('q', 'category', 'municipality', 'openNow', 'maxPrice');
+        $this->reset('q', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome');
         $this->resetPage();
     }
 
     #[Computed]
     public function hasFilters(): bool
     {
-        return $this->q !== '' || $this->category !== '' || $this->municipality !== '' || $this->openNow || $this->maxPrice !== '';
+        return $this->q !== '' || $this->category !== '' || $this->municipality !== '' || $this->openNow || $this->atHome || $this->maxPrice !== '';
     }
 
     #[Computed]
@@ -85,11 +88,15 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                     ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like)));
             })
             ->when(BusinessCategory::tryFrom($this->category), fn (Builder $q, BusinessCategory $c) => $q->where('category', $c))
-            ->when(in_array($this->municipality, config('agendaja.municipalities'), true), fn (Builder $q) => $q->where('municipality', $this->municipality))
+            ->when(! $this->atHome && in_array($this->municipality, config('agendaja.municipalities'), true), fn (Builder $q) => $q->where('municipality', $this->municipality))
             ->when($this->openNow, fn (Builder $q) => $q->openAt($now))
+            // Ao domicílio: com serviços ao domicílio e, se escolheu município, que o atenda (zonas vazias = todos).
+            ->when($this->atHome, fn (Builder $q) => $q->whereHas('services', fn (Builder $s) => $s->where('is_active', true)->atHome())
+                ->when($this->municipality !== '', fn (Builder $q) => $q->where(fn (Builder $z) => $z->whereNull('home_zones')->orWhereJsonContains('home_zones', $this->municipality))))
             ->when((int) $this->maxPrice > 0, fn (Builder $q) => $q->whereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('price', '<=', (int) $this->maxPrice)))
             ->withMin(['services as min_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
+            ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
             ->with('workingHours')
             ->orderBy('name')
             ->paginate(self::PER_PAGE);
@@ -137,7 +144,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
         </div>
 
         <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <flux:select wire:model.live="municipality" label="Município" size="sm">
+            <flux:select wire:model.live="municipality" :label="$atHome ? 'Atende em' : 'Município'" size="sm">
                 <flux:select.option value="">Todos</flux:select.option>
                 @foreach (config('agendaja.municipalities') as $m)
                     <flux:select.option :value="$m">{{ $m }}</flux:select.option>
@@ -149,8 +156,9 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                     <flux:select.option :value="$p">Serviços até {{ format_kz($p) }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <div class="flex items-center gap-4 sm:pb-1.5">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-3 sm:pb-1.5">
                 <flux:switch wire:model.live="openNow" label="Aberto agora" align="left" />
+                <flux:switch wire:model.live="atHome" label="Ao domicílio" align="left" />
             </div>
         </div>
     </section>
@@ -197,6 +205,11 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 
                     <div class="mt-4 space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
                         <p class="flex items-center gap-1.5"><flux:icon.map-pin variant="micro" class="shrink-0 text-zinc-400" /> <span class="truncate">{{ $biz->locationLine() }}</span></p>
+                        @if ($biz->home_services_count)
+                            <p class="flex items-center gap-1.5 font-medium text-brand-700 dark:text-brand-300"><flux:icon.home variant="micro" class="shrink-0" />
+                                Ao domicílio{{ $biz->homeFee() > 0 ? ' · deslocação '.format_kz($biz->homeFee()) : ' · sem taxa' }}
+                            </p>
+                        @endif
                         <p class="flex items-center gap-1.5"><flux:icon.tag variant="micro" class="shrink-0 text-zinc-400" />
                             {{ $biz->services_count }} {{ $biz->services_count === 1 ? 'serviço' : 'serviços' }} · desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($biz->min_price) }}</strong>
                         </p>
