@@ -27,6 +27,7 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
 - Regras mostradas e aceites antes de confirmar, com a multa já calculada para aquela marcação.
 - Link privado da marcação: ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
+- **Reclamação privada** até 7 dias depois de uma marcação concluída, sobre o serviço e/ou o profissional. Só o dono a vê.
 
 **Para o dono:**
 
@@ -40,11 +41,12 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Marcações ao balcão (walk-in), com escolha do profissional e sem email obrigatório.
 - Mensagens por marcação, com indicador de mensagens novas.
 - Ecrã de clientes: pesquisa, histórico, faltas, bloqueio e desbloqueio.
+- **Reclamações**: lista privada com filtro por estado e profissional, resposta por email ao cliente, e estado aberta/resolvida. A contagem aparece no menu e em cada profissional.
 - Painel com as marcações de hoje e da semana e a faturação prevista.
 
 **Automático:**
 
-- Emails de confirmação, cancelamento, remarcação, troca de profissional, mensagens novas e aviso de falta.
+- Emails de confirmação, cancelamento, remarcação, troca de profissional, mensagens novas, aviso de falta e reclamações, enviados pela fila.
 - Lembrete na véspera (comando agendado).
 - Bloqueio de marcações online à 3.ª falta (o limite é configurável).
 
@@ -154,6 +156,7 @@ Os testes cobrem:
 - as marcações concorrentes e os limites;
 - a multa por atraso, as faltas e o bloqueio;
 - a remarcação, as mensagens, os emails enviados e o lembrete;
+- as reclamações: prazo de 7 dias, uma por marcação, privacidade entre negócios e resposta do dono;
 - o isolamento entre negócios.
 
 ## Melhorias futuras
@@ -163,10 +166,8 @@ O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
 - **Fase 3**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 
 Outras melhorias:
-- Reclamações privadas do cliente sobre o serviço ou o profissional, visíveis só para o dono.
 - Pagamento online (ex.: Multicaixa Express).
 - Notificações por SMS ou WhatsApp.
-- Envio de emails em fila (queue).
 - Serviços em grupo (várias pessoas ao mesmo tempo).
 
 ---

@@ -4,11 +4,14 @@ namespace Database\Seeders;
 
 use App\Actions\CreateBooking;
 use App\Enums\BookingStatus;
+use App\Enums\ComplaintAbout;
+use App\Enums\ComplaintStatus;
 use App\Enums\LateFeeType;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\Complaint;
 use App\Models\Customer;
 use App\Models\StaffMember;
 use App\Models\User;
@@ -99,6 +102,7 @@ class DemoSeeder extends Seeder
 
         $this->seedBookings();
         $this->seedMessages();
+        $this->seedComplaints();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -247,6 +251,48 @@ class DemoSeeder extends Seeder
             'amount_paid' => (float) $booking->total_price + ($waived ? 0 : $fee),
             'reminder_sent_at' => $booking->starts_at->copy()->subDay(),
         ]);
+    }
+
+    /** Três reclamações privadas recentes: duas por resolver e uma já respondida. */
+    private function seedComplaints(): void
+    {
+        $recent = $this->business->bookings()
+            ->where('status', BookingStatus::Completed)
+            ->where('ends_at', '>=', now()->subDays(6))
+            ->whereHas('customer', fn ($q) => $q->whereNotNull('email'))
+            ->latest('starts_at')
+            ->get()
+            ->unique('customer_id')
+            ->values();
+
+        $examples = [
+            [ComplaintAbout::Staff, 'Esperei quase 20 minutos depois da hora marcada e ninguém me avisou. O atendimento em si foi bom, mas a espera estragou a manhã.', null, 2],
+            [ComplaintAbout::Service, 'O corte ficou mais curto do que pedi dos lados. Mostrei uma foto e mesmo assim não ficou como queria.', null, 1],
+            [ComplaintAbout::Both, 'A barba ficou irregular e o profissional estava sempre ao telefone durante o atendimento.',
+                'Peço imensa desculpa, não é o nosso padrão. Já falei com a equipa sobre o uso do telefone. Venha cá esta semana para acertarmos a barba, sem custo.', 4],
+        ];
+
+        foreach ($examples as $i => [$about, $body, $reply, $daysAgo]) {
+            if (! $booking = $recent->get($i)) {
+                break;
+            }
+
+            $created = now()->subDays(min($daysAgo, (int) $booking->ends_at->diffInDays(now())))->subHours($i + 1);
+
+            $complaint = new Complaint([
+                'booking_id' => $booking->id,
+                'staff_member_id' => $booking->staff_member_id,
+                'about' => $about,
+                'body' => $body,
+                'reply' => $reply,
+                'replied_at' => $reply ? $created->copy()->addHours(3) : null,
+                'status' => $reply ? ComplaintStatus::Resolved : ComplaintStatus::Open,
+                'resolved_at' => $reply ? $created->copy()->addHours(3) : null,
+            ]);
+            $complaint->business_id = $this->business->id;
+            $complaint->created_at = $complaint->updated_at = $created;
+            $complaint->save();
+        }
     }
 
     private function seedMessages(): void

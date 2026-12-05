@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\Complaint;
+use Illuminate\Notifications\Messages\MailMessage;
+
+/** Para o dono: um cliente fez uma reclamação privada. */
+class NewComplaintForOwner extends BookingNotification
+{
+    public function __construct(public Complaint $complaint)
+    {
+        parent::__construct($complaint->booking);
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $b = $this->booking;
+
+        return $this->details((new MailMessage)
+            ->subject('Reclamação de '.$b->customer->name.' · '.$b->code)
+            ->greeting('Nova reclamação')
+            ->line('**Sobre:** '.$this->complaint->about->label())
+            ->line('“'.$this->complaint->body.'”')
+            ->line('Só você vê esta reclamação. Responda pelo painel: o cliente recebe a resposta por email.'))
+            ->action('Ver reclamações', route('complaints.index'));
+    }
+}

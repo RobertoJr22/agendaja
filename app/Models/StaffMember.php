@@ -66,6 +66,11 @@ class StaffMember extends Model
         return $this->hasMany(BlockedPeriod::class);
     }
 
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(Complaint::class);
+    }
+
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);

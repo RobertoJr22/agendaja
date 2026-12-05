@@ -75,6 +75,11 @@ class Business extends Model
         return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
     }
 
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(Complaint::class);
+    }
+
     public function workingHours(): HasMany
     {
         return $this->hasMany(WorkingHour::class);
@@ -114,7 +119,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

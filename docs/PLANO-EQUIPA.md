@@ -12,6 +12,8 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | 2 | Contas Empresa e Pessoa, regra do tempo | planeada |
 | 3 | Vagas, perfis, feed e conversas | planeada |
 
+As **reclamações privadas** estavam pensadas para a Fase 2, mas foram antecipadas e já estão feitas: ver a secção 12 de [REGRAS.md](../REGRAS.md).
+
 ---
 
 ## Fase 1: Equipa dentro do negócio
@@ -124,16 +126,6 @@ Esta regra só se aplica quando a pessoa marca **com a sua conta**. Quem marca s
 - A regra do tempo continua a valer: o horário de trabalho não pode sobrepor-se a outro emprego.
 
 ---
-
-## Melhorias futuras
-
-### Reclamações privadas
-- Ficam no link privado da marcação, depois de a marcação estar concluída.
-- O prazo é de **7 dias**, com uma reclamação por marcação.
-- O cliente reclama **do serviço**, **do profissional que o atendeu**, ou dos dois.
-- **Só o dono vê a reclamação.** O profissional não a vê, e ela nunca é pública.
-- O dono responde e o cliente recebe a resposta por email. A reclamação fica **aberta** ou **resolvida**.
-- No ecrã do dono há uma lista de reclamações. Na ficha de cada funcionário aparece quantas reclamações recebeu.
 
 ## Decidir mais tarde
 - Funcionário pode ver a agenda dos colegas (só leitura)?

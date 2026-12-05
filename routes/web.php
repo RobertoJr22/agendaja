@@ -23,6 +23,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('horarios', 'schedule.index')->name('schedule.index');
         Volt::route('clientes', 'customers.index')->name('customers.index');
         Volt::route('equipa', 'team.index')->name('team.index');
+        Volt::route('reclamacoes', 'complaints.index')->name('complaints.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
     });
 

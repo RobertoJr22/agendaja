@@ -1,4 +1,5 @@
 @php($business = auth()->user()->business)
+@php($openComplaints = $business?->complaints()->open()->count() ?: null)
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -28,6 +29,7 @@
                     <flux:navlist.item icon="scissors" :href="route('services.index')" :current="request()->routeIs('services.*')" wire:navigate>Serviços</flux:navlist.item>
                     <flux:navlist.item icon="user-group" :href="route('team.index')" :current="request()->routeIs('team.*')" wire:navigate>Equipa</flux:navlist.item>
                     <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
+                    <flux:navlist.item icon="chat-bubble-left-ellipsis" :href="route('complaints.index')" :current="request()->routeIs('complaints.*')" :badge="$openComplaints" badge:color="amber" wire:navigate>Reclamações</flux:navlist.item>
                     <flux:navlist.item icon="clock" :href="route('schedule.index')" :current="request()->routeIs('schedule.*')" wire:navigate>Horários</flux:navlist.item>
                     <flux:navlist.item icon="building-storefront" :href="route('business.settings')" :current="request()->routeIs('business.settings')" wire:navigate>Negócio</flux:navlist.item>
                 </flux:navlist.group>

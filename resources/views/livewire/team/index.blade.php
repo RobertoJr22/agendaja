@@ -48,6 +48,8 @@ new #[Title('Equipa')] class extends Component {
             ->withCount([
                 'bookings as today_count' => fn ($q) => $q->occupying()->whereBetween('starts_at', [$today, $today->endOfDay()]),
                 'bookings as upcoming_count' => fn ($q) => $q->where('status', BookingStatus::Confirmed)->where('starts_at', '>=', now()),
+                'complaints',
+                'complaints as open_complaints_count' => fn ($q) => $q->open(),
             ])
             ->orderByDesc('is_active')
             ->ordered()
@@ -383,6 +385,14 @@ new #[Title('Equipa')] class extends Component {
                         <div class="text-xs text-zinc-500">por atender</div>
                     </div>
                 </div>
+
+                @if ($member->complaints_count)
+                    <a href="{{ route('complaints.index', ['filter' => 'all', 'prof' => $member->id]) }}" wire:navigate
+                       class="mt-2 flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40">
+                        <flux:icon.chat-bubble-left-ellipsis variant="micro" />
+                        {{ $member->complaints_count }} {{ $member->complaints_count === 1 ? 'reclamação' : 'reclamações' }}{{ $member->open_complaints_count ? ' · '.$member->open_complaints_count.' por resolver' : '' }}
+                    </a>
+                @endif
 
                 <div class="mt-4 flex items-center gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
                     <flux:switch wire:click="toggle({{ $member->id }})" :checked="$member->is_active" aria-label="Ativo" />

@@ -137,7 +137,18 @@ Confirmada ──► Concluída
 - O cliente recebe as mensagens por email e vê-as na página da marcação; o dono vê-as no painel com alerta.
 - Não é um chat completo: são mensagens curtas ligadas a cada marcação.
 
-## 12. Notificações (email)
+## 12. Reclamações (privadas)
+
+- O cliente reclama no **link privado da marcação**, depois de a marcação estar **concluída**.
+- O prazo é de **7 dias** depois da marcação, com **uma reclamação por marcação**.
+- O cliente reclama **do serviço**, **do profissional que o atendeu**, ou dos dois, e descreve o que aconteceu.
+- **Só o dono vê a reclamação.** Não é pública e os profissionais não lhe têm acesso.
+- O dono recebe um email e vê as reclamações no ecrã **Reclamações**, filtráveis por estado e por profissional.
+- O dono responde e o cliente recebe a resposta por email. A resposta também fica no link da marcação, para quem não tem email.
+- A reclamação fica **aberta** ou **resolvida**, e o dono pode reabri-la.
+- No ecrã Equipa, cada profissional mostra quantas reclamações recebeu e quantas estão por resolver.
+
+## 13. Notificações (email)
 
 - Confirmação da marcação (cliente) e nova marcação (dono).
 - Cancelamento ou remarcação (para a outra parte).
@@ -145,14 +156,13 @@ Confirmada ──► Concluída
 - Lembrete no dia anterior: o comando `bookings:send-reminders` corre de hora a hora (08:00–20:00) e cada marcação recebe **um só** lembrete.
 - Mensagens novas (para a outra parte).
 - Aviso de falta, com o número de faltas e o limite.
+- Reclamação nova (para o dono) e resposta à reclamação (para o cliente).
 - Marcações ao balcão sem email não recebem nada.
-- Uma falha no envio de email **nunca impede** a marcação: o erro fica registado no log.
+- Os emails saem **pela fila**, depois de a marcação ficar gravada, com até 3 tentativas. Uma falha no envio **nunca impede** a marcação.
 
-## 13. Melhorias futuras
+## 14. Melhorias futuras
 
 - Contas de profissional, vagas e perfis: ver as fases 2 e 3 em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
-- Reclamações privadas (só o dono vê): ver as melhorias futuras em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
-- Envio de emails em fila (queue) em vez de no momento do pedido.
 - Serviços em grupo (várias pessoas ao mesmo tempo).
