@@ -34,28 +34,26 @@ new #[Layout('components.layouts.auth')] class extends Component {
     }
 }; ?>
 
-<div class="mt-4 flex flex-col gap-6">
-    <div class="text-center text-sm text-gray-600">
-        {{ __('Please verify your email address by clicking on the link we just emailed to you.') }}
-    </div>
+<div class="flex flex-col gap-6">
+    <x-auth-header title="Confirme o seu email" description="Enviámos um link para {{ auth()->user()->email }}. Abra-o para ativar a conta." />
+
+    <p class="text-center text-sm text-zinc-500 dark:text-zinc-400">
+        Não encontra o email? Veja na pasta de spam ou peça um novo link.
+    </p>
 
     @if (session('status') == 'verification-link-sent')
-        <div class="font-medium text-center text-sm text-green-600">
-            {{ __('A new verification link has been sent to the email address you provided during registration.') }}
+        <div class="rounded-xl bg-brand-50 p-3 text-center text-sm font-medium text-brand-800 dark:bg-brand-950/60 dark:text-brand-200">
+            Enviámos um novo link de confirmação.
         </div>
     @endif
 
-    <div class="flex flex-col items-center justify-between space-y-3">
+    <div class="flex flex-col items-center gap-3">
         <flux:button wire:click="sendVerification" variant="primary" class="w-full">
-            {{ __('Resend verification email') }}
+            Enviar novo link
         </flux:button>
 
-        <button
-            wire:click="logout"
-            type="submit"
-            class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-        >
-            {{ __('Log out') }}
+        <button wire:click="logout" type="button" class="text-sm text-zinc-500 underline hover:text-zinc-800 dark:hover:text-zinc-200">
+            Sair
         </button>
     </div>
 </div>

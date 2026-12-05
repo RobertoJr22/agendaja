@@ -38,6 +38,13 @@ class DemoSeeder extends Seeder
 
     public function run(): void
     {
+        // Em produção, a demonstração (com palavra-passe conhecida) só entra se for pedida.
+        if (! config('agendaja.demo')) {
+            $this->command?->warn('Demonstração desligada (AGENDAJA_DEMO=false). Nada foi criado.');
+
+            return;
+        }
+
         // Recomeça do zero se já existir.
         Business::where('slug', 'demo')->delete();
         User::where('email', 'demo@agendaja.test')->delete();

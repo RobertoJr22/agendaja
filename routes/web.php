@@ -7,9 +7,13 @@ Route::get('/', function () {
     return view('welcome');
 })->name('home');
 
+// Termos e privacidade (públicos)
+Route::view('termos', 'legal.terms')->name('legal.terms');
+Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
+
 Route::middleware(['auth'])->group(function () {
     // Configuração inicial (antes de o negócio existir)
-    Volt::route('negocio/configurar', 'business.setup')->name('business.setup');
+    Volt::route('negocio/configurar', 'business.setup')->middleware('verified')->name('business.setup');
 
     // Área do dono (exige negócio criado)
     Route::middleware(['verified', 'business'])->group(function () {

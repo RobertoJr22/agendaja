@@ -473,6 +473,10 @@ new #[Layout('components.layouts.public')] class extends Component {
                             <div class="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
                                 <flux:checkbox wire:model="accept" label="Li e aceito as regras" />
                                 <flux:error name="accept" />
+                                <p class="mt-3 text-xs text-zinc-500">
+                                    Os seus dados são usados só para gerir esta marcação. Veja a
+                                    <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
+                                </p>
                             </div>
                         </div>
                     </form>

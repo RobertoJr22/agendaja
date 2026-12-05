@@ -130,13 +130,17 @@ php artisan serve
 - Negócio de demonstração: http://localhost:8000/demo
 - Painel do dono: entrar com **demo@agendaja.test** / **demo1234**
 
-O lembrete da véspera precisa do agendador do Laravel. Em produção, adicione ao cron:
+Os emails vão para uma fila. Em desenvolvimento, `composer dev` já arranca o servidor, a fila e o Vite. Se usar só `php artisan serve`, corra também `php artisan queue:work`. Por defeito (`MAIL_MAILER=log`), os emails ficam escritos em `storage/logs/laravel.log`.
 
-```cron
-* * * * * cd /caminho/agendaja && php artisan schedule:run >> /dev/null 2>&1
-```
+### Produção
 
-Para enviar emails a sério, configure `MAIL_MAILER=smtp` e os respetivos dados no `.env`.
+O guia completo está em **[docs/PRODUCAO.md](docs/PRODUCAO.md)**: servidor, HTTPS, email, fila, agendador, cópias de segurança e uma lista final antes de abrir. O ficheiro [.env.production.example](.env.production.example) tem a configuração base.
+
+Em produção:
+- a confirmação do email é obrigatória;
+- o negócio de demonstração não é criado;
+- os emails saem pela fila, com até 3 tentativas;
+- há páginas de [Termos](resources/views/legal/terms.blade.php) e de [Privacidade](resources/views/legal/privacy.blade.php), que devem ser revistas por um jurista antes de abrir.
 
 ## Testes
 
@@ -155,10 +159,11 @@ Os testes cobrem:
 ## Melhorias futuras
 
 O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
-- **Fase 2**: contas Empresa e Pessoa, profissionais com conta (por convite), regra do tempo entre negócios e reclamações privadas.
+- **Fase 2**: contas Empresa e Pessoa, profissionais com conta (por convite), regra do tempo entre negócios.
 - **Fase 3**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 
 Outras melhorias:
+- Reclamações privadas do cliente sobre o serviço ou o profissional, visíveis só para o dono.
 - Pagamento online (ex.: Multicaixa Express).
 - Notificações por SMS ou WhatsApp.
 - Envio de emails em fila (queue).

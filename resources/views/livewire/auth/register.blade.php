@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -19,6 +20,15 @@ new #[Layout('components.layouts.auth')] class extends Component {
      */
     public function register(): void
     {
+        // Contra contas em massa: até 5 registos por hora a partir do mesmo endereço.
+        $key = 'register:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('email', 'Foram criadas muitas contas a partir desta ligação. Tente daqui a '.ceil(RateLimiter::availableIn($key) / 60).' minutos.');
+
+            return;
+        }
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
@@ -26,6 +36,8 @@ new #[Layout('components.layouts.auth')] class extends Component {
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
+
+        RateLimiter::hit($key, 3600);
 
         event(new Registered(($user = User::create($validated))));
 
@@ -80,10 +92,14 @@ new #[Layout('components.layouts.auth')] class extends Component {
             />
         </div>
 
-        <div class="flex items-center justify-end">
+        <div class="flex flex-col gap-3">
             <flux:button type="submit" variant="primary" class="w-full">
                 Criar conta
             </flux:button>
+            <p class="text-center text-xs text-zinc-500 dark:text-zinc-400">
+                Ao criar conta, aceita os <a href="{{ route('legal.terms') }}" target="_blank" class="underline hover:text-brand-600">Termos de utilização</a>
+                e a <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
+            </p>
         </div>
     </form>
 

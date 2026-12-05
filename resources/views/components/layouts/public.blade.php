@@ -12,6 +12,8 @@
 
         <footer class="relative py-8 text-center text-xs text-zinc-400">
             Marcações por <a href="{{ route('home') }}" class="font-semibold text-zinc-500 hover:text-brand-600">Agenda<span class="text-brand-600">Já</span></a>
+            <span class="mx-1.5">·</span><a href="{{ route('legal.terms') }}" class="hover:text-brand-600">Termos</a>
+            <span class="mx-1.5">·</span><a href="{{ route('legal.privacy') }}" class="hover:text-brand-600">Privacidade</a>
         </footer>
 
         @fluxScripts

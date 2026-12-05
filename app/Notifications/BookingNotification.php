@@ -3,13 +3,31 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Base comum: todas as notificações são por email e falam de uma marcação. */
-abstract class BookingNotification extends Notification
+/**
+ * Base comum: todas as notificações são por email e falam de uma marcação.
+ *
+ * Vão para a fila, para que um servidor de email lento não atrase a página,
+ * e só saem depois de a transação da marcação ficar gravada.
+ */
+abstract class BookingNotification extends Notification implements ShouldQueue
 {
-    public function __construct(public Booking $booking) {}
+    use Queueable;
+
+    /** Tentativas, se o servidor de email falhar. */
+    public int $tries = 3;
+
+    /** Espera entre tentativas (segundos). */
+    public array $backoff = [60, 300];
+
+    public function __construct(public Booking $booking)
+    {
+        $this->afterCommit();
+    }
 
     public function via(object $notifiable): array
     {
