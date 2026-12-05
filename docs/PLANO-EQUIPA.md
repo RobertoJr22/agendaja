@@ -77,7 +77,7 @@ Há **dois tipos de conta**:
 
 Os funcionários continuam a ser registos criados pelo dono, sem conta.
 
-### 2a. Conta Cliente e área do cliente
+### 2a. Conta Cliente e área do cliente (feito)
 - **Marcar online exige conta Cliente.**
   - O registo faz-se **dentro da marcação**: no último passo, quem ainda não tem conta cria-a ali (nome, telefone, email e palavra-passe), ou entra com a que já tem, sem perder o que escolheu.
   - Uma conta Empresa não marca como cliente: tem de entrar com uma conta Cliente.

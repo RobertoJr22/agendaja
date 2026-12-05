@@ -13,6 +13,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Complaint;
 use App\Models\Customer;
+use App\Models\Service;
 use App\Models\StaffMember;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -30,7 +31,7 @@ class DemoSeeder extends Seeder
 {
     private Business $business;
 
-    /** @var array<string, \App\Models\Service> */
+    /** @var array<string, Service> */
     private array $services = [];
 
     /** @var array<int, Customer> */
@@ -50,7 +51,7 @@ class DemoSeeder extends Seeder
 
         // Recomeça do zero se já existir.
         Business::where('slug', 'demo')->delete();
-        User::where('email', 'demo@agendaja.test')->delete();
+        User::whereIn('email', ['demo@agendaja.test', 'cliente@agendaja.test'])->delete();
 
         $owner = User::create([
             'name' => 'Carlos Demo',
@@ -103,6 +104,7 @@ class DemoSeeder extends Seeder
         $this->seedBookings();
         $this->seedMessages();
         $this->seedComplaints();
+        $this->seedClientAccount();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -251,6 +253,29 @@ class DemoSeeder extends Seeder
             'amount_paid' => (float) $booking->total_price + ($waived ? 0 : $fee),
             'reminder_sent_at' => $booking->starts_at->copy()->subDay(),
         ]);
+    }
+
+    /**
+     * Conta Cliente de demonstração (cliente@agendaja.test / demo1234): o João Manuel,
+     * com as suas marcações na conta e a barbearia e o corte nos favoritos.
+     */
+    private function seedClientAccount(): void
+    {
+        $joao = $this->customers[0];
+
+        $client = User::create([
+            'name' => $joao->name,
+            'email' => 'cliente@agendaja.test',
+            'password' => Hash::make('demo1234'),
+            'account_type' => 'client',
+            'phone' => $joao->phone,
+        ]);
+        $client->forceFill(['email_verified_at' => now()])->save();
+
+        $joao->bookings()->update(['user_id' => $client->id]);
+
+        $client->favorites()->create(['business_id' => $this->business->id]);
+        $client->favorites()->create(['business_id' => $this->business->id, 'service_id' => $this->services['corte']->id]);
     }
 
     /** Três reclamações privadas recentes: duas por resolver e uma já respondida. */

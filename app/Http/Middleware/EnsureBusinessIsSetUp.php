@@ -11,6 +11,11 @@ class EnsureBusinessIsSetUp
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Uma conta Cliente não tem negócio: vai para a sua área.
+        if ($request->user()?->isClient()) {
+            return redirect()->route('client.home');
+        }
+
         if ($request->user() && ! $request->user()->business()->exists()) {
             return redirect()->route('business.setup');
         }

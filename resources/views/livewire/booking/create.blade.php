@@ -2,6 +2,11 @@
 
 use App\Actions\CreateBooking;
 use App\Models\Business;
+use App\Models\User;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\RateLimiter;
@@ -30,9 +35,65 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $notes = '';
     public bool $accept = false;
 
+    // Conta Cliente (a marcação online exige conta): criar aqui ou entrar com a que já tem.
+    public string $authMode = 'register';
+    public string $password = '';
+    public string $loginEmail = '';
+    public string $loginPassword = '';
+
     public function mount(Business $business): void
     {
         $this->business = $business;
+        $this->fillFromAccount();
+
+        // "Marcar de novo" e favoritos: serviços já escolhidos (?servicos=1,2).
+        $ids = collect(explode(',', (string) request('servicos')))->map(fn ($id) => (int) $id)->filter()->all();
+        $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
+    }
+
+    /** Preenche os dados com os da conta Cliente com sessão iniciada. */
+    private function fillFromAccount(): void
+    {
+        $user = auth()->user();
+
+        if ($user?->isClient()) {
+            $this->name = $user->name;
+            $this->phone = (string) $user->phone;
+            $this->email = $user->email;
+        }
+    }
+
+    // ── Favoritos (só contas Cliente) ───────────────────────────────
+
+    #[Computed]
+    public function favoriteIds(): array
+    {
+        $user = auth()->user();
+
+        if (! $user?->isClient()) {
+            return [];
+        }
+
+        return $user->favorites()->where('business_id', $this->business->id)->get()
+            ->map(fn ($f) => $f->service_id ?? 'business')->all();
+    }
+
+    public function toggleFavorite(?int $serviceId = null): void
+    {
+        $user = auth()->user();
+
+        if (! $user?->isClient()) {
+            return;
+        }
+
+        if ($serviceId && ! $this->services->contains('id', $serviceId)) {
+            return;
+        }
+
+        $favorite = $user->favorites()->where('business_id', $this->business->id)->where('service_id', $serviceId)->first();
+        $favorite ? $favorite->delete() : $user->favorites()->create(['business_id' => $this->business->id, 'service_id' => $serviceId]);
+
+        unset($this->favoriteIds);
     }
 
     public function rendering($view): void
@@ -196,17 +257,37 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function confirm(CreateBooking $action): void
     {
+        if (auth()->user()?->isBusiness()) {
+            $this->addError('account', 'Está a usar uma conta Empresa. Para marcar, saia e entre com uma conta Cliente.');
+
+            return;
+        }
+
+        $this->validate([
+            'notes' => ['nullable', 'string', 'max:500'],
+            'accept' => ['accepted'],
+        ], ['accept.accepted' => 'Tem de aceitar as regras para marcar.'], ['notes' => 'observações']);
+
+        // Sem sessão: cria a conta Cliente ou entra, sem sair da marcação.
+        if (! auth()->check()) {
+            $this->authMode === 'login' ? $this->loginClient() : $this->registerClient();
+
+            if (! auth()->check()) {
+                return;
+            }
+        }
+
         $this->validate([
             'name' => ['required', 'string', 'max:80'],
             'phone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
-            'email' => ['required', 'email', 'max:120'],
-            'notes' => ['nullable', 'string', 'max:500'],
-            'accept' => ['accepted'],
-        ], [
-            'accept.accepted' => 'Tem de aceitar as regras para marcar.',
-        ], [
-            'name' => 'nome', 'phone' => 'telefone', 'email' => 'email', 'notes' => 'observações',
-        ]);
+        ], [], ['name' => 'nome', 'phone' => 'telefone']);
+
+        $user = auth()->user();
+
+        // O telefone é o que o negócio usa para reconhecer o cliente: fica guardado na conta.
+        if (CreateBooking::normalizePhone($this->phone) !== $user->phone || $this->name !== $user->name) {
+            $user->update(['name' => $this->name, 'phone' => CreateBooking::normalizePhone($this->phone)]);
+        }
 
         $key = 'booking:'.request()->ip();
 
@@ -223,9 +304,10 @@ new #[Layout('components.layouts.public')] class extends Component {
                 $this->business,
                 $this->selected,
                 CarbonImmutable::parse("{$this->date} {$this->time}"),
-                ['name' => $this->name, 'phone' => $this->phone, 'email' => $this->email, 'notes' => $this->notes],
+                ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email, 'notes' => $this->notes],
                 $this->accept,
                 $this->staffId,
+                $user,
             );
         } catch (ValidationException $e) {
             // O horário pode ter sido ocupado por outra pessoa entretanto: volta à escolha de horário.
@@ -249,7 +331,78 @@ new #[Layout('components.layouts.public')] class extends Component {
             throw $e;
         }
 
-        $this->redirectRoute('booking.show', ['token' => $booking->manage_token, 'nova' => 1]);
+        $this->redirectRoute('client.home', ['nova' => $booking->id]);
+    }
+
+    private function registerClient(): void
+    {
+        $data = $this->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'phone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:120', 'unique:'.User::class],
+            'password' => ['required', 'string', Password::defaults()],
+        ], ['email.unique' => 'Já existe uma conta com este email. Escolha "Já tenho conta" para entrar.'], [
+            'name' => 'nome', 'phone' => 'telefone', 'password' => 'palavra-passe',
+        ]);
+
+        $key = 'register:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('email', 'Foram criadas muitas contas a partir desta ligação. Tente mais tarde.');
+
+            return;
+        }
+
+        RateLimiter::hit($key, 3600);
+
+        $user = User::create([
+            'name' => $data['name'],
+            'phone' => CreateBooking::normalizePhone($data['phone']),
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+            'account_type' => 'client',
+        ]);
+
+        event(new Registered($user));
+        Auth::login($user);
+        session()->regenerate();
+        $this->password = '';
+    }
+
+    private function loginClient(): void
+    {
+        $this->validate([
+            'loginEmail' => ['required', 'email'],
+            'loginPassword' => ['required', 'string'],
+        ], [], ['loginEmail' => 'email', 'loginPassword' => 'palavra-passe']);
+
+        $key = 'login:'.mb_strtolower($this->loginEmail).'|'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('loginEmail', 'Demasiadas tentativas. Tente daqui a '.RateLimiter::availableIn($key).' segundos.');
+
+            return;
+        }
+
+        if (! Auth::attempt(['email' => $this->loginEmail, 'password' => $this->loginPassword])) {
+            RateLimiter::hit($key);
+            $this->addError('loginEmail', 'Email ou palavra-passe incorretos.');
+
+            return;
+        }
+
+        RateLimiter::clear($key);
+
+        if (! Auth::user()->isClient()) {
+            Auth::logout();
+            $this->addError('loginEmail', 'Esta é uma conta Empresa. Para marcar, use uma conta Cliente.');
+
+            return;
+        }
+
+        session()->regenerate();
+        $this->loginPassword = '';
+        $this->fillFromAccount();
     }
 
     private function selectFirstAvailableDay(): void
@@ -279,7 +432,16 @@ new #[Layout('components.layouts.public')] class extends Component {
                 {{ mb_strtoupper(mb_substr($business->name, 0, 1)) }}
             </div>
             <div class="min-w-0">
-                <h1 class="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-white">{{ $business->name }}</h1>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-white">{{ $business->name }}</h1>
+                    @if (auth()->user()?->isClient())
+                        @php($isFav = in_array('business', $this->favoriteIds, true))
+                        <button type="button" wire:click="toggleFavorite" aria-pressed="{{ $isFav ? 'true' : 'false' }}" aria-label="{{ $isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos' }}"
+                            class="rounded-full p-1.5 transition hover:bg-rose-50 active:scale-90 dark:hover:bg-rose-950/40">
+                            <flux:icon.heart :variant="$isFav ? 'solid' : 'outline'" class="size-6 {{ $isFav ? 'text-rose-500' : 'text-zinc-400' }}" />
+                        </button>
+                    @endif
+                </div>
                 @if ($business->description)
                     <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $business->description }}</p>
                 @endif
@@ -334,7 +496,15 @@ new #[Layout('components.layouts.public')] class extends Component {
                         <div class="stagger grid gap-3 sm:grid-cols-2">
                             @foreach ($this->services as $service)
                                 @php($isOn = in_array($service->id, $selected, true))
-                                <button type="button" wire:key="svc-{{ $service->id }}" wire:click="toggleService({{ $service->id }})"
+                                <div class="relative" wire:key="svc-{{ $service->id }}">
+                                @if (auth()->user()?->isClient())
+                                    @php($isFav = in_array($service->id, $this->favoriteIds, true))
+                                    <button type="button" wire:click="toggleFavorite({{ $service->id }})" aria-label="{{ $isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos' }}"
+                                        class="absolute right-2 top-2 z-10 rounded-full p-1.5 transition hover:bg-rose-50 active:scale-90 dark:hover:bg-rose-950/40">
+                                        <flux:icon.heart :variant="$isFav ? 'solid' : 'outline'" class="size-5 {{ $isFav ? 'text-rose-500' : 'text-zinc-300 dark:text-zinc-600' }}" />
+                                    </button>
+                                @endif
+                                <button type="button" wire:click="toggleService({{ $service->id }})"
                                     aria-pressed="{{ $isOn ? 'true' : 'false' }}"
                                     @class([
                                         'card card-interactive flex w-full items-start gap-3 p-4 text-left',
@@ -348,7 +518,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                         @if ($isOn) <flux:icon.check variant="micro" class="size-3.5 animate-pop" /> @endif
                                     </span>
                                     <span class="min-w-0 flex-1">
-                                        <span class="block font-semibold">{{ $service->name }}</span>
+                                        <span class="block pr-7 font-semibold">{{ $service->name }}</span>
                                         @if ($service->description)
                                             <span class="mt-0.5 block text-sm text-zinc-500 line-clamp-2">{{ $service->description }}</span>
                                         @endif
@@ -358,6 +528,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                         </span>
                                     </span>
                                 </button>
+                                </div>
                             @endforeach
                         </div>
                     @endif
@@ -452,11 +623,57 @@ new #[Layout('components.layouts.public')] class extends Component {
 
                     <form id="booking-form" wire:submit="confirm" class="space-y-6">
                         <div class="card space-y-5 p-5 sm:p-6">
-                            <flux:input wire:model="name" label="Nome" autocomplete="name" required />
-                            <div class="grid gap-5 sm:grid-cols-2">
-                                <flux:input wire:model="phone" label="Telefone" type="tel" autocomplete="tel" placeholder="923 000 000" required />
-                                <flux:input wire:model="email" label="Email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required />
-                            </div>
+                            @auth
+                                @if (auth()->user()->isClient())
+                                    <div class="flex items-center gap-3 rounded-xl bg-brand-50 p-3 text-sm dark:bg-brand-950/50">
+                                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{{ auth()->user()->initials() }}</span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-semibold">A marcar com a sua conta</div>
+                                            <div class="truncate text-zinc-600 dark:text-zinc-400">{{ auth()->user()->email }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="grid gap-5 sm:grid-cols-2">
+                                        <flux:input wire:model="name" label="Nome" autocomplete="name" required />
+                                        <flux:input wire:model="phone" label="Telefone" type="tel" autocomplete="tel" placeholder="923 000 000" required />
+                                    </div>
+                                @else
+                                    <flux:callout icon="exclamation-triangle" color="amber">
+                                        <flux:callout.text>Está a usar uma conta Empresa. Para marcar, saia e entre com uma conta Cliente.</flux:callout.text>
+                                    </flux:callout>
+                                    <flux:error name="account" />
+                                @endif
+                            @else
+                                <div>
+                                    <p class="mb-3 text-sm text-zinc-500">Para marcar precisa de uma conta. Depois vê e gere todas as suas marcações num só sítio.</p>
+                                    <div class="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
+                                        @foreach (['register' => 'Criar conta', 'login' => 'Já tenho conta'] as $mode => $label)
+                                            <button type="button" role="tab" aria-selected="{{ $authMode === $mode ? 'true' : 'false' }}" wire:click="$set('authMode', '{{ $mode }}')" @class([
+                                                'rounded-lg py-2 transition',
+                                                'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-white' => $authMode === $mode,
+                                                'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300' => $authMode !== $mode,
+                                            ])>{{ $label }}</button>
+                                        @endforeach
+                                    </div>
+                                </div>
+
+                                @if ($authMode === 'register')
+                                    <flux:input wire:model="name" label="Nome" autocomplete="name" required />
+                                    <div class="grid gap-5 sm:grid-cols-2">
+                                        <flux:input wire:model="phone" label="Telefone" type="tel" autocomplete="tel" placeholder="923 000 000" required />
+                                        <flux:input wire:model="email" label="Email" type="email" autocomplete="email" placeholder="nome@exemplo.com" required />
+                                    </div>
+                                    <flux:input wire:model="password" label="Palavra-passe" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" viewable required />
+                                    <p class="-mt-2 text-xs text-zinc-500">
+                                        Ao criar conta, aceita os <a href="{{ route('legal.terms') }}" target="_blank" class="underline hover:text-brand-600">Termos</a>
+                                        e a <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
+                                    </p>
+                                @else
+                                    <flux:input wire:model="loginEmail" label="Email" type="email" autocomplete="email" required />
+                                    <flux:input wire:model="loginPassword" label="Palavra-passe" type="password" autocomplete="current-password" viewable required />
+                                    <a href="{{ route('password.request') }}" target="_blank" class="-mt-2 block text-xs text-zinc-500 underline hover:text-brand-600">Esqueceu a palavra-passe?</a>
+                                @endif
+                            @endauth
+
                             <flux:textarea wire:model="notes" label="Observações" rows="2" placeholder="Ex.: É a primeira vez, quero só aparar (opcional)" />
                         </div>
 

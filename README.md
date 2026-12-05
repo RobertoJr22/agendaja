@@ -19,14 +19,17 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 ## Funcionalidades
 
-**Para o cliente** (sem conta):
+**Para o cliente** (conta Cliente):
 
 - Página pública do negócio, em `/{nome-do-negocio}`.
 - Marcação em 3 passos: serviços (pode juntar vários), profissional, dia e hora, e dados.
 - Escolhe **com quem** quer ser atendido, ou "Qualquer disponível": o sistema atribui o profissional menos ocupado nesse dia.
 - Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
 - Regras mostradas e aceites antes de confirmar, com a multa já calculada para aquela marcação.
-- Link privado da marcação: ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
+- **Conta criada dentro da marcação**: no último passo cria a conta (ou entra na que já tem) sem perder o que escolheu.
+- **Área do cliente** em `/conta`: próximas marcações e histórico em cartões que esticam para gerir ali mesmo, favoritos (negócios e serviços), perfil e "Marcar de novo".
+- Marcações antigas passam para a conta quando o email é confirmado, ou com o código e o telefone da marcação.
+- Link privado da marcação (continua nos emails): ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
 - **Reclamação privada** até 7 dias depois de uma marcação concluída, sobre o serviço e/ou o profissional. Só o dono a vê.
 
 **Para o dono:**
@@ -162,7 +165,7 @@ Os testes cobrem:
 ## Melhorias futuras
 
 O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
-- **Fase 2** (em curso): conta Cliente com área própria (marcações geridas no cartão, histórico, favoritos), zona Explorar com pesquisa e mapa, e serviços no local ou ao domicílio.
+- **Fase 2** (em curso): a conta Cliente e a área do cliente já estão feitas; faltam a zona Explorar com pesquisa e mapa, e os serviços no local ou ao domicílio.
 - **Fase 3**: profissionais com conta (por convite) e regra do tempo entre negócios.
 - **Fase 4**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 

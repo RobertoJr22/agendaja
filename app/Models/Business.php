@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\LateFeeType;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -70,7 +71,7 @@ class Business extends Model
     }
 
     /** Funcionários ativos que fazem todos estes serviços, pela ordem da equipa. */
-    public function eligibleStaff(array $serviceIds = []): \Illuminate\Database\Eloquent\Collection
+    public function eligibleStaff(array $serviceIds = []): Collection
     {
         return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
     }
@@ -119,7 +120,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'conta', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

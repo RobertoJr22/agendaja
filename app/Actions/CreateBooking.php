@@ -5,7 +5,8 @@ namespace App\Actions;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Business;
-use App\Models\Customer;
+use App\Models\StaffMember;
+use App\Models\User;
 use App\Notifications\BookingConfirmed;
 use App\Notifications\NewBookingForOwner;
 use App\Services\Availability;
@@ -28,9 +29,14 @@ class CreateBooking
      * @param  array<int>  $serviceIds
      * @param  array{name: string, phone: string, email: string, notes?: ?string}  $customerData
      * @param  ?int  $staffId  funcionário escolhido pelo cliente; null = "Qualquer disponível"
+     * @param  ?User  $user  conta Cliente que marca (a marcação online exige conta)
      */
-    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null): Booking
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null): Booking
     {
+        if ($user && ! $user->isClient()) {
+            throw ValidationException::withMessages(['account' => 'Está a usar uma conta Empresa. Para marcar, entre com uma conta Cliente.']);
+        }
+
         if (! $rulesAccepted) {
             throw ValidationException::withMessages(['rules' => 'Tem de aceitar as regras do negócio para marcar.']);
         }
@@ -45,7 +51,7 @@ class CreateBooking
         $duration = (int) $services->sum('duration_minutes');
         $startsAt = $startsAt->second(0);
 
-        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -82,6 +88,7 @@ class CreateBooking
 
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
+                'user_id' => $user?->id,
                 'staff_member_id' => $availability->pickLeastBusy($free, $startsAt)->id,
                 'staff_requested' => $staffId !== null,
                 'code' => self::uniqueCode(),
@@ -133,7 +140,7 @@ class CreateBooking
      * Funcionários que podem fazer a marcação: o escolhido pelo cliente, ou
      * todos os ativos que fazem os serviços ("Qualquer disponível").
      *
-     * @return \Illuminate\Database\Eloquent\Collection<int, \App\Models\StaffMember>
+     * @return \Illuminate\Database\Eloquent\Collection<int, StaffMember>
      */
     public static function candidateStaff(Business $business, array $serviceIds, ?int $staffId): \Illuminate\Database\Eloquent\Collection
     {

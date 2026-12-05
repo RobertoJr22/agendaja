@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\CreateBooking;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
@@ -7,10 +8,16 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
 new #[Layout('components.layouts.auth')] class extends Component {
+    /** client = quem marca serviços; business = dono de um negócio. */
+    #[Url(as: 'tipo')]
+    public string $type = 'client';
+
     public string $name = '';
+    public string $phone = '';
     public string $email = '';
     public string $password = '';
     public string $password_confirmation = '';
@@ -29,13 +36,18 @@ new #[Layout('components.layouts.auth')] class extends Component {
             return;
         }
 
+        $isClient = $this->type !== 'business';
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
+            'phone' => $isClient ? ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'] : ['nullable'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
-        ]);
+        ], attributes: ['name' => 'nome', 'phone' => 'telefone', 'password' => 'palavra-passe']);
 
         $validated['password'] = Hash::make($validated['password']);
+        $validated['account_type'] = $isClient ? 'client' : 'business';
+        $validated['phone'] = $isClient ? CreateBooking::normalizePhone($validated['phone']) : null;
 
         RateLimiter::hit($key, 3600);
 
@@ -43,12 +55,33 @@ new #[Layout('components.layouts.auth')] class extends Component {
 
         Auth::login($user);
 
+        if ($isClient) {
+            $this->redirectIntended(route('client.home', absolute: false), navigate: true);
+
+            return;
+        }
+
         $this->redirect(route('business.setup', absolute: false), navigate: true);
     }
 }; ?>
 
 <div class="flex flex-col gap-6">
-    <x-auth-header title="Criar conta" description="Comece a receber marcações online em minutos" />
+    <x-auth-header title="Criar conta" :description="$type === 'business' ? 'Comece a receber marcações online em minutos' : 'Marque serviços e acompanhe tudo num só sítio'" />
+
+    {{-- Tipo de conta --}}
+    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de conta">
+        @foreach (['client' => ['Quero marcar', 'Sou cliente', 'calendar-days'], 'business' => ['Tenho um negócio', 'Sou empresa', 'building-storefront']] as $value => [$title, $hint, $icon])
+            <button type="button" wire:click="$set('type', '{{ $value }}')" role="radio" aria-checked="{{ $type === $value ? 'true' : 'false' }}" @class([
+                'flex flex-col items-center gap-1 rounded-xl border p-3 text-center transition',
+                'border-brand-600 bg-brand-50 text-brand-900 ring-1 ring-brand-600 dark:bg-brand-950/60 dark:text-brand-100' => $type === $value,
+                'border-zinc-200 hover:border-brand-400 dark:border-zinc-700' => $type !== $value,
+            ])>
+                <flux:icon :name="$icon" class="size-6 {{ $type === $value ? 'text-brand-600' : 'text-zinc-400' }}" />
+                <span class="text-sm font-semibold">{{ $title }}</span>
+                <span class="text-xs text-zinc-500">{{ $hint }}</span>
+            </button>
+        @endforeach
+    </div>
 
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
@@ -58,6 +91,10 @@ new #[Layout('components.layouts.auth')] class extends Component {
         <div class="grid gap-2">
             <flux:input wire:model="name" id="name" label="O seu nome" type="text" name="name" required autofocus autocomplete="name" placeholder="Nome completo" />
         </div>
+
+        @if ($type !== 'business')
+            <flux:input wire:model="phone" id="phone" label="Telefone" type="tel" name="phone" required autocomplete="tel" placeholder="923 000 000" />
+        @endif
 
         <!-- Email Address -->
         <div class="grid gap-2">

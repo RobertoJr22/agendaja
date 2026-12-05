@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\AccountType;
 use App\Notifications\Auth\ResetPassword;
 use App\Notifications\Auth\VerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -13,7 +16,7 @@ use Illuminate\Support\Str;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
@@ -25,6 +28,13 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
+        'account_type',
+        'phone',
+    ];
+
+    /** Por defeito, uma conta é Empresa (as contas antigas eram todas de donos). */
+    protected $attributes = [
+        'account_type' => 'business',
     ];
 
     /**
@@ -47,6 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'account_type' => AccountType::class,
         ];
     }
 
@@ -60,6 +71,33 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $this->notify(new ResetPassword($token));
+    }
+
+    public function isClient(): bool
+    {
+        return $this->account_type === AccountType::Client;
+    }
+
+    public function isBusiness(): bool
+    {
+        return $this->account_type === AccountType::Business;
+    }
+
+    /** Página inicial de cada tipo de conta. */
+    public function homeRoute(): string
+    {
+        return $this->isClient() ? 'client.home' : 'dashboard';
+    }
+
+    /** Marcações feitas (ou recuperadas) com esta conta Cliente. */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
     }
 
     public function business(): HasOne

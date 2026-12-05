@@ -1,0 +1,149 @@
+<?php
+
+use App\Actions\ClaimBookings;
+use App\Enums\BookingStatus;
+use Flux\Flux;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Volt\Component;
+
+new #[Layout('components.layouts.client'), Title('As minhas marcações')] class extends Component {
+    #[Url(except: 'proximas')]
+    public string $tab = 'proximas';
+
+    /** Marcação acabada de fazer (vem da página de marcação). */
+    #[Url(as: 'nova')]
+    public ?int $newId = null;
+
+    // "Adicionar marcação" feita antes de ter conta
+    public bool $claiming = false;
+    public string $claimCode = '';
+    public string $claimPhone = '';
+
+    #[Computed]
+    public function upcoming()
+    {
+        return auth()->user()->bookings()
+            ->with(['business', 'customer', 'items', 'staffMember', 'complaint'])
+            ->where('status', BookingStatus::Confirmed)
+            ->where('ends_at', '>=', now())
+            ->orderBy('starts_at')
+            ->get();
+    }
+
+    #[Computed]
+    public function history()
+    {
+        return auth()->user()->bookings()
+            ->with(['business', 'customer', 'items', 'staffMember', 'complaint'])
+            ->where(fn ($q) => $q->where('status', '!=', BookingStatus::Confirmed)->orWhere('ends_at', '<', now()))
+            ->latest('starts_at')
+            ->limit(50)
+            ->get();
+    }
+
+    #[On('booking-changed')]
+    public function refreshLists(): void
+    {
+        unset($this->upcoming, $this->history);
+    }
+
+    public function setTab(string $tab): void
+    {
+        $this->tab = $tab === 'historico' ? 'historico' : 'proximas';
+        $this->newId = null;
+    }
+
+    public function claim(ClaimBookings $action): void
+    {
+        $this->validate([
+            'claimCode' => ['required', 'string', 'max:12'],
+            'claimPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
+        ], [], ['claimCode' => 'código', 'claimPhone' => 'telefone']);
+
+        $count = $action->byCode(auth()->user(), $this->claimCode, $this->claimPhone);
+
+        $this->reset(['claiming', 'claimCode', 'claimPhone']);
+        $this->refreshLists();
+
+        Flux::toast(
+            text: $count ? "Passámos {$count} ".($count === 1 ? 'marcação' : 'marcações').' para a sua conta.' : 'Essa marcação já estava na sua conta.',
+            heading: 'Marcação adicionada',
+            variant: 'success',
+        );
+    }
+}; ?>
+
+<div>
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-extrabold tracking-tight">Olá, {{ str(auth()->user()->name)->before(' ') }}</h1>
+            <p class="text-sm text-zinc-500">As suas marcações, todas num só sítio.</p>
+        </div>
+    </div>
+
+    <div class="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-zinc-200/60 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
+        @foreach (['proximas' => ['Próximas', $this->upcoming->count()], 'historico' => ['Histórico', $this->history->count()]] as $key => [$label, $count])
+            <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="setTab('{{ $key }}')" @class([
+                'flex items-center justify-center gap-1.5 rounded-lg py-2 transition',
+                'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-white' => $tab === $key,
+                'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300' => $tab !== $key,
+            ])>
+                {{ $label }} <span class="rounded-full bg-zinc-100 px-1.5 text-xs dark:bg-zinc-800">{{ $count }}</span>
+            </button>
+        @endforeach
+    </div>
+
+    @php($list = $tab === 'historico' ? $this->history : $this->upcoming)
+
+    @if ($list->isEmpty())
+        <div class="card flex flex-col items-center px-6 py-14 text-center animate-fade-up">
+            <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
+                <flux:icon.calendar-days class="size-7" />
+            </div>
+            <flux:heading size="lg">{{ $tab === 'historico' ? 'Ainda sem histórico' : 'Sem marcações por vir' }}</flux:heading>
+            <flux:text class="mt-1 max-w-sm">
+                {{ $tab === 'historico' ? 'As marcações passadas aparecem aqui, com a opção de marcar de novo.' : 'Quando marcar um serviço, a marcação aparece aqui e pode geri-la sem links.' }}
+            </flux:text>
+            @if (auth()->user()->favorites()->exists())
+                <flux:button class="mt-5" variant="primary" icon="heart" :href="route('client.favorites')" wire:navigate>Ver os favoritos</flux:button>
+            @endif
+        </div>
+    @else
+        <div class="space-y-3">
+            @foreach ($list as $booking)
+                <livewire:client.booking-card :booking="$booking" :open="$booking->id === $newId" :is-new="$booking->id === $newId" :key="'bc-'.$booking->id" />
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Marcações feitas antes de ter conta --}}
+    <section class="mt-8 rounded-2xl border border-dashed border-zinc-300 p-5 dark:border-zinc-700">
+        @unless ($claiming)
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-semibold">Falta alguma marcação?</h2>
+                    <p class="text-sm text-zinc-500">Se marcou antes de ter conta, adicione-a com o código e o telefone.</p>
+                </div>
+                <flux:button size="sm" icon="plus" wire:click="$set('claiming', true)">Adicionar marcação</flux:button>
+            </div>
+        @else
+            <form wire:submit="claim" class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-semibold">Adicionar marcação</h2>
+                    <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="$set('claiming', false)" aria-label="Fechar" />
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:input wire:model="claimCode" label="Código da marcação" placeholder="AJ-4821" />
+                    <flux:input wire:model="claimPhone" label="Telefone usado na marcação" type="tel" placeholder="923 000 000" />
+                </div>
+                <flux:error name="claimCode" />
+                <p class="text-xs text-zinc-500">As outras marcações feitas com esse telefone no mesmo negócio também passam para a sua conta.</p>
+                <flux:button type="submit" variant="primary">Adicionar</flux:button>
+            </form>
+        @endunless
+    </section>
+</div>

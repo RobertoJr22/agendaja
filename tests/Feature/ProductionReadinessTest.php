@@ -23,6 +23,7 @@ class ProductionReadinessTest extends TestCase
         Notification::fake();
 
         Volt::test('auth.register')
+            ->set('type', 'business')
             ->set('name', 'Ana Costa')
             ->set('email', 'ana@exemplo.ao')
             ->set('password', 'password')
@@ -41,6 +42,7 @@ class ProductionReadinessTest extends TestCase
     {
         foreach (range(1, 5) as $i) {
             Volt::test('auth.register')
+                ->set('type', 'business')
                 ->set('name', "Pessoa {$i}")
                 ->set('email', "p{$i}@exemplo.ao")
                 ->set('password', 'password')
@@ -50,6 +52,7 @@ class ProductionReadinessTest extends TestCase
         }
 
         Volt::test('auth.register')
+            ->set('type', 'business')
             ->set('name', 'Pessoa 6')
             ->set('email', 'p6@exemplo.ao')
             ->set('password', 'password')

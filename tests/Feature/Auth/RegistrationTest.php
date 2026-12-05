@@ -20,6 +20,7 @@ class RegistrationTest extends TestCase
     public function test_new_users_can_register(): void
     {
         $response = Volt::test('auth.register')
+            ->set('type', 'business')
             ->set('name', 'Test User')
             ->set('email', 'test@example.com')
             ->set('password', 'password')

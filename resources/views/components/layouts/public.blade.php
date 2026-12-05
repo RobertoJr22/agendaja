@@ -6,6 +6,21 @@
     <body class="min-h-screen bg-zinc-50 antialiased dark:bg-zinc-950">
         <div class="pointer-events-none fixed inset-x-0 top-0 h-96 bg-gradient-to-b from-brand-100/80 via-brand-50/30 to-transparent dark:from-brand-950/70 dark:via-brand-950/20"></div>
 
+        {{-- Barra de conta: entrar, ou ir para a área de cada tipo de conta --}}
+        <nav class="relative mx-auto flex max-w-5xl items-center justify-between px-4 pt-4 sm:px-6">
+            <a href="{{ route('home') }}" class="opacity-80 transition hover:opacity-100"><x-app-logo /></a>
+            <div class="flex items-center gap-2 text-sm">
+                @auth
+                    <flux:button size="sm" variant="ghost" icon="{{ auth()->user()->isClient() ? 'calendar-days' : 'home' }}" :href="route(auth()->user()->homeRoute())">
+                        {{ auth()->user()->isClient() ? 'As minhas marcações' : 'Painel' }}
+                    </flux:button>
+                @else
+                    <flux:button size="sm" variant="ghost" :href="route('login')">Entrar</flux:button>
+                    <flux:button size="sm" :href="route('register')">Criar conta</flux:button>
+                @endauth
+            </div>
+        </nav>
+
         <main class="relative">
             {{ $slot }}
         </main>

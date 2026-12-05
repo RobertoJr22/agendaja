@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountType;
+use App\Http\Middleware\EnsureBusinessIsSetUp;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
-            'business' => \App\Http\Middleware\EnsureBusinessIsSetUp::class,
+            'business' => EnsureBusinessIsSetUp::class,
+            'account' => EnsureAccountType::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -44,10 +44,10 @@
 
                 <div class="ml-auto flex items-center gap-2">
                     @auth
-                        <flux:button variant="primary" size="sm" :href="route('dashboard')">Abrir o painel</flux:button>
+                        <flux:button variant="primary" size="sm" :href="route(auth()->user()->homeRoute())">{{ auth()->user()->isClient() ? 'As minhas marcações' : 'Abrir o painel' }}</flux:button>
                     @else
                         <flux:button variant="ghost" size="sm" :href="route('login')">Entrar</flux:button>
-                        <flux:button variant="primary" size="sm" :href="route('register')" class="hidden sm:inline-flex">Criar conta grátis</flux:button>
+                        <flux:button variant="primary" size="sm" :href="route('register', ['tipo' => 'business'])" class="hidden sm:inline-flex">Criar conta grátis</flux:button>
                     @endauth
                 </div>
             </div>
@@ -75,7 +75,7 @@
                         </p>
 
                         <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                            <flux:button variant="primary" :href="route('register')" icon-trailing="arrow-right" class="!h-12 !px-6">Começar grátis</flux:button>
+                            <flux:button variant="primary" :href="route('register', ['tipo' => 'business'])" icon-trailing="arrow-right" class="!h-12 !px-6">Começar grátis</flux:button>
                             @if ($demo)
                                 <flux:button :href="url('demo')" icon="play" class="!h-12 !px-6">Ver como o cliente marca</flux:button>
                             @endif
@@ -191,7 +191,7 @@
                     <h2 class="relative text-3xl font-extrabold tracking-tight">Pronto para deixar o caderno?</h2>
                     <p class="relative mx-auto mt-3 max-w-xl text-brand-50">Crie a conta, configure os serviços e partilhe o link hoje mesmo.</p>
                     <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                        <a href="{{ route('register') }}" class="inline-flex h-12 items-center justify-center rounded-xl bg-white px-6 font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">Criar conta grátis</a>
+                        <a href="{{ route('register', ['tipo' => 'business']) }}" class="inline-flex h-12 items-center justify-center rounded-xl bg-white px-6 font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">Criar conta grátis</a>
                         @if ($demo)
                             <a href="{{ url('demo') }}" class="inline-flex h-12 items-center justify-center rounded-xl px-6 font-semibold text-white ring-1 ring-white/40 transition hover:bg-white/10">Experimentar a demonstração</a>
                         @endif

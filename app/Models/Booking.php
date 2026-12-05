@@ -17,7 +17,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'staff_member_id', 'staff_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
+        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
@@ -69,6 +69,12 @@ class Booking extends Model
                 ->ordered()
                 ->value('id');
         });
+    }
+
+    /** Conta Cliente da marcação (vazio nas marcações ao balcão e nas antigas ainda não recuperadas). */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function staffMember(): BelongsTo

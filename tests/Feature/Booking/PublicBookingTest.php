@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Booking;
 
+use App\Actions\CreateBooking;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Service;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -17,6 +19,7 @@ class PublicBookingTest extends TestCase
     use RefreshDatabase;
 
     private Business $business;
+
     private Service $service;
 
     protected function setUp(): void
@@ -60,14 +63,21 @@ class PublicBookingTest extends TestCase
             ->set('name', 'João Manuel')
             ->set('phone', '923 111 222')
             ->set('email', 'joao@exemplo.test')
+            ->set('password', 'password')
             ->call('confirm')
             ->assertHasErrors('accept')
             ->set('accept', true)
             ->call('confirm')
             ->assertHasNoErrors();
 
+        // Criou a conta Cliente ali mesmo e a marcação ficou nela.
         $booking = Booking::sole();
-        $component->assertRedirect(route('booking.show', ['token' => $booking->manage_token, 'nova' => 1]));
+        $user = User::where('email', 'joao@exemplo.test')->sole();
+        $this->assertTrue($user->isClient());
+        $this->assertSame('923111222', $user->phone);
+        $this->assertSame($user->id, $booking->user_id);
+        $this->assertAuthenticatedAs($user);
+        $component->assertRedirect(route('client.home', ['nova' => $booking->id]));
         $this->assertSame('2026-12-07 09:00', $booking->starts_at->format('Y-m-d H:i'));
     }
 
@@ -98,7 +108,7 @@ class PublicBookingTest extends TestCase
         $component->call('selectStaff', $bruno->id)
             ->call('selectTime', '09:00')
             ->call('goToDetails')
-            ->set('name', 'João Manuel')->set('phone', '923 111 222')->set('email', 'joao@exemplo.test')->set('accept', true)
+            ->set('name', 'João Manuel')->set('phone', '923 111 222')->set('email', 'joao@exemplo.test')->set('password', 'password')->set('accept', true)
             ->call('confirm')
             ->assertHasNoErrors();
 
@@ -133,10 +143,10 @@ class PublicBookingTest extends TestCase
             ->call('goToDetails');
 
         // Outra pessoa marca o mesmo horário entretanto.
-        (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+        (new CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
             ['name' => 'Outra', 'phone' => '924000000', 'email' => 'o@o.test'], true);
 
-        $component->set('name', 'João')->set('phone', '923111222')->set('email', 'j@j.test')->set('accept', true)
+        $component->set('name', 'João')->set('phone', '923111222')->set('email', 'j@j.test')->set('password', 'password')->set('accept', true)
             ->call('confirm')
             ->assertHasErrors('slot')
             ->assertSet('step', 2)
@@ -147,7 +157,7 @@ class PublicBookingTest extends TestCase
 
     public function test_confirmation_page_and_cancellation(): void
     {
-        $booking = (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+        $booking = (new CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
             ['name' => 'João', 'phone' => '923111222', 'email' => 'j@j.test'], true);
 
         $this->get(route('booking.show', $booking->manage_token))
@@ -164,7 +174,7 @@ class PublicBookingTest extends TestCase
 
     public function test_cannot_cancel_after_deadline(): void
     {
-        $booking = (new \App\Actions\CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+        $booking = (new CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
             ['name' => 'João', 'phone' => '923111222', 'email' => 'j@j.test'], true);
 
         Carbon::setTestNow('2026-12-07 07:30:00'); // 1h30 antes; prazo é 2h

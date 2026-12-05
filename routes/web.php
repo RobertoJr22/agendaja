@@ -13,7 +13,14 @@ Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
 
 Route::middleware(['auth'])->group(function () {
     // Configuração inicial (antes de o negócio existir)
-    Volt::route('negocio/configurar', 'business.setup')->middleware('verified')->name('business.setup');
+    Volt::route('negocio/configurar', 'business.setup')->middleware(['account:business', 'verified'])->name('business.setup');
+
+    // Área do cliente
+    Route::middleware('account:client')->group(function () {
+        Volt::route('conta', 'client.bookings')->name('client.home');
+        Volt::route('conta/favoritos', 'client.favorites')->name('client.favorites');
+        Volt::route('conta/perfil', 'client.profile')->name('client.profile');
+    });
 
     // Área do dono (exige negócio criado)
     Route::middleware(['verified', 'business'])->group(function () {
@@ -27,11 +34,14 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('negocio', 'business.settings')->name('business.settings');
     });
 
-    Route::redirect('settings', 'settings/profile');
+    // Definições da conta Empresa (o cliente tem o seu perfil em /conta/perfil)
+    Route::middleware('account:business')->group(function () {
+        Route::redirect('settings', 'settings/profile');
 
-    Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
-    Volt::route('settings/password', 'settings.password')->name('settings.password');
-    Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+        Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
+        Volt::route('settings/password', 'settings.password')->name('settings.password');
+        Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+    });
 });
 
 require __DIR__.'/auth.php';

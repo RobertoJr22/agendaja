@@ -16,9 +16,11 @@ Sistema de marcações online para pequenos negócios (salões, barbearias, clí
 
 - **Dono do negócio**: tem conta (login) e gere serviços, equipa, horários, marcações e mensagens.
 - **Profissional (funcionário)**: quem atende. Por agora é um registo criado pelo dono, sem conta própria.
-- **Cliente**: não precisa de conta. Marca pela página pública do negócio e gere a marcação por um link/código.
+- **Cliente**: para marcar online precisa de uma **conta Cliente**, que pode criar no último passo da marcação. Gere tudo na área do cliente (`/conta`).
+  - As marcações **ao balcão** (o cliente aparece pessoalmente ou liga, e o dono regista no painel) continuam sem conta.
+  - Uma conta Empresa não pode marcar como cliente.
 
-**Cada conta tem um negócio.** Cada negócio tem **um ou mais profissionais**, e cada profissional tem a sua agenda.
+Há dois tipos de conta: **Empresa** (dono) e **Cliente**. **Cada conta Empresa tem um negócio.** Cada negócio tem **um ou mais profissionais**, e cada profissional tem a sua agenda.
 O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 
 ## 3. Serviços
@@ -73,7 +75,16 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 - O cliente indica **nome, telefone e email** (todos obrigatórios) e, opcionalmente, observações.
 - Antes de confirmar, o cliente vê as **regras do negócio** (tolerância, multa, prazo de cancelamento) e tem de marcar **"Li e aceito as regras"**.
 - Cada telefone pode ter no máximo **2 marcações futuras ativas** no mesmo negócio.
-- No fim, o cliente recebe um **código** (ex.: `AJ-4821`) e um **link para gerir a marcação**, também enviados por email.
+- No fim, o cliente recebe um **código** (ex.: `AJ-4821`) e a marcação fica na sua conta. O email traz também um **link para gerir a marcação**.
+
+### Área do cliente
+
+- **Próximas** e **Histórico**: cada marcação é um cartão que estica para remarcar, cancelar, avisar "Vou atrasar", mandar mensagens ou reclamar.
+- **Favoritos**: negócios e serviços, marcados com o coração na página do negócio.
+- **Marcações antigas** feitas sem conta passam para a conta:
+  - automaticamente, quando o cliente confirma o email e é o mesmo dessas marcações;
+  - ou com "Adicionar marcação": código + telefone da marcação (máximo de 5 tentativas em 15 minutos).
+  - Só o telefone não chega, porque não há verificação por SMS.
 
 ### Estados
 
@@ -85,7 +96,7 @@ Confirmada ──► Concluída
 
 ## 7. Cancelar e remarcar
 
-- O cliente pode cancelar ou remarcar pelo link até **2 horas antes**.
+- O cliente pode cancelar ou remarcar na sua conta (ou pelo link) até **2 horas antes**.
 - Depois desse prazo, só o dono pode alterar.
 - **Remarcar** mantém a **mesma marcação** (mesmo código e mesmo link): só mudam o dia e a hora. O novo horário tem de estar livre e respeitar as mesmas regras (antecedência mínima, limite de dias). O dono e o cliente recebem email.
   - Se o cliente escolheu um profissional, continua com esse profissional. Se escolheu "Qualquer disponível", o sistema pode atribuir outro.
@@ -162,7 +173,7 @@ Confirmada ──► Concluída
 
 ## 14. Melhorias futuras
 
-- Conta Cliente, zona Explorar e domicílio (Fase 2), contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
+- Zona Explorar e domicílio (resto da Fase 2), contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
 - Notificações por SMS/WhatsApp.
 - Serviços em grupo (várias pessoas ao mesmo tempo).
