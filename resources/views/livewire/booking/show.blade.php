@@ -220,7 +220,11 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <div class="flex items-center gap-3 text-sm">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white {{ $booking->staffMember->colorClasses() }}">{{ $booking->staffMember->initials() }}</span>
                     <div>
-                        <div class="text-zinc-500">Vai ser atendido por</div>
+                        <div class="text-zinc-500">{{ match ($status) {
+                            BookingStatus::Confirmed => 'Vai ser atendido por',
+                            BookingStatus::Completed => 'Atendido por',
+                            default => 'Profissional',
+                        } }}</div>
                         <div class="font-semibold">{{ $booking->staffMember->name }}</div>
                     </div>
                 </div>

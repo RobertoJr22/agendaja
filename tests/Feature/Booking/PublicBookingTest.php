@@ -107,6 +107,13 @@ class PublicBookingTest extends TestCase
         $this->assertTrue($booking->staff_requested);
 
         $this->get(route('booking.show', $booking->manage_token))->assertSee('Vai ser atendido por')->assertSee('Bruno Lopes');
+
+        // Depois de concluída, o texto passa para o passado.
+        $booking->update(['status' => 'completed']);
+        $this->get(route('booking.show', $booking->manage_token))
+            ->assertSee('Atendido por')
+            ->assertDontSee('Vai ser atendido por')
+            ->assertSee('Bruno Lopes');
     }
 
     public function test_staff_step_is_hidden_with_a_single_professional(): void
