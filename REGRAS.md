@@ -123,6 +123,15 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 - Pedir outro código: espera de 1 minuto, no máximo 5 por hora para o mesmo número.
 - Uma conta criada com email e um telefone por confirmar **não** passa para quem recebe o código: fica uma conta nova, para ninguém entrar na conta de outra pessoa por ter escrito o número errado.
 
+### Entrar com Google
+
+- Botão "Continuar com Google" na entrada, no registo (conta Cliente) e no último passo da marcação. Só aparece com as chaves configuradas.
+- Primeira vez, sem conta com esse email: cria uma conta **Cliente** com o nome e o email do Google, o email já confirmado e sem palavra-passe. As marcações antigas com esse email passam para a conta.
+- Já há conta (Cliente ou Empresa) com esse email: a conta fica ligada ao Google e entra.
+  - Se o email dessa conta ainda não estava confirmado, a palavra-passe e o telefone deixam de dar acesso (a conta podia ter sido criada por outra pessoa com este email).
+- A meio de uma marcação, a escolha (serviços, profissional, dia, hora, local e observações) fica guardada e o cliente volta ao último passo, se a hora ainda estiver livre.
+- O telefone continua a ser pedido na marcação.
+
 ### Estados
 
 ```

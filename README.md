@@ -29,6 +29,7 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
 - Regras mostradas e aceites antes de confirmar, com a multa já calculada para aquela marcação.
 - **Conta criada dentro da marcação, só com o telefone**: no último passo recebe um código por SMS ou WhatsApp e fica com conta, sem email nem palavra-passe. Quem preferir cria conta com email ou entra na que já tem.
+- **Continuar com Google** na entrada, no registo e na marcação (opcional: aparece com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`).
 - Página do negócio com **capa, logótipo e galeria de fotos** (toque abre em grande) e botão **Partilhar**.
 - **Área do cliente** em `/conta`: próximas marcações e histórico em cartões que esticam para gerir ali mesmo, favoritos (negócios e serviços), perfil e "Marcar de novo".
 - Marcações antigas passam para a conta quando o telefone ou o email é confirmado, ou com o código e o telefone da marcação.

@@ -19,6 +19,7 @@ Este guia descreve como instalar o AgendaJá num servidor Linux (por exemplo Ubu
 | Serviço de email SMTP (Brevo, Mailgun, Amazon SES…) com o domínio verificado (SPF e DKIM) | Confirmações, lembretes e recuperação de palavra-passe |
 | Cópias de segurança da base de dados | Recuperar dados em caso de falha |
 | Mapas: os mosaicos vêm de `tile.openstreetmap.org`, que serve pouco tráfego e exige a atribuição (já incluída). Com muito tráfego, usar um fornecedor de mosaicos (MapTiler, Stadia…) | Mapa da página do negócio e do sítio no mapa |
+| Credenciais OAuth do Google (opcional) | Botão "Continuar com Google" |
 | Revisão dos Termos e da Política de privacidade por um jurista | Os textos são uma base e devem ser adaptados à entidade responsável |
 
 ## 1. Instalar
@@ -128,6 +129,19 @@ O código de entrada dos clientes, as confirmações e os lembretes vão por SMS
 
 As fotos dos negócios ficam em `storage/app/public` (é preciso o `php artisan storage:link` do passo 1). São reduzidas ao enviar (máx. 1600 px, JPEG) e entram nas cópias de segurança: copie também essa pasta.
 
+## 4.3 Entrar com Google (opcional)
+
+Sem estas chaves o botão "Continuar com Google" simplesmente não aparece.
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto e configure o **ecrã de consentimento OAuth** (tipo Externo; nome AgendaJá, logótipo, email de suporte, links dos Termos e da Política de privacidade). Os acessos pedidos são só os básicos: `openid`, `email` e `profile`.
+2. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, tipo **Aplicação Web**.
+   - Origem JavaScript autorizada: `https://<domínio>`
+   - URI de redirecionamento autorizado: `https://<domínio>/auth/google/callback`
+3. No `.env`: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, e depois `php artisan config:cache`.
+4. Publique a aplicação no ecrã de consentimento (enquanto estiver "Em teste", só entram os utilizadores de teste que indicar).
+
+Em desenvolvimento, crie umas credenciais à parte com o redirecionamento `http://localhost:8010/auth/google/callback`.
+
 ## 5. Cópias de segurança
 
 Um exemplo simples, com uma cópia diária guardada durante 14 dias:
@@ -161,4 +175,5 @@ php artisan up
 - [ ] Backup diário a correr, com uma cópia fora do servidor
 - [ ] `/demo` devolve "não encontrado"
 - [ ] Termos e Política de privacidade revistos, com a entidade responsável preenchida no `.env`
+- [ ] Se usar o Google: entrar com uma conta Google no domínio final
 - [ ] Teste com um negócio real durante 1 a 2 semanas

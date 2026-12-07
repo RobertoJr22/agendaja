@@ -31,6 +31,7 @@
             <li>Criar e gerir marcações, e mostrar ao negócio a sua agenda.</li>
             <li>Enviar, por email e por SMS ou WhatsApp, confirmações, lembretes, remarcações, cancelamentos e mensagens sobre a marcação.</li>
             <li>Enviar por SMS ou WhatsApp o código para entrar na conta com o telefone.</li>
+            <li>Se escolher entrar com Google, recebemos do Google apenas o seu nome, o email e um identificador da conta. Não recebemos a palavra-passe nem outros dados da conta Google.</li>
             <li>Aplicar as regras do negócio: limite de marcações por telefone, contagem de faltas e bloqueio.</li>
             <li>Manter a plataforma segura e a funcionar.</li>
         </ul>

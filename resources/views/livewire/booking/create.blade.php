@@ -67,6 +67,61 @@ new #[Layout('components.layouts.public')] class extends Component {
         $ids = collect(explode(',', (string) request('servicos')))->map(fn ($id) => (int) $id)->filter()->all();
         $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
         $this->syncPlace();
+        $this->restoreDraft();
+    }
+
+    // ── Entrar com Google a meio da marcação ────────────────────────
+
+    /** Guarda o que escolheu, vai ao Google e volta ao último passo. */
+    public function continueWithGoogle()
+    {
+        session()->put('booking_draft', [
+            'business_id' => $this->business->id,
+            'selected' => $this->selected,
+            'staffId' => $this->staffId,
+            'date' => $this->date,
+            'time' => $this->time,
+            'place' => $this->place,
+            'notes' => $this->notes,
+        ]);
+        session()->put('url.intended', url($this->business->slug));
+
+        return redirect()->route('auth.google');
+    }
+
+    /** De volta do Google: repõe a escolha e abre o último passo (se o horário ainda estiver livre). */
+    private function restoreDraft(): void
+    {
+        $draft = session()->pull('booking_draft');
+
+        if (! is_array($draft) || ($draft['business_id'] ?? null) !== $this->business->id) {
+            return;
+        }
+
+        $this->selected = $this->services->whereIn('id', (array) ($draft['selected'] ?? []))->pluck('id')->values()->all();
+        $this->notes = (string) ($draft['notes'] ?? '');
+        $this->syncPlace();
+
+        if (in_array($draft['place'] ?? null, array_map(fn (ServiceLocation $p) => $p->value, $this->placeOptions), true)) {
+            $this->place = $draft['place'];
+            unset($this->isHome, $this->travelFee, $this->total);
+        }
+
+        if (! $this->chosen->count() || $this->staffOptions->isEmpty()) {
+            return;
+        }
+
+        $this->staffId = $this->staffOptions->contains('id', $draft['staffId'] ?? null) ? $draft['staffId'] : null;
+        $this->date = $draft['date'] ?? null;
+        $this->step = 2;
+        unset($this->chosenStaff, $this->availableTimes);
+
+        if ($this->date && in_array($draft['time'] ?? null, collect($this->availableTimes)->flatten()->all(), true)) {
+            $this->time = $draft['time'];
+            $this->step = 3;
+        } elseif (! $this->date || empty($this->availableTimes)) {
+            $this->selectFirstAvailableDay();
+        }
     }
 
     /** Preenche os dados com os da conta Cliente com sessão iniciada. */
@@ -855,6 +910,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <flux:error name="account" />
                                 @endif
                             @else
+                                <x-google-button divider="after" wire:click.prevent="continueWithGoogle" />
+
                                 @if ($authMode === 'phone')
                                     <p class="text-sm text-zinc-500">Sem palavra-passe: enviamos um código por {{ config('messaging.channel') === 'whatsapp' ? 'WhatsApp' : 'SMS' }} para confirmar o seu número. Depois vê e gere as suas marcações num só sítio.</p>
                                     <flux:input wire:model="name" label="Nome" autocomplete="name" required />

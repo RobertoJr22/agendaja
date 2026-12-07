@@ -118,6 +118,12 @@ new #[Layout('components.layouts.auth')] class extends Component {
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
 
+    @error('google')
+        <flux:callout icon="exclamation-triangle" color="red"><flux:callout.text>{{ $message }}</flux:callout.text></flux:callout>
+    @enderror
+
+    <x-google-button divider="after" />
+
     <div class="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
         @foreach (['phone' => 'Com o telefone', 'email' => 'Com email'] as $key => $label)
             <button type="button" role="tab" aria-selected="{{ $mode === $key ? 'true' : 'false' }}" wire:click="$set('mode', '{{ $key }}')" @class([
