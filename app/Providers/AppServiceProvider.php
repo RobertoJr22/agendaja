@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use App\Actions\ClaimBookings;
+use App\Services\Messaging\ArrayMessenger;
+use App\Services\Messaging\LogMessenger;
+use App\Services\Messaging\Messenger;
+use App\Services\Messaging\TwilioMessenger;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -14,7 +18,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // SMS/WhatsApp: o driver vem de config/messaging.php.
+        $this->app->singleton(Messenger::class, fn () => match (config('messaging.driver')) {
+            'twilio' => new TwilioMessenger(config('messaging.twilio'), config('messaging.channel'), config('messaging.sms_plain_text')),
+            'array' => new ArrayMessenger,
+            default => new LogMessenger,
+        });
     }
 
     /**

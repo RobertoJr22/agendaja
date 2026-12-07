@@ -2,6 +2,6 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-// Lembrete da véspera: corre de hora a hora e cada marcação só recebe um lembrete.
-// Em produção basta um cron: * * * * * php artisan schedule:run
-Schedule::command('bookings:send-reminders')->hourly()->between('08:00', '20:00');
+// Lembretes (véspera e umas horas antes): corre de 10 em 10 minutos e cada marcação
+// recebe cada lembrete uma só vez. Em produção basta um cron: * * * * * php artisan schedule:run
+Schedule::command('bookings:send-reminders')->everyTenMinutes()->between('06:00', '21:00');

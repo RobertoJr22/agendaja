@@ -22,7 +22,7 @@ class Booking extends Model
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
-        'reminder_sent_at',
+        'reminder_sent_at', 'reminder_soon_sent_at',
         'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
     ];
 
@@ -44,6 +44,7 @@ class Booking extends Model
             'arrived_at' => 'datetime',
             'paid_at' => 'datetime',
             'reminder_sent_at' => 'datetime',
+            'reminder_soon_sent_at' => 'datetime',
             'status' => BookingStatus::class,
             'cancelled_by' => Party::class,
             'payment_method' => PaymentMethod::class,

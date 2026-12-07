@@ -91,7 +91,7 @@ Os funcionários continuam a ser registos criados pelo dono, sem conta.
 - **Marcações antigas, feitas sem conta, passam para a conta:**
   - automaticamente, quando o cliente **confirma o email** e esse email é o mesmo das marcações;
   - ou com **"Adicionar marcação"**: o cliente escreve o **código e o telefone** da marcação, e as marcações desse telefone nesse negócio passam para a conta.
-  - Só o telefone não chega: sem uma verificação por SMS, qualquer pessoa podia escrever o número de outra e ver ou cancelar as marcações dela.
+  - Só o telefone não chega: sem uma verificação por SMS, qualquer pessoa podia escrever o número de outra e ver ou cancelar as marcações dela. (Depois juntou-se a entrada com o telefone e código por SMS/WhatsApp: com o número confirmado, as marcações passam.)
 - As faltas e o bloqueio continuam a contar **por negócio**, pelo telefone.
 
 ### 2b. Zona Explorar (feito)

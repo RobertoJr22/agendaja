@@ -29,6 +29,12 @@ class Customer extends Model
         return $this->hasMany(Booking::class);
     }
 
+    /** SMS/WhatsApp: o telefone indicado na marcação. */
+    public function routeNotificationForText(): ?string
+    {
+        return $this->phone;
+    }
+
     /** "João Manuel" → "JM" */
     public function initials(): string
     {

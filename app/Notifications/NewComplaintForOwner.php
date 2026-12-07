@@ -25,4 +25,9 @@ class NewComplaintForOwner extends BookingNotification
             ->line('Só você vê esta reclamação. Responda pelo painel: o cliente recebe a resposta por email.'))
             ->action('Ver reclamações', route('complaints.index'));
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        return "Nova reclamação de {$this->booking->customer->name} (marcação {$this->booking->code}). Veja no painel do AgendaJá.";
+    }
 }

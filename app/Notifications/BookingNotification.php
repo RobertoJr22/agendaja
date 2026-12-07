@@ -3,13 +3,16 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Models\User;
+use App\Notifications\Channels\TextChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Base comum: todas as notificações são por email e falam de uma marcação.
+ * Base comum: as notificações falam de uma marcação e vão por email (se houver)
+ * e por SMS/WhatsApp (config/messaging.php), com um texto curto (toText).
  *
  * Vão para a fila, para que um servidor de email lento não atrase a página,
  * e só saem depois de a transação da marcação ficar gravada.
@@ -31,7 +34,35 @@ abstract class BookingNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        $channels = filled($notifiable->email ?? null) ? ['mail'] : [];
+
+        if ($this->sendsText($notifiable)) {
+            $channels[] = TextChannel::class;
+        }
+
+        return $channels;
+    }
+
+    protected function sendsText(object $notifiable): bool
+    {
+        if (! config('messaging.notifications') || ! $this->toText($notifiable) || ! filled($notifiable->routeNotificationFor('text', $this))) {
+            return false;
+        }
+
+        // Dono do negócio: só se os avisos ao dono estiverem ligados.
+        return ! ($notifiable instanceof User && ! $notifiable->isClient()) || config('messaging.notify_owner');
+    }
+
+    /** Texto curto para SMS/WhatsApp; null = não envia por texto. */
+    public function toText(object $notifiable): ?string
+    {
+        return null;
+    }
+
+    /** "seg, 7/12 às 08:30" */
+    protected function when(): string
+    {
+        return $this->booking->starts_at->translatedFormat('D, j/n').' às '.$this->booking->starts_at->format('H:i');
     }
 
     abstract public function toMail(object $notifiable): MailMessage;

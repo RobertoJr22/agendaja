@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Qr;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -33,6 +34,15 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('equipa', 'team.index')->name('team.index');
         Volt::route('reclamacoes', 'complaints.index')->name('complaints.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
+        Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');
+        Route::get('negocio/qr.svg', function () {
+            $business = auth()->user()->business;
+
+            return response(Qr::svg(url($business->slug), 1024), 200, [
+                'Content-Type' => 'image/svg+xml',
+                'Content-Disposition' => 'attachment; filename="qr-'.$business->slug.'.svg"',
+            ]);
+        })->name('business.qr');
     });
 
     // Definições da conta Empresa (o cliente tem o seu perfil em /conta/perfil)

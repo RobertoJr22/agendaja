@@ -96,7 +96,7 @@ class CreateWalkInBooking
 
         // Se o cliente deu email, recebe a confirmação com o link para gerir a marcação.
         $booking->load(['business', 'customer', 'items']);
-        Notify::send($booking->customer->email ? $booking->customer : null, new BookingConfirmed($booking));
+        Notify::send($booking->customer, new BookingConfirmed($booking));
 
         return $booking;
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CreateBooking;
+use App\Actions\PhoneSignIn;
 use App\Enums\ServiceLocation;
 use App\Models\ClientAddress;
 use Illuminate\Validation\Rule;
@@ -38,8 +39,11 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $notes = '';
     public bool $accept = false;
 
-    // Conta Cliente (a marcação online exige conta): criar aqui ou entrar com a que já tem.
-    public string $authMode = 'register';
+    // Conta Cliente (a marcação online exige conta): por defeito só com o telefone e um
+    // código por SMS/WhatsApp; quem preferir cria conta com email ou entra com a que já tem.
+    public string $authMode = 'phone';
+    public string $phoneCode = '';
+    public bool $codeSent = false;
     public string $password = '';
     public string $loginEmail = '';
     public string $loginPassword = '';
@@ -73,8 +77,42 @@ new #[Layout('components.layouts.public')] class extends Component {
         if ($user?->isClient()) {
             $this->name = $user->name;
             $this->phone = (string) $user->phone;
-            $this->email = $user->email;
+            $this->email = (string) $user->email;
         }
+    }
+
+    // ── Entrar com o telefone ───────────────────────────────────────
+
+    public function sendPhoneCode(PhoneSignIn $signIn): void
+    {
+        $this->resetErrorBag(['phone', 'phoneCode']);
+        $signIn->sendCode($this->phone, 'phone');
+        $this->codeSent = true;
+        $this->phoneCode = '';
+    }
+
+    /** Mudou o número depois de pedir o código: tem de pedir outro. */
+    public function updatedPhone(): void
+    {
+        $this->codeSent = false;
+        $this->phoneCode = '';
+    }
+
+    private function phoneClient(): void
+    {
+        $this->resetErrorBag(['phone', 'phoneCode', 'name']);
+        $this->validate(['name' => ['required', 'string', 'max:80']], [], ['name' => 'nome']);
+
+        if (! $this->codeSent) {
+            $this->addError('phone', 'Peça o código e escreva-o abaixo para confirmar o número.');
+
+            return;
+        }
+
+        $user = app(PhoneSignIn::class)->signIn($this->phone, $this->phoneCode, $this->name, 'phoneCode', 'name');
+
+        Auth::login($user, remember: true);
+        session()->regenerate();
     }
 
     // ── Favoritos (só contas Cliente) ───────────────────────────────
@@ -354,7 +392,11 @@ new #[Layout('components.layouts.public')] class extends Component {
 
         // Sem sessão: cria a conta Cliente ou entra, sem sair da marcação.
         if (! auth()->check()) {
-            $this->authMode === 'login' ? $this->loginClient() : $this->registerClient();
+            match ($this->authMode) {
+                'phone' => $this->phoneClient(),
+                'login' => $this->loginClient(),
+                default => $this->registerClient(),
+            };
 
             if (! auth()->check()) {
                 return;
@@ -539,11 +581,18 @@ new #[Layout('components.layouts.public')] class extends Component {
 <div class="mx-auto w-full max-w-5xl px-4 pb-32 pt-8 sm:px-6 sm:pt-12 lg:pb-12">
     {{-- Cabeçalho do negócio --}}
     <header class="mb-8 animate-fade-up">
+        @if ($business->coverUrl())
+            <img src="{{ $business->coverUrl() }}" alt="{{ $business->name }}" class="mb-5 aspect-[3/1] w-full rounded-2xl object-cover shadow-[var(--shadow-lift)] sm:aspect-[4/1]">
+        @endif
         <div class="flex items-start gap-4">
-            <div class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-2xl font-extrabold text-white shadow-[var(--shadow-lift)] sm:size-16">
-                {{ mb_strtoupper(mb_substr($business->name, 0, 1)) }}
+            <div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-600 text-2xl font-extrabold text-white shadow-[var(--shadow-lift)] sm:size-16">
+                @if ($business->logoUrl())
+                    <img src="{{ $business->logoUrl() }}" alt="" class="size-full object-cover">
+                @else
+                    {{ mb_strtoupper(mb_substr($business->name, 0, 1)) }}
+                @endif
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2">
                     <h1 class="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl dark:text-white">{{ $business->name }}</h1>
                     @if (auth()->user()?->isClient())
@@ -553,6 +602,12 @@ new #[Layout('components.layouts.public')] class extends Component {
                             <flux:icon.heart :variant="$isFav ? 'solid' : 'outline'" class="size-6 {{ $isFav ? 'text-rose-500' : 'text-zinc-400' }}" />
                         </button>
                     @endif
+                    {{-- Partilhar: menu do telemóvel, ou WhatsApp no computador --}}
+                    <button type="button" aria-label="Partilhar" title="Partilhar"
+                        x-data="{ share() { const d = { title: @js($business->name), text: @js('Marque em '.$business->name.':'), url: @js(url($business->slug)) }; navigator.share ? navigator.share(d).catch(() => {}) : window.open('https://wa.me/?text=' + encodeURIComponent(d.text + ' ' + d.url), '_blank') } }"
+                        x-on:click="share()" class="ml-auto rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 active:scale-90 dark:hover:bg-zinc-800">
+                        <flux:icon.share class="size-6" />
+                    </button>
                 </div>
                 @if ($business->description)
                     <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $business->description }}</p>
@@ -570,6 +625,37 @@ new #[Layout('components.layouts.public')] class extends Component {
                 </div>
             </div>
         </div>
+
+        @php($photos = $business->photos)
+        @if ($photos->isNotEmpty())
+            {{-- Galeria: tira de fotos; toque abre em grande --}}
+            <div x-data="{ open: null, photos: @js($photos->map->url()->values()) }" class="mt-6">
+                <div class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                    @foreach ($photos as $i => $photo)
+                        <button type="button" x-on:click="open = {{ $i }}" class="size-28 shrink-0 snap-start overflow-hidden rounded-xl bg-zinc-100 sm:size-32 dark:bg-zinc-800" aria-label="Ver foto {{ $i + 1 }}">
+                            <img src="{{ $photo->url() }}" alt="" loading="lazy" class="size-full object-cover transition hover:scale-105">
+                        </button>
+                    @endforeach
+                </div>
+
+                {{-- Fora do cabeçalho (que tem animação), para cobrir o ecrã todo --}}
+                <template x-teleport="body">
+                <div x-show="open !== null" x-cloak x-transition.opacity x-on:keydown.escape.window="open = null"
+                    x-on:keydown.arrow-right.window="if (open !== null) open = (open + 1) % photos.length"
+                    x-on:keydown.arrow-left.window="if (open !== null) open = (open - 1 + photos.length) % photos.length"
+                    class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" x-on:click.self="open = null" role="dialog" aria-label="Fotos">
+                    <img :src="photos[open]" alt="" class="max-h-full max-w-full rounded-xl object-contain">
+                    <button type="button" x-on:click="open = null" class="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Fechar"><flux:icon.x-mark /></button>
+                    <template x-if="photos.length > 1">
+                        <div>
+                            <button type="button" x-on:click="open = (open - 1 + photos.length) % photos.length" class="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Anterior"><flux:icon.chevron-left /></button>
+                            <button type="button" x-on:click="open = (open + 1) % photos.length" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20" aria-label="Seguinte"><flux:icon.chevron-right /></button>
+                        </div>
+                    </template>
+                </div>
+                </template>
+            </div>
+        @endif
 
         @if ($business->notice)
             <div class="mt-6 flex gap-3 rounded-2xl border border-highlight-400/40 bg-highlight-400/10 p-4 text-sm text-zinc-800 animate-fade-in dark:text-zinc-200">
@@ -755,7 +841,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{{ auth()->user()->initials() }}</span>
                                         <div class="min-w-0 flex-1">
                                             <div class="font-semibold">A marcar com a sua conta</div>
-                                            <div class="truncate text-zinc-600 dark:text-zinc-400">{{ auth()->user()->email }}</div>
+                                            <div class="truncate text-zinc-600 dark:text-zinc-400">{{ auth()->user()->contactLine() }}</div>
                                         </div>
                                     </div>
                                     <div class="grid gap-5 sm:grid-cols-2">
@@ -769,8 +855,34 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <flux:error name="account" />
                                 @endif
                             @else
+                                @if ($authMode === 'phone')
+                                    <p class="text-sm text-zinc-500">Sem palavra-passe: enviamos um código por {{ config('messaging.channel') === 'whatsapp' ? 'WhatsApp' : 'SMS' }} para confirmar o seu número. Depois vê e gere as suas marcações num só sítio.</p>
+                                    <flux:input wire:model="name" label="Nome" autocomplete="name" required />
+                                    <flux:field>
+                                        <flux:label>Telemóvel</flux:label>
+                                        <div class="flex gap-2">
+                                            <flux:input wire:model="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="923 000 000" class="min-w-0 flex-1" />
+                                            <flux:button wire:click="sendPhoneCode" wire:loading.attr="disabled" wire:target="sendPhoneCode" class="shrink-0">{{ $codeSent ? 'Reenviar' : 'Enviar código' }}</flux:button>
+                                        </div>
+                                        <flux:error name="phone" />
+                                    </flux:field>
+                                    @if ($codeSent)
+                                        <flux:field>
+                                            <flux:label>Código recebido</flux:label>
+                                            <flux:input wire:model="phoneCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 dígitos" class="max-w-40 tracking-[0.3em]" />
+                                            <flux:description>Enviámos para {{ $phone }}. Pode demorar até um minuto.</flux:description>
+                                            <flux:error name="phoneCode" />
+                                        </flux:field>
+                                    @endif
+                                    <p class="-mt-2 text-xs text-zinc-500">
+                                        Ao continuar, aceita os <a href="{{ route('legal.terms') }}" target="_blank" class="underline hover:text-brand-600">Termos</a>
+                                        e a <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
+                                        <button type="button" wire:click="$set('authMode', 'register')" class="ml-1 font-semibold text-brand-700 underline dark:text-brand-300">Prefiro usar email</button>
+                                    </p>
+                                @else
                                 <div>
-                                    <p class="mb-3 text-sm text-zinc-500">Para marcar precisa de uma conta. Depois vê e gere todas as suas marcações num só sítio.</p>
+                                    <p class="mb-3 text-sm text-zinc-500">Para marcar precisa de uma conta. Depois vê e gere todas as suas marcações num só sítio.
+                                        <button type="button" wire:click="$set('authMode', 'phone')" class="font-semibold text-brand-700 underline dark:text-brand-300">Usar só o telefone</button></p>
                                     <div class="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
                                         @foreach (['register' => 'Criar conta', 'login' => 'Já tenho conta'] as $mode => $label)
                                             <button type="button" role="tab" aria-selected="{{ $authMode === $mode ? 'true' : 'false' }}" wire:click="$set('authMode', '{{ $mode }}')" @class([
@@ -797,6 +909,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <flux:input wire:model="loginEmail" label="Email" type="email" autocomplete="email" required />
                                     <flux:input wire:model="loginPassword" label="Palavra-passe" type="password" autocomplete="current-password" viewable required />
                                     <a href="{{ route('password.request') }}" target="_blank" class="-mt-2 block text-xs text-zinc-500 underline hover:text-brand-600">Esqueceu a palavra-passe?</a>
+                                @endif
                                 @endif
                             @endauth
 

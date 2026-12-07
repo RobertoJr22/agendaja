@@ -28,4 +28,13 @@ class NewBookingMessage extends BookingNotification
             ->line('Marcação '.$b->code.' · '.$b->starts_at->translatedFormat('j \d\e F').' às '.$b->starts_at->format('H:i'))
             ->action($fromCustomer ? 'Responder' : 'Ver e responder', $fromCustomer ? $this->ownerLink() : $this->customerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return $this->message->sender === Party::Customer
+            ? "{$b->customer->name} ({$b->starts_at->format('H:i')}): \"{$this->message->body}\""
+            : "{$b->business->name}: \"{$this->message->body}\" Responder: {$this->customerLink()}";
+    }
 }

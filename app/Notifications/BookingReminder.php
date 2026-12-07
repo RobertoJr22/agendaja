@@ -18,4 +18,11 @@ class BookingReminder extends BookingNotification
             ->line('Tolerância para atrasos: '.$b->business->tolerance_minutes.' min.')
             ->action('Ver, cancelar ou avisar atraso', $this->customerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return "Lembrete: amanhã às {$b->starts_at->format('H:i')} em {$b->business->name}. Tolerância {$b->business->tolerance_minutes} min. Se não puder ir, cancele: {$this->customerLink()}";
+    }
 }

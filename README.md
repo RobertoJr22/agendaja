@@ -28,9 +28,10 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Escolhe **com quem** quer ser atendido, ou "Qualquer disponível": o sistema atribui o profissional menos ocupado nesse dia.
 - Só aparecem horas realmente livres: respeita a duração, os serviços que cada profissional faz, as pausas, as folgas, o intervalo entre clientes, a antecedência mínima e o limite de dias.
 - Regras mostradas e aceites antes de confirmar, com a multa já calculada para aquela marcação.
-- **Conta criada dentro da marcação**: no último passo cria a conta (ou entra na que já tem) sem perder o que escolheu.
+- **Conta criada dentro da marcação, só com o telefone**: no último passo recebe um código por SMS ou WhatsApp e fica com conta, sem email nem palavra-passe. Quem preferir cria conta com email ou entra na que já tem.
+- Página do negócio com **capa, logótipo e galeria de fotos** (toque abre em grande) e botão **Partilhar**.
 - **Área do cliente** em `/conta`: próximas marcações e histórico em cartões que esticam para gerir ali mesmo, favoritos (negócios e serviços), perfil e "Marcar de novo".
-- Marcações antigas passam para a conta quando o email é confirmado, ou com o código e o telefone da marcação.
+- Marcações antigas passam para a conta quando o telefone ou o email é confirmado, ou com o código e o telefone da marcação.
 - Link privado da marcação (continua nos emails): ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
 - **Reclamação privada** até 7 dias depois de uma marcação concluída, sobre o serviço e/ou o profissional. Só o dono a vê.
 
@@ -50,11 +51,13 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Ecrã de clientes: pesquisa, histórico, faltas, bloqueio e desbloqueio.
 - **Reclamações**: lista privada com filtro por estado e profissional, resposta por email ao cliente, e estado aberta/resolvida. A contagem aparece no menu e em cada profissional.
 - Painel com as marcações de hoje e da semana e a faturação prevista.
+- **Partilhar o link**: copiar, enviar por WhatsApp, descarregar o **QR code** e imprimir um **cartaz** para o balcão.
+- **Fotos**: logótipo, capa e galeria até 12 fotos, reduzidas ao enviar para abrirem rápido com dados móveis.
 
 **Automático:**
 
-- Emails de confirmação, cancelamento, remarcação, troca de profissional, mensagens novas, aviso de falta e reclamações, enviados pela fila.
-- Lembrete na véspera (comando agendado).
+- Avisos por **email e por SMS ou WhatsApp** (Twilio; em desenvolvimento ficam no log): confirmação, cancelamento, remarcação, troca de profissional, mensagens novas, aviso de falta e reclamações, enviados pela fila.
+- Lembretes na véspera e **umas horas antes** (comando agendado).
 - Bloqueio de marcações online à 3.ª falta (o limite é configurável).
 
 As regras de negócio completas estão em **[REGRAS.md](REGRAS.md)**.
@@ -139,7 +142,7 @@ php artisan serve
 - Negócio de demonstração: http://localhost:8000/demo
 - Painel do dono: entrar com **demo@agendaja.test** / **demo1234**
 
-Os emails vão para uma fila. Em desenvolvimento, `composer dev` já arranca o servidor, a fila e o Vite. Se usar só `php artisan serve`, corra também `php artisan queue:work`. Por defeito (`MAIL_MAILER=log`), os emails ficam escritos em `storage/logs/laravel.log`.
+Os emails vão para uma fila. Em desenvolvimento, `composer dev` já arranca o servidor, a fila e o Vite. Se usar só `php artisan serve`, corra também `php artisan queue:work`. Por defeito (`MAIL_MAILER=log` e `MESSAGING_DRIVER=log`), os emails, os SMS e os **códigos de entrada** ficam escritos em `storage/logs/laravel.log`. As fotos precisam de `php artisan storage:link`.
 
 ### Produção
 

@@ -16,7 +16,7 @@
                     <flux:menu class="w-[220px]">
                         <div class="px-2 py-1.5 text-sm">
                             <div class="truncate font-semibold">{{ auth()->user()->name }}</div>
-                            <div class="truncate text-xs text-zinc-500">{{ auth()->user()->email }}</div>
+                            <div class="truncate text-xs text-zinc-500">{{ auth()->user()->contactLine() }}</div>
                         </div>
                         <flux:menu.separator />
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
@@ -51,7 +51,7 @@
         </header>
 
         <main class="relative mx-auto w-full max-w-3xl px-4 pb-16 pt-6">
-            @unless (auth()->user()->hasVerifiedEmail())
+            @unless (! auth()->user()->email || auth()->user()->hasVerifiedEmail())
                 <div class="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
                     <flux:icon.envelope variant="mini" class="mt-0.5 shrink-0" />
                     <span class="flex-1">Confirme o seu email ({{ auth()->user()->email }}) com o link que lhe enviámos. As marcações antigas feitas com este email passam para a sua conta.</span>

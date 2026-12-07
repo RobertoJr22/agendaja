@@ -10,7 +10,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Passa para a conta Cliente as marcações feitas antes, sem conta (docs/PLANO-EQUIPA.md, Fase 2a).
  *
- * Só o telefone não chega (sem SMS não se prova que o número é da pessoa):
+ * O telefone escrito à mão não chega; tem de estar provado:
+ * - pelo telefone confirmado com código (SMS/WhatsApp): passam as marcações com esse telefone;
  * - pelo email confirmado: as marcações com esse email passam automaticamente;
  * - pelo código + telefone de uma marcação: passam as desse telefone nesse negócio.
  */
@@ -19,13 +20,26 @@ class ClaimBookings
     /** Depois de o cliente confirmar o email. Devolve quantas marcações passaram. */
     public function byVerifiedEmail(User $user): int
     {
-        if (! $user->isClient() || ! $user->hasVerifiedEmail()) {
+        if (! $user->isClient() || ! $user->email || ! $user->hasVerifiedEmail()) {
             return 0;
         }
 
         return Booking::query()
             ->whereNull('user_id')
             ->whereHas('customer', fn ($q) => $q->whereRaw('lower(email) = ?', [mb_strtolower($user->email)]))
+            ->update(['user_id' => $user->id]);
+    }
+
+    /** Depois de o cliente confirmar o telefone com o código. */
+    public function byVerifiedPhone(User $user): int
+    {
+        if (! $user->isClient() || ! $user->phone_verified_at || ! $user->phone) {
+            return 0;
+        }
+
+        return Booking::query()
+            ->whereNull('user_id')
+            ->whereHas('customer', fn ($q) => $q->where('phone', $user->phone))
             ->update(['user_id' => $user->id]);
     }
 

@@ -20,7 +20,7 @@ return [
     ],
 
     // Data da última revisão dos Termos e da Política de Privacidade.
-    'legal_updated_at' => '2026-12-05',
+    'legal_updated_at' => '2026-12-07',
 
     /*
     | Municípios onde os negócios se podem localizar (filtro do Explorar).

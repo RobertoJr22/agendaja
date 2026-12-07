@@ -62,6 +62,7 @@ class PublicBookingTest extends TestCase
             ->assertSet('step', 3)
             ->set('name', 'João Manuel')
             ->set('phone', '923 111 222')
+            ->set('authMode', 'register')
             ->set('email', 'joao@exemplo.test')
             ->set('password', 'password')
             ->call('confirm')
@@ -108,7 +109,7 @@ class PublicBookingTest extends TestCase
         $component->call('selectStaff', $bruno->id)
             ->call('selectTime', '09:00')
             ->call('goToDetails')
-            ->set('name', 'João Manuel')->set('phone', '923 111 222')->set('email', 'joao@exemplo.test')->set('password', 'password')->set('accept', true)
+            ->set('authMode', 'register')->set('name', 'João Manuel')->set('phone', '923 111 222')->set('email', 'joao@exemplo.test')->set('password', 'password')->set('accept', true)
             ->call('confirm')
             ->assertHasNoErrors();
 
@@ -146,7 +147,7 @@ class PublicBookingTest extends TestCase
         (new CreateBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
             ['name' => 'Outra', 'phone' => '924000000', 'email' => 'o@o.test'], true);
 
-        $component->set('name', 'João')->set('phone', '923111222')->set('email', 'j@j.test')->set('password', 'password')->set('accept', true)
+        $component->set('authMode', 'register')->set('name', 'João')->set('phone', '923111222')->set('email', 'j@j.test')->set('password', 'password')->set('accept', true)
             ->call('confirm')
             ->assertHasErrors('slot')
             ->assertSet('step', 2)

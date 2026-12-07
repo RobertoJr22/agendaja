@@ -47,6 +47,7 @@ class RescheduleBooking
                 'ends_at' => $newStart->addMinutes($duration),
                 'occupied_until' => $availability->occupancy($newStart, $duration)[1],
                 'reminder_sent_at' => null,
+                'reminder_soon_sent_at' => null,
             ]);
         });
 

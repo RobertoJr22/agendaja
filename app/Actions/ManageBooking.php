@@ -191,7 +191,7 @@ class ManageBooking
         });
 
         $booking->load(['staffMember', 'customer', 'business']);
-        Notify::send($booking->customer->email ? $booking->customer : null, new BookingStaffChanged($booking));
+        Notify::send($booking->customer, new BookingStaffChanged($booking));
 
         return $booking;
     }

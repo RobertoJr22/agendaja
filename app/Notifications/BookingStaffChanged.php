@@ -15,4 +15,9 @@ class BookingStaffChanged extends BookingNotification
             ->line('O dia e a hora mantêm-se, mas vai ser atendido por **'.$this->booking->staffMember->name.'**.'))
             ->action('Ver a marcação', $this->customerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        return "{$this->booking->business->name}: na sua marcação de {$this->when()} vai ser atendido por {$this->booking->staffMember->name}. {$this->customerLink()}";
+    }
 }

@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Complaint;
 use App\Models\Service;
+use App\Notifications\Channels\TextChannel;
 use App\Notifications\ComplaintReplied;
 use App\Notifications\NewComplaintForOwner;
 use Carbon\CarbonImmutable;
@@ -153,7 +154,8 @@ class ComplaintTest extends TestCase
 
         app(HandleComplaint::class)->reply($complaint, 'Lamentamos muito. Venha cá esta semana.', resolve: false);
 
-        Notification::assertNothingSentTo($booking->customer);
+        // Sem email: só o aviso por SMS/WhatsApp.
+        Notification::assertSentTo($booking->customer, ComplaintReplied::class, fn ($n, array $channels) => $channels === [TextChannel::class]);
         $this->assertTrue($complaint->fresh()->isOpen());
 
         Volt::test('booking.show', ['token' => $booking->manage_token])

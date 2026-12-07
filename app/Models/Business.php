@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class Business extends Model
@@ -21,7 +22,7 @@ class Business extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'slug', 'phone', 'address', 'description', 'notice',
+        'name', 'slug', 'phone', 'address', 'description', 'notice', 'logo_path', 'cover_path',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
@@ -114,6 +115,26 @@ class Business extends Model
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
+    }
+
+    // ── Fotos: logótipo, capa e galeria ─────────────────────────────
+
+    /** Máximo de fotos na galeria. */
+    public const MAX_PHOTOS = 12;
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(BusinessPhoto::class)->orderBy('position')->orderBy('id');
+    }
+
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null;
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null;
     }
 
     // ── Explorar: categoria, localização e disponibilidade ──────────

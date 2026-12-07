@@ -27,4 +27,13 @@ class BookingCancelled extends BookingNotification
             ->line($b->customer->name.' cancelou a marcação. O horário ficou livre.'))
             ->action('Abrir agenda', $this->ownerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return $b->cancelled_by === Party::Owner
+            ? "{$b->business->name} teve de cancelar a sua marcação de {$this->when()}. Pedimos desculpa. Marque outro horário: ".route('booking.public', $b->business)
+            : "{$b->customer->name} cancelou a marcação de {$this->when()}. O horário ficou livre.";
+    }
 }

@@ -93,7 +93,7 @@ class HandleComplaint
         ] + ($resolve ? ['status' => ComplaintStatus::Resolved, 'resolved_at' => now()] : []));
 
         $customer = $complaint->booking->customer;
-        Notify::send($customer->email ? $customer : null, new ComplaintReplied($complaint));
+        Notify::send($customer, new ComplaintReplied($complaint));
 
         return $complaint;
     }

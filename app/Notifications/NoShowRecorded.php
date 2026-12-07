@@ -22,4 +22,12 @@ class NoShowRecorded extends BookingNotification
             : $mail->line("Faltas registadas: {$notifiable->no_show_count} de {$limit}. Ao atingir o limite, deixa de poder marcar online.")
                 ->line('Se não puder ir, cancele com antecedência — é rápido e liberta o horário para outra pessoa.');
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+        $limit = $b->business->no_show_block_threshold;
+
+        return "{$b->business->name} registou uma falta na marcação de {$this->when()}. Faltas: {$notifiable->no_show_count} de {$limit}. Se não puder ir, cancele com antecedência.";
+    }
 }

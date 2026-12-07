@@ -56,6 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'account_type' => AccountType::class,
         ];
@@ -71,6 +72,24 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $this->notify(new ResetPassword($token));
+    }
+
+    /** SMS/WhatsApp: o telefone da conta; para o dono, se não tiver, o do negócio. */
+    public function routeNotificationForText(): ?string
+    {
+        return $this->phone ?: ($this->isClient() ? null : $this->business?->phone);
+    }
+
+    /** Para mostrar na conta: o email, ou o telefone nas contas só com telefone. */
+    public function contactLine(): string
+    {
+        return $this->email ?: (string) $this->phone;
+    }
+
+    /** Conta que entra com o telefone (confirmado por código). */
+    public function signsInWithPhone(): bool
+    {
+        return $this->phone_verified_at !== null;
     }
 
     public function isClient(): bool

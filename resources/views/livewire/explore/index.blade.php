@@ -187,10 +187,17 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             @foreach ($results as $biz)
                 @php($open = $biz->isOpenAt(now()))
                 @php($slot = $this->slotLabel($biz->nextFreeSlot()))
-                <a href="{{ url($biz->slug) }}" wire:key="biz-{{ $biz->id }}" class="card card-interactive group flex flex-col p-5">
+                <a href="{{ url($biz->slug) }}" wire:key="biz-{{ $biz->id }}" class="card card-interactive group flex flex-col overflow-hidden p-5">
+                    @if ($biz->coverUrl())
+                        <img src="{{ $biz->coverUrl() }}" alt="" loading="lazy" class="-mx-5 -mt-5 mb-4 aspect-[5/2] w-[calc(100%+2.5rem)] max-w-none object-cover">
+                    @endif
                     <div class="flex items-start gap-3">
-                        <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-xl font-extrabold text-white">
-                            {{ mb_strtoupper(mb_substr($biz->name, 0, 1)) }}
+                        <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-600 text-xl font-extrabold text-white">
+                            @if ($biz->logoUrl())
+                                <img src="{{ $biz->logoUrl() }}" alt="" loading="lazy" class="size-full object-cover">
+                            @else
+                                {{ mb_strtoupper(mb_substr($biz->name, 0, 1)) }}
+                            @endif
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate font-bold text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">{{ $biz->name }}</h2>

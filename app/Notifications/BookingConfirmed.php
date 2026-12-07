@@ -16,4 +16,11 @@ class BookingConfirmed extends BookingNotification
             ->action('Ver ou cancelar a marcação', $this->customerLink())
             ->line('O pagamento é feito no local, depois do atendimento.');
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return "Marcação confirmada em {$b->business->name}: {$this->when()} ({$b->items->pluck('name')->join(' + ')}). Ver ou cancelar: {$this->customerLink()}";
+    }
 }

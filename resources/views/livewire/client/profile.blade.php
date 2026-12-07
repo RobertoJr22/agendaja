@@ -25,23 +25,30 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
         $user = Auth::user();
         $this->name = $user->name;
         $this->phone = (string) $user->phone;
-        $this->email = $user->email;
+        $this->email = (string) $user->email;
     }
 
     public function saveProfile(): void
     {
         $user = Auth::user();
 
+        // Quem entra com o telefone: o número é o da entrada (não se muda aqui) e o email é opcional.
+        $byPhone = $user->signsInWithPhone();
+
+        if ($byPhone) {
+            $this->phone = (string) $user->phone;
+        }
+
         $data = $this->validate([
             'name' => ['required', 'string', 'max:80'],
             'phone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
+            'email' => [$byPhone ? 'nullable' : 'required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
         ], [], ['name' => 'nome', 'phone' => 'telefone']);
 
-        $user->fill(['name' => $data['name'], 'phone' => CreateBooking::normalizePhone($data['phone']), 'email' => $data['email']]);
+        $user->fill(['name' => $data['name'], 'phone' => CreateBooking::normalizePhone($data['phone']), 'email' => $data['email'] ?: null]);
 
         // Email novo: tem de ser confirmado outra vez.
-        if ($user->isDirty('email')) {
+        if ($user->isDirty('email') && $user->email) {
             $user->email_verified_at = null;
             $user->save();
             $user->sendEmailVerificationNotification();
@@ -54,8 +61,9 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
 
     public function savePassword(): void
     {
+        // Contas só com telefone ainda não têm palavra-passe: criam uma, sem pedir a atual.
         $this->validate([
-            'current_password' => ['required', 'string', 'current_password'],
+            'current_password' => Auth::user()->password ? ['required', 'string', 'current_password'] : ['nullable'],
             'password' => ['required', 'string', Password::defaults(), 'confirmed'],
         ], [], ['current_password' => 'palavra-passe atual', 'password' => 'nova palavra-passe']);
 
@@ -91,8 +99,13 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
         <flux:heading>Os seus dados</flux:heading>
         <flux:input wire:model="name" label="Nome" autocomplete="name" required />
         <div class="grid gap-5 sm:grid-cols-2">
-            <flux:input wire:model="phone" label="Telefone" type="tel" autocomplete="tel" required />
-            <flux:input wire:model="email" label="Email" type="email" autocomplete="email" required />
+            @if (auth()->user()->signsInWithPhone())
+                <flux:input wire:model="phone" label="Telefone" type="tel" readonly description="É o número com que entra na conta." />
+                <flux:input wire:model="email" label="Email (opcional)" type="email" autocomplete="email" />
+            @else
+                <flux:input wire:model="phone" label="Telefone" type="tel" autocomplete="tel" required />
+                <flux:input wire:model="email" label="Email" type="email" autocomplete="email" required />
+            @endif
         </div>
         <div class="flex justify-end">
             <flux:button type="submit" variant="primary">Guardar</flux:button>
@@ -119,14 +132,21 @@ new #[Layout('components.layouts.client'), Title('Perfil')] class extends Compon
     </section>
 
     <form wire:submit="savePassword" class="card space-y-5 p-5 sm:p-6">
-        <flux:heading>Palavra-passe</flux:heading>
-        <flux:input wire:model="current_password" label="Palavra-passe atual" type="password" autocomplete="current-password" viewable />
+        @if (auth()->user()->password)
+            <flux:heading>Palavra-passe</flux:heading>
+            <flux:input wire:model="current_password" label="Palavra-passe atual" type="password" autocomplete="current-password" viewable />
+        @else
+            <div>
+                <flux:heading>Palavra-passe (opcional)</flux:heading>
+                <flux:text class="mt-1 text-sm">Entra com o telefone e um código. Se juntar um email, pode criar também uma palavra-passe.</flux:text>
+            </div>
+        @endif
         <div class="grid gap-5 sm:grid-cols-2">
             <flux:input wire:model="password" label="Nova palavra-passe" type="password" autocomplete="new-password" viewable />
             <flux:input wire:model="password_confirmation" label="Confirmar" type="password" autocomplete="new-password" viewable />
         </div>
         <div class="flex justify-end">
-            <flux:button type="submit">Alterar palavra-passe</flux:button>
+            <flux:button type="submit">{{ auth()->user()->password ? 'Alterar palavra-passe' : 'Criar palavra-passe' }}</flux:button>
         </div>
     </form>
 </div>

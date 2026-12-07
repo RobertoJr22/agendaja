@@ -73,6 +73,11 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 - Antecedência mínima de **1 hora** e máxima de **30 dias**.
 - Ao bloquear um dia que já tem marcações, o sistema avisa o dono para as remarcar.
 
+### Divulgação e fotos
+
+- No painel, o dono copia o link, envia-o por WhatsApp, descarrega o **QR code** ou imprime um **cartaz A4** com o QR para o balcão.
+- **Fotos**: logótipo (recortado em quadrado), capa e galeria com até **12 fotos**. São reduzidas ao enviar (máx. 1600 px) para abrirem rápido com dados móveis. Aparecem na página do negócio e nos cartões do Explorar.
+
 ### No estabelecimento ou ao domicílio
 
 - Em cada serviço, o dono escolhe **onde o faz**: no estabelecimento, ao domicílio, ou nos dois (o cliente escolhe).
@@ -92,7 +97,10 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
   - **um profissional**: vê só as horas livres desse profissional.
 - Só aparecem os profissionais que fazem **todos** os serviços escolhidos. Com um só profissional, este passo não aparece.
 - A página da marcação e os emails dizem **quem vai atender**.
-- O cliente indica **nome, telefone e email** (todos obrigatórios) e, opcionalmente, observações.
+- Para marcar é preciso conta Cliente, criada ali mesmo:
+  - **com o telefone** (por defeito): nome e telemóvel; recebe um **código de 6 dígitos** por SMS ou WhatsApp e, com o código certo, fica com conta. Sem email nem palavra-passe;
+  - ou com **email e palavra-passe**, ou entrando numa conta que já tem.
+- O cliente pode juntar observações.
 - Antes de confirmar, o cliente vê as **regras do negócio** (tolerância, multa, prazo de cancelamento) e tem de marcar **"Li e aceito as regras"**.
 - Cada telefone pode ter no máximo **2 marcações futuras ativas** no mesmo negócio.
 - No fim, o cliente recebe um **código** (ex.: `AJ-4821`) e a marcação fica na sua conta. O email traz também um **link para gerir a marcação**.
@@ -104,7 +112,16 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 - **Marcações antigas** feitas sem conta passam para a conta:
   - automaticamente, quando o cliente confirma o email e é o mesmo dessas marcações;
   - ou com "Adicionar marcação": código + telefone da marcação (máximo de 5 tentativas em 15 minutos).
-  - Só o telefone não chega, porque não há verificação por SMS.
+  - automaticamente, quando o cliente confirma o telefone com o código: passam as marcações com esse telefone.
+  - O telefone escrito à mão não chega: só conta depois de confirmado com o código.
+
+### Entrar com o telefone
+
+- Só para contas Cliente; as contas Empresa entram com email.
+- Só números de telemóvel angolanos (9 dígitos, começam por 9).
+- O código vale **10 minutos**, aceita **5 tentativas** erradas e cada pedido novo anula o anterior.
+- Pedir outro código: espera de 1 minuto, no máximo 5 por hora para o mesmo número.
+- Uma conta criada com email e um telefone por confirmar **não** passa para quem recebe o código: fica uma conta nova, para ninguém entrar na conta de outra pessoa por ter escrito o número errado.
 
 ### Estados
 
@@ -179,21 +196,23 @@ Confirmada ──► Concluída
 - A reclamação fica **aberta** ou **resolvida**, e o dono pode reabri-la.
 - No ecrã Equipa, cada profissional mostra quantas reclamações recebeu e quantas estão por resolver.
 
-## 13. Notificações (email)
+## 13. Notificações (email, SMS e WhatsApp)
+
+- Cada aviso vai por **email** (se a pessoa tiver) e por **SMS ou WhatsApp** (texto curto com o link), conforme `config/messaging.php`.
+- O dono recebe os avisos por SMS no telefone da conta ou, se não tiver, no do negócio (desligável).
 
 - Confirmação da marcação (cliente) e nova marcação (dono).
 - Cancelamento ou remarcação (para a outra parte).
 - Troca de profissional (para o cliente).
-- Lembrete no dia anterior: o comando `bookings:send-reminders` corre de hora a hora (08:00–20:00) e cada marcação recebe **um só** lembrete.
+- Lembretes: o comando `bookings:send-reminders` corre de 10 em 10 minutos (06:00–21:00). Cada marcação recebe **um** lembrete na véspera e **um** umas 2 horas antes (só por SMS/WhatsApp, e não para quem marcou há menos de 2 horas).
 - Mensagens novas (para a outra parte).
 - Aviso de falta, com o número de faltas e o limite.
 - Reclamação nova (para o dono) e resposta à reclamação (para o cliente).
-- Marcações ao balcão sem email não recebem nada.
+- Marcações ao balcão sem email recebem só o SMS/WhatsApp.
 - Os emails saem **pela fila**, depois de a marcação ficar gravada, com até 3 tentativas. Uma falha no envio **nunca impede** a marcação.
 
 ## 14. Melhorias futuras
 
 - Contas de profissional (Fase 3), vagas e perfis (Fase 4): ver [docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md).
 - Pagamento online.
-- Notificações por SMS/WhatsApp.
 - Serviços em grupo (várias pessoas ao mesmo tempo).

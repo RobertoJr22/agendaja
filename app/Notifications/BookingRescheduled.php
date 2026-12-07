@@ -2,12 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Models\Booking;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /** Remarcação feita pelo cliente: confirmação para o cliente e aviso para o dono. */
 class BookingRescheduled extends BookingNotification
 {
-    public function __construct(\App\Models\Booking $booking, public string $previous, public bool $forOwner = false)
+    public function __construct(Booking $booking, public string $previous, public bool $forOwner = false)
     {
         parent::__construct($booking);
     }
@@ -21,5 +22,14 @@ class BookingRescheduled extends BookingNotification
 
         return $this->details($mail)
             ->action($this->forOwner ? 'Abrir agenda' : 'Ver a marcação', $this->forOwner ? $this->ownerLink() : $this->customerLink());
+    }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return $this->forOwner
+            ? "{$b->customer->name} remarcou de {$this->previous} para {$this->when()}."
+            : "A sua marcação em {$b->business->name} passou para {$this->when()}. {$this->customerLink()}";
     }
 }

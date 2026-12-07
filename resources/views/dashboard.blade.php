@@ -11,7 +11,7 @@
         ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
         ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
         ['done' => $hasHours, 'title' => 'Definir horários', 'text' => 'Quando está disponível.', 'href' => route('schedule.index')],
-        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou redes sociais.', 'href' => url($business->slug)],
+        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code no balcão.', 'href' => '#partilhar'],
     ];
     $unread = \App\Models\BookingMessage::query()
         ->whereHas('booking', fn ($q) => $q->where('business_id', $business->id))
@@ -68,7 +68,7 @@
                 <ol class="space-y-2">
                     @foreach ($steps as $i => $step)
                         <li>
-                            <a href="{{ $step['href'] }}" @if ($i === 3) target="_blank" @else wire:navigate @endif
+                            <a href="{{ $step['href'] }}" @unless (str_starts_with($step['href'], '#')) wire:navigate @endunless
                                class="group flex items-center gap-4 rounded-xl p-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                                 @if ($step['done'])
                                     <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
@@ -88,6 +88,8 @@
                 </ol>
             </section>
         @endif
+
+        <x-share-link :business="$business" class="mt-6 animate-fade-up [animation-delay:220ms]" />
 
         <div class="mt-6 grid gap-6 lg:grid-cols-5">
             {{-- Próximas marcações --}}

@@ -29,7 +29,8 @@
         <h2>3. Para que usamos os dados</h2>
         <ul>
             <li>Criar e gerir marcações, e mostrar ao negócio a sua agenda.</li>
-            <li>Enviar emails de confirmação, lembrete, remarcação, cancelamento e mensagens sobre a marcação.</li>
+            <li>Enviar, por email e por SMS ou WhatsApp, confirmações, lembretes, remarcações, cancelamentos e mensagens sobre a marcação.</li>
+            <li>Enviar por SMS ou WhatsApp o código para entrar na conta com o telefone.</li>
             <li>Aplicar as regras do negócio: limite de marcações por telefone, contagem de faltas e bloqueio.</li>
             <li>Manter a plataforma segura e a funcionar.</li>
         </ul>
@@ -40,7 +41,7 @@
         <h2>4. Com quem partilhamos</h2>
         <ul>
             <li>Com o <strong>negócio</strong> onde fez a marcação. Cada negócio só vê os dados dos seus próprios clientes.</li>
-            <li>Com fornecedores técnicos que nos prestam serviços (alojamento do servidor e envio de emails), só na medida necessária e com obrigação de confidencialidade.</li>
+            <li>Com fornecedores técnicos que nos prestam serviços (alojamento do servidor, envio de emails e envio de SMS/WhatsApp), só na medida necessária e com obrigação de confidencialidade.</li>
             <li>Com autoridades, quando a lei o exigir.</li>
         </ul>
     </section>

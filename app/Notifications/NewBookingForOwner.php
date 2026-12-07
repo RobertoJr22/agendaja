@@ -15,4 +15,11 @@ class NewBookingForOwner extends BookingNotification
             ->line('**Cliente:** '.$this->booking->customer->name.' ('.$this->booking->customer->phone.')'))
             ->action('Abrir agenda', $this->ownerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        $b = $this->booking;
+
+        return "Nova marcação: {$b->customer->name} ({$b->customer->phone}), {$this->when()} - {$b->items->pluck('name')->join(' + ')}.";
+    }
 }

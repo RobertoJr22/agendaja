@@ -15,6 +15,7 @@ use App\Notifications\BookingCancelled;
 use App\Notifications\BookingConfirmed;
 use App\Notifications\BookingReminder;
 use App\Notifications\BookingRescheduled;
+use App\Notifications\Channels\TextChannel;
 use App\Notifications\NewBookingForOwner;
 use App\Notifications\NewBookingMessage;
 use App\Notifications\NoShowRecorded;
@@ -31,6 +32,7 @@ class CommunicationTest extends TestCase
     use RefreshDatabase;
 
     private Business $business;
+
     private Service $service;
 
     protected function setUp(): void
@@ -101,14 +103,14 @@ class CommunicationTest extends TestCase
         Notification::assertSentTo($booking->customer, NoShowRecorded::class);
     }
 
-    public function test_walk_in_without_email_sends_nothing(): void
+    public function test_walk_in_without_email_gets_only_a_text(): void
     {
         Notification::fake();
 
-        (new CreateWalkInBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
+        $booking = (new CreateWalkInBooking)->handle($this->business, [$this->service->id], CarbonImmutable::parse('2026-12-07 09:00'),
             ['name' => 'Maria', 'phone' => '924000000']);
 
-        Notification::assertNothingSent();
+        Notification::assertSentTo($booking->customer, BookingConfirmed::class, fn ($n, array $channels) => $channels === [TextChannel::class]);
     }
 
     // ── Lembrete ────────────────────────────────────────────────────

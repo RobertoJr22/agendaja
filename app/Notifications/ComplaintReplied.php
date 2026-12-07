@@ -25,4 +25,9 @@ class ComplaintReplied extends BookingNotification
             ->line($this->complaint->isOpen() ? 'A reclamação continua aberta.' : 'O negócio marcou a reclamação como resolvida.')
             ->action('Ver a marcação', $this->customerLink());
     }
+
+    public function toText(object $notifiable): ?string
+    {
+        return "{$this->booking->business->name} respondeu à sua reclamação: {$this->customerLink()}";
+    }
 }

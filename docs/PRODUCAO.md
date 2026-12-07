@@ -106,11 +106,27 @@ supervisorctl reread && supervisorctl update && supervisorctl start agendaja-wor
 
 Os emails que falham as 3 tentativas ficam em `failed_jobs`. Para os ver e reenviar: `php artisan queue:failed` e `php artisan queue:retry all`.
 
-## 4. Agendador (lembrete da véspera)
+## 4. Agendador (lembretes)
+
+Os lembretes (véspera e umas horas antes) saem de 10 em 10 minutos, entre as 06:00 e as 21:00.
 
 ```cron
 * * * * * cd /var/www/agendaja && php artisan schedule:run >> /dev/null 2>&1
 ```
+
+## 4.1 SMS e WhatsApp
+
+O código de entrada dos clientes, as confirmações e os lembretes vão por SMS ou WhatsApp (`config/messaging.php`). Sem isto configurado, **os clientes não conseguem entrar com o telefone**.
+
+1. Crie uma conta na [Twilio](https://www.twilio.com) e confirme que envia SMS para Angola (+244). Em alternativa, pode ligar-se outro fornecedor: basta uma classe que implemente `App\Services\Messaging\Messenger`.
+2. No `.env`: `MESSAGING_DRIVER=twilio`, `TWILIO_SID`, `TWILIO_TOKEN` e o remetente (`TWILIO_SMS_FROM`).
+3. Para usar WhatsApp: `MESSAGING_CHANNEL=whatsapp` e `TWILIO_WHATSAPP_FROM` com um número WhatsApp Business aprovado. A Meta exige **modelos de mensagem aprovados** para as mensagens que não respondem a uma conversa; registe os textos dos avisos como modelos na Twilio.
+4. Os SMS saem sem acentos (`MESSAGING_SMS_PLAIN_TEXT=true`): com acentos cada SMS leva só 70 caracteres e custa o dobro ou o triplo.
+5. Cada mensagem tem custo. Para enviar só emails nos avisos, `MESSAGING_NOTIFICATIONS=false` (os códigos de entrada continuam a sair). Para não avisar o dono por SMS, `MESSAGING_NOTIFY_OWNER=false`.
+
+## 4.2 Fotos
+
+As fotos dos negócios ficam em `storage/app/public` (é preciso o `php artisan storage:link` do passo 1). São reduzidas ao enviar (máx. 1600 px, JPEG) e entram nas cópias de segurança: copie também essa pasta.
 
 ## 5. Cópias de segurança
 
