@@ -118,6 +118,7 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 ### Entrar com o telefone
 
 - Só para contas Cliente; as contas Empresa entram com email.
+- Criar conta Cliente: na página **Criar conta** ("Quero marcar"), o telefone é a opção por defeito (nome, número e código); o email e a palavra-passe ficam como alternativa. Se o número já tem conta confirmada, aparece "Já existe uma conta associada a esse número" e não entra (para isso há a página Entrar). Na página Entrar e na marcação, a conta é criada na primeira vez.
 - Só números de telemóvel angolanos (9 dígitos, começam por 9).
 - O código vale **10 minutos**, aceita **5 tentativas** erradas e cada pedido novo anula o anterior.
 - Pedir outro código: espera de 1 minuto, no máximo 5 por hora para o mesmo número.

@@ -198,6 +198,52 @@ class PhoneSignInTest extends TestCase
         $this->assertTrue(Hash::check('nova-palavra-1', $user->password));
     }
 
+    public function test_register_page_creates_a_client_account_with_just_the_phone(): void
+    {
+        $page = Volt::test('auth.register')
+            ->assertSet('type', 'client')
+            ->assertSet('method', 'phone')
+            ->assertSee('Com o telefone');
+
+        // O nome vem primeiro.
+        $page->set('phone', self::PHONE)->call('sendCode')->assertHasErrors('name');
+        $this->assertSame([], app(Messenger::class)->sent);
+
+        $page->set('name', 'Maria Costa')->call('sendCode')->assertHasNoErrors()->assertSet('codeSent', true)
+            ->set('code', $this->lastCode())
+            ->call('registerWithPhone')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('client.home'));
+
+        $user = User::sole();
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->isClient());
+        $this->assertSame('Maria Costa', $user->name);
+        $this->assertNotNull($user->phone_verified_at);
+        $this->assertNull($user->email);
+    }
+
+    public function test_register_page_does_not_sign_in_to_an_existing_phone_account(): void
+    {
+        User::factory()->client()->create(['phone' => '923111222', 'phone_verified_at' => now(), 'email' => null]);
+
+        Volt::test('auth.register')
+            ->set('name', 'Maria')
+            ->set('phone', self::PHONE)
+            ->call('sendCode')
+            ->assertHasErrors(['phone' => 'Já existe uma conta associada a esse número. Para entrar nela, use «Entrar».'])
+            ->assertSet('codeSent', false);
+
+        $this->assertGuest();
+        $this->assertSame([], app(Messenger::class)->sent);
+    }
+
+    public function test_register_page_still_offers_email_and_business_uses_email(): void
+    {
+        Volt::test('auth.register')->set('method', 'email')->assertSee('Confirmar palavra-passe');
+        Volt::test('auth.register')->set('type', 'business')->assertDontSee('Com o telefone')->assertSee('Confirmar palavra-passe');
+    }
+
     public function test_owners_still_sign_in_with_email(): void
     {
         $owner = Business::factory()->create()->owner;
