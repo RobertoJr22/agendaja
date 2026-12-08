@@ -125,9 +125,14 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 
 ### Entrar com Google
 
-- Botão "Continuar com Google" na entrada, no registo (conta Cliente) e no último passo da marcação. Só aparece com as chaves configuradas.
-- Primeira vez, sem conta com esse email: cria uma conta **Cliente** com o nome e o email do Google, o email já confirmado e sem palavra-passe. As marcações antigas com esse email passam para a conta.
-- Já há conta (Cliente ou Empresa) com esse email: a conta fica ligada ao Google e entra.
+- Botão "Continuar com Google" na entrada, no registo (Cliente ou Empresa) e no último passo da marcação. Só aparece com as chaves configuradas.
+- Primeira vez, sem conta com esse email: cria uma conta do tipo escolhido no registo (na entrada e na marcação, **Cliente**) com o nome e o email do Google, o email já confirmado e sem palavra-passe. As marcações antigas com esse email passam para a conta.
+- Já há conta com esse email:
+  - no **registo** nunca entra (o registo só cria contas novas): aparece um alerta e a pessoa fica no registo, com o que tinha escolhido.
+    - Conta do mesmo tipo: "Já existe uma conta associada a esse email".
+    - Conta do outro tipo: o email já está associado a uma conta Empresa (ou Cliente).
+  - na **marcação**, se a conta é Empresa, não entra e aparece o mesmo alerta; se é Cliente, entra.
+  - na página **Entrar**, a conta fica ligada ao Google e entra.
   - Se o email dessa conta ainda não estava confirmado, a palavra-passe e o telefone deixam de dar acesso (a conta podia ter sido criada por outra pessoa com este email).
 - A meio de uma marcação, a escolha (serviços, profissional, dia, hora, local e observações) fica guardada e o cliente volta ao último passo, se a hora ainda estiver livre.
 - O telefone continua a ser pedido na marcação.

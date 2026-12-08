@@ -118,9 +118,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
 
-    @error('google')
-        <flux:callout icon="exclamation-triangle" color="red"><flux:callout.text>{{ $message }}</flux:callout.text></flux:callout>
-    @enderror
+    <x-google-error />
 
     <x-google-button divider="after" />
 

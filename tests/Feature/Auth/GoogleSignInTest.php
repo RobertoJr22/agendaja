@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Actions\CreateBooking;
+use App\Enums\AccountType;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\User;
@@ -39,7 +40,93 @@ class GoogleSignInTest extends TestCase
 
         $provider = Mockery::mock(Provider::class);
         $provider->shouldReceive('user')->andReturn($user);
+        $provider->shouldReceive('redirect')->andReturn(redirect('https://accounts.google.com/o/oauth2/auth'));
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+    }
+
+    /** Vai ao Google a partir do registo, com o tipo escolhido. */
+    private function fromRegister(string $type): void
+    {
+        $this->from(route('register', ['tipo' => $type]))->get(route('auth.google', ['tipo' => $type, 'registo' => 1]))
+            ->assertRedirect('https://accounts.google.com/o/oauth2/auth');
+    }
+
+    public function test_register_as_client_with_an_email_of_a_business_account_shows_an_alert(): void
+    {
+        $owner = Business::factory()->create()->owner;
+        $this->google($owner->email);
+
+        $this->fromRegister('client');
+        $this->get(route('auth.google.callback'))
+            ->assertRedirect(route('register', ['tipo' => 'client']))
+            ->assertSessionHas('google_error', fn ($m) => str_contains($m, 'já está associado a uma conta Empresa'));
+
+        $this->assertGuest();
+        $this->assertNull($owner->fresh()->google_id);
+        $this->followingRedirects()->get(route('register', ['tipo' => 'client']))->assertOk();
+    }
+
+    public function test_register_as_business_with_an_email_of_a_client_account_shows_an_alert(): void
+    {
+        $client = User::factory()->client()->create(['email' => 'maria@gmail.com']);
+        $this->google();
+
+        $this->fromRegister('business');
+        $this->get(route('auth.google.callback'))
+            ->assertRedirect(route('register', ['tipo' => 'business']))
+            ->assertSessionHas('google_error', fn ($m) => str_contains($m, 'já está associado a uma conta Cliente'));
+
+        $this->assertGuest();
+        $this->assertNull($client->fresh()->google_id);
+    }
+
+    public function test_the_alert_is_shown_on_the_register_page(): void
+    {
+        $this->withSession(['google_error' => 'O email x já está associado a uma conta Empresa.'])
+            ->get(route('register', ['tipo' => 'client']))
+            ->assertSee('O email x já está associado a uma conta Empresa.');
+    }
+
+    public function test_register_as_business_creates_a_business_account(): void
+    {
+        $this->google('dono@gmail.com');
+
+        $this->fromRegister('business');
+        $this->get(route('auth.google.callback'))->assertRedirect(route('dashboard', absolute: false));
+
+        $user = User::sole();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(AccountType::Business, $user->account_type);
+    }
+
+    public function test_register_with_an_existing_account_of_the_same_type_does_not_sign_in(): void
+    {
+        $client = User::factory()->client()->create(['email' => 'maria@gmail.com', 'google_id' => 'g-123']);
+        $this->google();
+
+        $this->fromRegister('client');
+        $this->get(route('auth.google.callback'))
+            ->assertRedirect(route('register', ['tipo' => 'client']))
+            ->assertSessionHas('google_error', fn ($m) => str_contains($m, 'Já existe uma conta associada a esse email'));
+
+        $this->assertGuest();
+
+        // Pela página "Entrar", a mesma conta entra.
+        $this->google();
+        $this->from(route('login'))->get(route('auth.google'));
+        $this->get(route('auth.google.callback'))->assertRedirect(route('client.home', absolute: false));
+        $this->assertAuthenticatedAs($client);
+    }
+
+    public function test_booking_with_an_existing_client_account_signs_in(): void
+    {
+        $client = User::factory()->client()->create(['email' => 'maria@gmail.com']);
+        $this->google();
+
+        $this->get(route('auth.google', ['tipo' => 'client']));
+        $this->get(route('auth.google.callback'));
+
+        $this->assertAuthenticatedAs($client);
     }
 
     public function test_button_only_appears_when_configured(): void
@@ -125,11 +212,11 @@ class GoogleSignInTest extends TestCase
         $provider->shouldReceive('user')->andThrow(new InvalidStateException);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 
-        $this->get(route('auth.google.callback'))->assertRedirect(route('login'))->assertSessionHasErrors('google');
+        $this->get(route('auth.google.callback'))->assertRedirect(route('login'))->assertSessionHas('google_error');
         $this->assertGuest();
 
         $this->google(verified: false);
-        $this->get(route('auth.google.callback'))->assertSessionHasErrors('google');
+        $this->get(route('auth.google.callback'))->assertSessionHas('google_error');
         $this->assertSame(0, User::count());
     }
 
@@ -146,7 +233,7 @@ class GoogleSignInTest extends TestCase
             ->call('goToDetails')
             ->set('notes', 'Cabelo curto')
             ->call('continueWithGoogle')
-            ->assertRedirect(route('auth.google'));
+            ->assertRedirect(route('auth.google', ['tipo' => 'client']));
 
         $this->google();
         $this->get(route('auth.google.callback'))->assertRedirect(url($business->slug));

@@ -86,7 +86,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         ]);
         session()->put('url.intended', url($this->business->slug));
 
-        return redirect()->route('auth.google');
+        return redirect()->route('auth.google', ['tipo' => 'client']);
     }
 
     /** De volta do Google: repõe a escolha e abre o último passo (se o horário ainda estiver livre). */
@@ -910,6 +910,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <flux:error name="account" />
                                 @endif
                             @else
+                                <x-google-error />
                                 <x-google-button divider="after" wire:click.prevent="continueWithGoogle" />
 
                                 @if ($authMode === 'phone')

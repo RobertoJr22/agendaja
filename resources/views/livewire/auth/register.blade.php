@@ -86,9 +86,9 @@ new #[Layout('components.layouts.auth')] class extends Component {
     <!-- Session Status -->
     <x-auth-session-status class="text-center" :status="session('status')" />
 
-    @if ($type !== 'business')
-        <x-google-button divider="after" />
-    @endif
+    <x-google-error />
+
+    <x-google-button divider="after" :href="route('auth.google', ['tipo' => $type === 'business' ? 'business' : 'client', 'registo' => 1])" />
 
     <form wire:submit="register" class="flex flex-col gap-6">
         <!-- Name -->
