@@ -77,7 +77,14 @@ Para os negócios em que não se reserva: a pessoa só quer saber **onde fica, s
 Para reservar **um lugar para um grupo**, a uma hora: mesas, campos, salas.
 
 ### O dono gere
-- **Lugares**: nome, quantas pessoas cabem (mínimo e máximo) e a zona (ex.: Sala, Esplanada, Campo 1).
+- **Reservas ligadas ou desligadas**: um interruptor "Aceitar reservas online". Desligado, a página fica como no modelo Contacto (menu, horário, WhatsApp e Ligar), mas as zonas, as mesas e as regras **ficam guardadas** para quando voltar a ligar. Também se pode desligar só uma zona (ex.: a Sala VIP só por telefone).
+- **Zonas**: ex.: Sala principal, Esplanada, Sala VIP, Campo 1. Cada zona pode ter, se o dono quiser:
+  - descrição e fotos (ex.: "Sala reservada, com ar condicionado");
+  - **consumo mínimo** por mesa (ex.: 50.000 Kz), mostrado antes de confirmar;
+  - **mínimo de pessoas** (ex.: só grupos de 6 ou mais);
+  - horário próprio (ex.: esplanada só até às 22:00);
+  - **reservar a zona inteira** (festas, jantares de empresa), se o dono o permitir.
+- **Lugares** (mesas, campos): nome e quantas pessoas cabem (mínimo e máximo), dentro de uma zona. Uma mesa VIP sozinha é uma zona "VIP" com uma só mesa.
 - **Duração da reserva**, por negócio: ex.: 2 horas num restaurante, 1 hora num campo.
 - **De quanto em quanto tempo** se pode reservar: ex.: às horas certas e às meias.
 - **Grupo máximo online**: grupos maiores são encaminhados para contactar o negócio.
@@ -85,11 +92,14 @@ Para reservar **um lugar para um grupo**, a uma hora: mesas, campos, salas.
 
 ### O cliente faz
 - Escolhe o **número de pessoas**, o dia e a hora.
+- Escolhe a **zona** ou "Qualquer uma". Vê as regras da zona (consumo mínimo, mínimo de pessoas) antes de confirmar.
 - Vê só as horas em que há um lugar livre onde o grupo cabe.
 - Confirma com a sua conta (telefone, Google ou email).
 
 ### Regras
-- O sistema escolhe o **lugar mais pequeno onde o grupo cabe** (um casal não fica com a mesa de 8).
+- O sistema escolhe, na zona escolhida, o **lugar mais pequeno onde o grupo cabe** (um casal não fica com a mesa de 8).
+- Desligar as reservas não cancela as que já existem: continuam válidas e aparecem na agenda. Só deixam de entrar novas.
+- Com as reservas desligadas, o negócio não aparece no filtro "Reserva online" do Explorar.
 - Um lugar só está livre se a reserva couber inteira antes da próxima reserva desse lugar.
 - Atraso e faltas: as mesmas regras de hoje (tolerância, "Não compareceu", bloqueio à 3.ª falta).
 - Sem preço na reserva. O menu, se houver, aparece na página (do modelo Contacto).
