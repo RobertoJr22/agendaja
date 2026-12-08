@@ -13,6 +13,8 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | 3 | Profissionais com conta (convite), regra do tempo | planeada |
 | 4 | Vagas, perfis, feed e conversas | planeada |
 
+Antes das Fases 3 e 4 vem o plano para **todo o tipo de negócios** (restaurantes, residenciais, lojas…): ver [PLANO-NEGOCIOS.md](PLANO-NEGOCIOS.md).
+
 As **reclamações privadas** estavam pensadas para a Fase 2, mas foram antecipadas e já estão feitas: ver a secção 12 de [REGRAS.md](../REGRAS.md).
 
 ---

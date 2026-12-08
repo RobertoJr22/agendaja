@@ -172,14 +172,19 @@ Os testes cobrem:
 
 ## Melhorias futuras
 
-O plano completo está em **[docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)**:
+**Todo o tipo de negócios** ([docs/PLANO-NEGOCIOS.md](docs/PLANO-NEGOCIOS.md)): o app passa a servir todos os negócios de uma zona (onde comer, dormir, saúde, carro, compras…), com 4 modelos de gestão e reserva:
+- **Serviço** (já existe): serviço + hora;
+- **Contacto** (Fase A): página, menu ou catálogo e WhatsApp, sem reserva;
+- **Mesa/lugar** (Fase B): nº de pessoas + hora, para restaurantes, campos e salas;
+- **Quarto** (Fase C): datas de entrada e saída, para residenciais, hotéis e rent-a-car.
+
+Equipa e rede profissional ([docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)):
 - **Fase 2** (feita): conta Cliente com área própria, zona Explorar com pesquisa e mapa, e serviços no local ou ao domicílio.
 - **Fase 3**: profissionais com conta (por convite) e regra do tempo entre negócios.
 - **Fase 4**: vagas, perfis de profissionais, feed e conversas entre negócios e profissionais.
 
 Outras melhorias:
 - Pagamento online (ex.: Multicaixa Express).
-- Notificações por SMS ou WhatsApp.
 - Serviços em grupo (várias pessoas ao mesmo tempo).
 
 ---

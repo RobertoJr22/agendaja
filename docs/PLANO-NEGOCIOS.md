@@ -1,0 +1,208 @@
+# Plano: todo o tipo de negócios
+
+Hoje o AgendaJá serve negócios que **atendem por marcação**: barbearias, salões, clínicas, estética.
+
+O objetivo é que sirva **todos os negócios de que uma comunidade precisa**: onde comer, onde dormir, onde tratar da saúde, do carro, das compras. Um morador, um visitante ou um turista abre o app, escolhe a zona e encontra tudo o que lá existe, sem andar a pesquisar na internet. E cada um desses negócios gere o seu trabalho no app, como os negócios que já lá estão.
+
+Cada fase é implementada, testada e publicada antes de começar a seguinte.
+
+| Fase | O que traz | Estado |
+|---|---|---|
+| A | Modelo **Contacto** e as categorias novas | planeada |
+| B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | planeada |
+| C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | planeada |
+
+Este plano vem antes das Fases 3 e 4 de [PLANO-EQUIPA.md](PLANO-EQUIPA.md) (profissionais com conta, vagas e feed).
+
+---
+
+## A ideia: 4 modelos, não 40 tipos de negócio
+
+Os negócios parecem todos diferentes, mas funcionam de **4 maneiras**. Cada maneira é um **modelo**: uma forma de o dono gerir e de o cliente reservar.
+
+| Modelo | O dono gere | O cliente faz | Exemplos | Estado |
+|---|---|---|---|---|
+| **Serviço** | Serviços, profissionais e horários | Escolhe o serviço e a hora | Salão, clínica, oficina | **já existe** |
+| **Contacto** | A página: fotos, horário, menu ou catálogo, WhatsApp | Vê a informação e contacta | Farmácia, loja, café | Fase A |
+| **Mesa/lugar** | Mesas, campos ou salas e quantas pessoas cabem | Escolhe quantas pessoas e a hora | Restaurante, campo de padel | Fase B |
+| **Quarto** | Quartos ou viaturas, preço por dia e ocupação | Escolhe a data de entrada e de saída | Residencial, rent-a-car | Fase C |
+
+- **Cada categoria está ligada a um modelo.** O dono escolhe "Restaurante" e o app já sabe que é Mesa/lugar.
+- Algumas categorias podem usar **um segundo modelo**, à escolha do dono (por exemplo, um bar pode aceitar reservas de mesa ou ficar só com Contacto). A lista está mais abaixo.
+- **Juntar uma categoria nova** é só dizer qual é o seu modelo. Não é preciso construir nada.
+- Dentro do mesmo modelo, só mudam as palavras: um restaurante tem "mesas", um campo de padel tem "campos"; uma residencial tem "quartos", um rent-a-car tem "viaturas".
+
+### O que é igual para todos os modelos
+- Conta e entrada: telefone com código, Google ou email.
+- Página do negócio: nome, categoria, fotos (logótipo, capa, galeria), horário, morada com mapa, ponto de referência.
+- Aparecer no **Explorar**, com os mesmos filtros.
+- Partilhar o link, o QR code e o cartaz para o balcão.
+- Avisos por SMS/WhatsApp e email, lembretes, faltas e bloqueio (nos modelos com reserva).
+- Área do cliente: as suas reservas, favoritos, remarcar e cancelar.
+
+### A página inicial
+Fica como está. Já mostra o essencial.
+
+### O Explorar
+Já tem pesquisa, categoria, município, "Aberto agora", preço e "Ao domicílio". Com este plano:
+- as categorias aparecem **agrupadas** (Comer e beber, Dormir, Saúde, Beleza, Carro, Compras, Serviços, Lazer, Educação), porque passam a ser muitas;
+- novo filtro **"Reserva online"**, para mostrar só quem aceita reservas;
+- o cartão de cada negócio mostra o botão certo para o seu modelo: **Marcar**, **Reservar mesa**, **Ver quartos** ou **Contactar**.
+
+---
+
+## Fase A: modelo Contacto
+
+Para os negócios em que não se reserva: a pessoa só quer saber **onde fica, se está aberto, o que tem e como falar com eles**.
+
+### O dono gere
+- A página do negócio (o que já é comum a todos).
+- **Menu ou catálogo** (opcional): uma lista de artigos com nome, preço e foto. Ex.: pratos de um café, produtos de uma loja.
+- **Como ser contactado:** WhatsApp, chamada ou os dois.
+
+### O cliente faz
+- Vê as fotos, o horário ("Aberto agora" / "Fecha às 22:00"), o menu ou catálogo e o mapa.
+- Toca em **WhatsApp** (abre a conversa com uma mensagem já escrita, "Olá, vi o vosso negócio no AgendaJá…") ou em **Ligar**.
+- Guarda nos favoritos.
+
+### Regras
+- Sem reservas, por isso sem faltas nem bloqueios.
+- O dono pode passar mais tarde para um modelo com reservas, se a categoria o permitir.
+- É o modelo **mais rápido de configurar** (5 minutos) e serve para encher o Explorar de uma zona.
+
+---
+
+## Fase B: modelo Mesa/lugar
+
+Para reservar **um lugar para um grupo**, a uma hora: mesas, campos, salas.
+
+### O dono gere
+- **Lugares**: nome, quantas pessoas cabem (mínimo e máximo) e a zona (ex.: Sala, Esplanada, Campo 1).
+- **Duração da reserva**, por negócio: ex.: 2 horas num restaurante, 1 hora num campo.
+- **De quanto em quanto tempo** se pode reservar: ex.: às horas certas e às meias.
+- **Grupo máximo online**: grupos maiores são encaminhados para contactar o negócio.
+- Reservas ao balcão (como as marcações ao balcão de hoje).
+
+### O cliente faz
+- Escolhe o **número de pessoas**, o dia e a hora.
+- Vê só as horas em que há um lugar livre onde o grupo cabe.
+- Confirma com a sua conta (telefone, Google ou email).
+
+### Regras
+- O sistema escolhe o **lugar mais pequeno onde o grupo cabe** (um casal não fica com a mesa de 8).
+- Um lugar só está livre se a reserva couber inteira antes da próxima reserva desse lugar.
+- Atraso e faltas: as mesmas regras de hoje (tolerância, "Não compareceu", bloqueio à 3.ª falta).
+- Sem preço na reserva. O menu, se houver, aparece na página (do modelo Contacto).
+
+### Decidir mais tarde
+- Juntar mesas para grupos grandes.
+- Sinal pago online para garantir a reserva.
+
+---
+
+## Fase C: modelo Quarto
+
+Para reservar **uma unidade por dias**: quartos, apartamentos, viaturas, salões de festas.
+
+### O dono gere
+- **Tipos de unidade**: ex.: "Quarto duplo", "Suite", "Toyota Hilux". Cada tipo tem fotos, descrição, comodidades, quantas pessoas leva e o **preço por noite** (ou por dia).
+- **Quantas unidades** tem de cada tipo.
+- **Hora de entrada e de saída** (check-in e check-out).
+- **Estadia mínima** (ex.: 2 noites).
+- **Bloquear datas** de uma unidade (obras, manutenção).
+- Um **calendário de ocupação** para ver o que está livre e ocupado.
+
+### O cliente faz
+- Escolhe a **data de entrada**, a **data de saída** e quantas pessoas.
+- Vê os tipos com unidades livres em **todas** essas noites, com o **preço total**.
+- Reserva com a sua conta.
+
+### Regras
+- Uma unidade só se reserva se estiver livre em todas as noites pedidas.
+- Pagamento no local, como hoje.
+- Cancelar: até um número de dias antes, definido pelo dono.
+- Faltas: se o cliente não aparece no dia de entrada, o dono marca "Não compareceu" e as noites ficam livres.
+
+### Decidir mais tarde
+- Preços por época (ex.: mais caro em dezembro).
+- Sinal pago online.
+
+---
+
+## Categorias e o seu modelo
+
+**Serviço** já existe; os outros chegam nas Fases A, B e C. Quando a categoria permite um segundo modelo, aparece entre parênteses.
+
+### Comer e beber
+| Categoria | Modelo |
+|---|---|
+| Restaurante, marisqueira, churrasqueira | Mesa/lugar (ou Contacto) |
+| Café, pastelaria, padaria | Contacto |
+| Bar, lounge, discoteca | Contacto (ou Mesa/lugar) |
+| Roulote, comida de rua, takeaway | Contacto |
+
+### Dormir
+| Categoria | Modelo |
+|---|---|
+| Hotel, residencial, hospedaria, guest house | Quarto |
+| Apartamento ou casa por dias | Quarto |
+
+### Saúde
+| Categoria | Modelo |
+|---|---|
+| Farmácia | Contacto |
+| Clínica, consultório, dentista, laboratório de análises | Serviço |
+| Ótica | Serviço (ou Contacto) |
+
+### Beleza e bem-estar *(já no app)*
+| Categoria | Modelo |
+|---|---|
+| Barbearia, salão, unhas, estética, maquilhagem, massagem, spa, tatuagem | Serviço |
+| Ginásio, aulas de dança, personal trainer | Serviço |
+
+### Carro e transporte
+| Categoria | Modelo |
+|---|---|
+| Lavagem de carros | Serviço |
+| Oficina, mecânico, pneus, eletricista auto | Serviço |
+| Rent-a-car | Quarto (as viaturas são as unidades) |
+| Bomba de combustível | Contacto |
+
+### Compras
+| Categoria | Modelo |
+|---|---|
+| Supermercado, mercado, cantina | Contacto |
+| Roupa, calçado, eletrónica | Contacto |
+| Loja de operadora (Unitel, Africell, Movicel) | Contacto |
+
+### Serviços do dia a dia
+| Categoria | Modelo |
+|---|---|
+| Reparação de telemóveis e computadores | Serviço |
+| Lavandaria, engomadoria | Serviço (ou Contacto) |
+| Alfaiate, costureira, sapateiro | Serviço |
+| Papelaria, reprografia, cybercafé | Contacto |
+| Canalizador, eletricista, pedreiro | Serviço (ao domicílio) |
+
+### Lazer e eventos
+| Categoria | Modelo |
+|---|---|
+| Campo de futebol, padel, basquetebol | Mesa/lugar |
+| Salão de festas, espaço para eventos | Quarto (por dia) |
+| Praia, piscina, parque | Contacto |
+| Fotógrafo, DJ, decorador, catering | Serviço |
+
+### Educação
+| Categoria | Modelo |
+|---|---|
+| Explicações, escola de condução, línguas, informática | Serviço |
+
+---
+
+## Decidir mais tarde
+- **Zona de lançamento:** começar por uma só zona (ex.: Talatona ou Kilamba) com muitos negócios de todo o tipo, em vez de poucos espalhados por Luanda.
+- **Páginas criadas pela equipa AgendaJá:** para encher o Explorar mais depressa, criar páginas Contacto de negócios que ainda não se registaram, que o dono depois "reclama" e passa a gerir.
+- **Informação desatualizada:** como garantir que horários e contactos estão certos (lembrar o dono, os clientes avisarem).
+- **Avaliações** dos clientes.
+- **Mapa** no Explorar, com os negócios à volta.
+- **Planos e preços:** o modelo Contacto grátis; as reservas online, o destaque na zona e o sinal online pagos.
