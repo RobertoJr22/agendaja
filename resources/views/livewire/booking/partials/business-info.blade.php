@@ -3,7 +3,7 @@
 {{-- Sobre o negócio: onde fica, horário e equipa (página pública, passo 1). --}}
 @php
     $hours = $business->workingHours->sortBy('opens_at')->groupBy('weekday');
-    $team = $business->staffMembers()->active()->ordered()->get();
+    $team = $business->isContactOnly() ? collect() : $business->staffMembers()->active()->ordered()->get();
     $mapsUrl = $business->googleMapsUrl();
     $today = now()->dayOfWeek;
 @endphp
@@ -30,7 +30,7 @@
     </div>
 
     {{-- Horário --}}
-    <div class="card p-5">
+    <div @class(['card p-5', 'sm:col-span-2' => $team->isEmpty()])>
         <h2 class="mb-3 flex items-center gap-2 font-bold"><flux:icon.clock variant="mini" class="text-brand-600" /> Horário</h2>
         <dl class="space-y-1 text-sm">
             @foreach ([1, 2, 3, 4, 5, 6, 0] as $day)
@@ -45,6 +45,7 @@
     </div>
 
     {{-- Equipa --}}
+    @if ($team->isNotEmpty())
     <div class="card p-5">
         <h2 class="mb-3 flex items-center gap-2 font-bold"><flux:icon.user-group variant="mini" class="text-brand-600" /> Equipa</h2>
         <ul class="space-y-2">
@@ -58,4 +59,5 @@
             @endforeach
         </ul>
     </div>
+    @endif
 </section>

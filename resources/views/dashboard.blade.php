@@ -6,7 +6,17 @@
     $weekCount = $business->bookings()->occupying()->whereBetween('starts_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
     $monthExpected = $business->bookings()->occupying()->whereBetween('starts_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_price');
 
-    $steps = [
+    $contact = $business->isContactOnly();
+    $catalog = $business->catalogLabel();
+
+    $steps = $contact ? [
+        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
+        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
+        ['done' => $business->catalogItems()->active()->exists(), 'title' => 'Juntar o '.mb_strtolower($catalog), 'text' => $catalog === 'Menu' ? 'O que serve, com preço e foto.' : 'O que vende ou faz, com preço e foto.', 'href' => route('catalog.index')],
+        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos do espaço.', 'href' => route('business.settings')],
+        ['done' => filled($business->whatsapp), 'title' => 'Indicar o WhatsApp', 'text' => 'Para os clientes lhe escreverem a partir da página.', 'href' => route('business.settings')],
+        ['done' => $hasHours, 'title' => 'Definir o horário', 'text' => 'Os clientes veem se está aberto agora.', 'href' => route('schedule.index')],
+    ] : [
         ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
         ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
         ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
@@ -35,8 +45,13 @@
 
 <x-layouts.app :title="'Painel'">
     <div class="mx-auto w-full max-w-5xl">
-        <x-page-header :title="$greeting.', '.str(auth()->user()->name)->before(' ').'!'" :subtitle="now()->translatedFormat('l, j \d\e F')" />
+        <x-page-header :title="$greeting.', '.str(auth()->user()->name)->before(' ').'!'" :subtitle="now()->translatedFormat('l, j \d\e F')">
+            @if ($contact)
+                <flux:button icon="arrow-top-right-on-square" :href="url($business->slug)" target="_blank">Ver a minha página</flux:button>
+            @endif
+        </x-page-header>
 
+        @unless ($contact)
         <div class="stagger mb-6 grid gap-4 sm:grid-cols-3">
             @foreach ([
                 ['label' => 'Marcações hoje', 'value' => $todayCount, 'icon' => 'calendar-days'],
@@ -54,6 +69,7 @@
                 </div>
             @endforeach
         </div>
+        @endunless
 
         @if ($completed < count($steps))
             <section class="card p-5 sm:p-6 animate-fade-up [animation-delay:200ms]">
@@ -91,6 +107,15 @@
 
         <x-share-link :business="$business" class="mt-6 animate-fade-up [animation-delay:220ms]" />
 
+        @if ($contact)
+            <section class="card mt-6 flex items-start gap-4 p-5 sm:p-6 animate-fade-up [animation-delay:250ms]">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300"><flux:icon.chat-bubble-left-right variant="mini" /></span>
+                <div class="min-w-0 flex-1">
+                    <flux:heading size="lg" class="!font-bold">Só contacto</flux:heading>
+                    <flux:text class="mt-1">A sua página mostra as fotos, o horário, o {{ mb_strtolower($catalog) }} e os botões para lhe escreverem no WhatsApp ou ligarem. Pode mudar a forma como os clientes o usam em <a href="{{ route('business.settings') }}#localizacao" class="font-medium text-brand-700 underline dark:text-brand-300" wire:navigate>Negócio</a>.</flux:text>
+                </div>
+            </section>
+        @else
         <div class="mt-6 grid gap-6 lg:grid-cols-5">
             {{-- Próximas marcações --}}
             <section class="card p-5 sm:p-6 lg:col-span-3 animate-fade-up [animation-delay:250ms]">
@@ -140,5 +165,6 @@
                 @endforelse
             </section>
         </div>
+        @endif
     </div>
 </x-layouts.app>

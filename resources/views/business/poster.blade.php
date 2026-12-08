@@ -25,7 +25,11 @@
         <p class="text-lg font-semibold uppercase tracking-[0.2em] text-brand-700">{{ $business->categoryLabel() ?: 'Marcações online' }}</p>
         <h1 class="mt-3 text-5xl font-black leading-tight">{{ $business->name }}</h1>
 
-        <p class="mt-12 text-4xl font-black leading-tight">Marque a sua próxima vez<br><span class="text-brand-600">aqui, em 1 minuto</span></p>
+        @if ($business->isContactOnly())
+            <p class="mt-12 text-4xl font-black leading-tight">Veja o nosso {{ mb_strtolower($business->catalogLabel()) }}<br><span class="text-brand-600">e fale connosco</span></p>
+        @else
+            <p class="mt-12 text-4xl font-black leading-tight">Marque a sua próxima vez<br><span class="text-brand-600">aqui, em 1 minuto</span></p>
+        @endif
 
         <div class="mt-10 w-[110mm] rounded-3xl border-4 border-zinc-900 p-5 [&_svg]:h-auto [&_svg]:w-full">
             {!! \App\Support\Qr::svg($url, 800) !!}
@@ -35,12 +39,18 @@
         <p class="mt-2 text-2xl font-bold">{{ preg_replace('#^https?://#', '', $url) }}</p>
 
         <ul class="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-2 text-lg font-semibold text-zinc-700">
-            <li>✓ Só horas livres</li>
-            <li>✓ Sem chamadas</li>
-            <li>✓ Paga no local</li>
+            @if ($business->isContactOnly())
+                <li>✓ Fotos e preços</li>
+                <li>✓ Horário e localização</li>
+                <li>✓ WhatsApp num toque</li>
+            @else
+                <li>✓ Só horas livres</li>
+                <li>✓ Sem chamadas</li>
+                <li>✓ Paga no local</li>
+            @endif
         </ul>
 
-        <p class="mt-auto pt-12 text-sm text-zinc-400">Marcações por <span class="font-bold text-zinc-500">Agenda<span class="text-brand-600">Já</span></span></p>
+        <p class="mt-auto pt-12 text-sm text-zinc-400">{{ $business->isContactOnly() ? 'Encontre-nos no' : 'Marcações por' }} <span class="font-bold text-zinc-500">Agenda<span class="text-brand-600">Já</span></span></p>
     </main>
 </body>
 </html>

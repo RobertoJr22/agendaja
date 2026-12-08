@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\BusinessCategory;
+use App\Enums\BusinessMode;
 use App\Enums\LateFeeType;
 use App\Enums\ServiceLocation;
 use App\Services\Availability;
+use App\Support\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +24,7 @@ class Business extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'slug', 'phone', 'address', 'description', 'notice', 'logo_path', 'cover_path',
+        'name', 'slug', 'phone', 'whatsapp', 'mode', 'address', 'description', 'notice', 'logo_path', 'cover_path',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
@@ -51,6 +53,7 @@ class Business extends Model
             'late_fee_type' => LateFeeType::class,
             'late_fee_value' => 'decimal:2',
             'category' => BusinessCategory::class,
+            'mode' => BusinessMode::class,
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -137,16 +140,68 @@ class Business extends Model
         return $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null;
     }
 
+    // ── Modelo do negócio (docs/PLANO-NEGOCIOS.md) ──────────────────
+
+    /** O modelo do negócio (Serviço por defeito, como os negócios antigos). */
+    public function businessMode(): BusinessMode
+    {
+        return $this->mode ?? BusinessMode::Service;
+    }
+
+    /** Modelo Contacto: sem reservas, só página, menu ou catálogo e contacto. */
+    public function isContactOnly(): bool
+    {
+        return $this->businessMode() === BusinessMode::Contact;
+    }
+
+    /** "Menu" ou "Catálogo", conforme a categoria. */
+    public function catalogLabel(): string
+    {
+        return $this->category?->catalogLabel() ?? 'Catálogo';
+    }
+
+    public function catalogItems(): HasMany
+    {
+        return $this->hasMany(CatalogItem::class)->ordered();
+    }
+
+    /** Link do WhatsApp do negócio, com uma mensagem já escrita. */
+    public function whatsappUrl(?string $text = null): ?string
+    {
+        $number = Phone::e164($this->whatsapp);
+
+        if (! $number) {
+            return null;
+        }
+
+        $text ??= "Olá! Vi o {$this->name} no AgendaJá.";
+
+        return 'https://wa.me/'.ltrim($number, '+').'?text='.rawurlencode($text);
+    }
+
+    /** Link para ligar ao negócio. */
+    public function phoneUrl(): ?string
+    {
+        return $this->phone ? 'tel:'.preg_replace('/[^\d+]/', '', $this->phone) : null;
+    }
+
     // ── Explorar: categoria, localização e disponibilidade ──────────
 
     /**
-     * Negócios que aparecem no Explorar: com categoria, município e pelo
-     * menos um serviço ativo.
+     * Negócios que aparecem no Explorar: com categoria, município e, se aceitam
+     * marcações, pelo menos um serviço ativo (o modelo Contacto não precisa).
      */
     public function scopeListed(Builder $query): void
     {
         $query->whereNotNull('category')->whereNotNull('municipality')
-            ->whereHas('services', fn (Builder $q) => $q->where('is_active', true));
+            ->where(fn (Builder $q) => $q->where('mode', BusinessMode::Contact)
+                ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)));
+    }
+
+    /** Só negócios que aceitam reservas online. */
+    public function scopeTakingBookings(Builder $query): void
+    {
+        $query->where('mode', '!=', BusinessMode::Contact);
     }
 
     /** Regras de validação da categoria e da localização (configuração e definições). */
@@ -154,6 +209,7 @@ class Business extends Model
     {
         return [
             'category' => ['required', Rule::enum(BusinessCategory::class)],
+            'mode' => ['nullable', Rule::enum(BusinessMode::class)],
             'category_other' => ['nullable', 'required_if:category,outro', 'string', 'max:40'],
             'municipality' => ['required', Rule::in(config('agendaja.municipalities'))],
             'neighborhood' => ['required', 'string', 'max:60'],
@@ -165,14 +221,24 @@ class Business extends Model
     }
 
     public const PROFILE_ATTRIBUTES = [
-        'category' => 'categoria', 'category_other' => 'categoria', 'municipality' => 'município',
+        'category' => 'categoria', 'category_other' => 'categoria', 'mode' => 'modelo', 'municipality' => 'município',
         'neighborhood' => 'bairro', 'address' => 'morada', 'landmark' => 'ponto de referência',
     ];
+
+    /** O modelo escolhido, se a categoria o permite; senão, o da categoria. */
+    public static function resolveMode(string $category, ?string $mode): BusinessMode
+    {
+        $cat = BusinessCategory::from($category);
+        $wanted = BusinessMode::tryFrom((string) $mode);
+
+        return in_array($wanted, $cat->availableModes(), true) ? $wanted : $cat->defaultMode();
+    }
 
     /** Ainda falta algo para aparecer no Explorar? */
     public function isListed(): bool
     {
-        return $this->category && $this->municipality && $this->services()->active()->exists();
+        return $this->category && $this->municipality
+            && ($this->isContactOnly() || $this->services()->active()->exists());
     }
 
     /** "Barbearia", ou o texto do dono quando escolheu "Outro". */
@@ -236,6 +302,10 @@ class Business extends Model
      */
     public function nextFreeSlot(int $days = 7): ?CarbonImmutable
     {
+        if ($this->isContactOnly()) {
+            return null;
+        }
+
         $duration = $this->services()->active()->min('duration_minutes');
 
         if (! $duration) {
@@ -307,7 +377,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

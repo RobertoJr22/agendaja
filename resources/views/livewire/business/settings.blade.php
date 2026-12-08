@@ -1,7 +1,11 @@
 <?php
 
+use App\Enums\BookingStatus;
+use App\Enums\BusinessCategory;
+use App\Enums\BusinessMode;
 use App\Enums\LateFeeType;
 use App\Models\Business;
+use App\Support\Phone;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -13,6 +17,7 @@ new #[Title('Negócio')] class extends Component {
     public string $name = '';
     public string $slug = '';
     public string $phone = '';
+    public string $whatsapp = '';
     public string $address = '';
     public string $description = '';
     public string $notice = '';
@@ -20,6 +25,7 @@ new #[Title('Negócio')] class extends Component {
     // Categoria e localização (Explorar)
     public string $category = '';
     public string $category_other = '';
+    public string $mode = '';
     public string $municipality = '';
     public string $neighborhood = '';
     public string $landmark = '';
@@ -68,6 +74,8 @@ new #[Title('Negócio')] class extends Component {
         ]));
 
         $this->phone = (string) $b->phone;
+        $this->whatsapp = (string) $b->whatsapp;
+        $this->mode = $b->businessMode()->value;
         $this->address = (string) $b->address;
         $this->description = (string) $b->description;
         $this->notice = (string) $b->notice;
@@ -91,12 +99,21 @@ new #[Title('Negócio')] class extends Component {
         $this->slug = Str::slug($value);
     }
 
+    /** Cada categoria tem os seus modelos: mantém o escolhido, se a categoria o permite. */
+    public function updatedCategory(string $value): void
+    {
+        if (BusinessCategory::tryFrom($value)) {
+            $this->mode = Business::resolveMode($value, $this->mode)->value;
+        }
+    }
+
     public function saveInfo(): void
     {
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:80'],
             'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')->ignore($this->business->id)],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
+            'whatsapp' => ['nullable', 'string', 'max:30', fn ($attr, $value, $fail) => Phone::isMobile($value) ?: $fail('Indique um número de telemóvel angolano (9 dígitos, começa por 9).')],
             'description' => ['nullable', 'string', 'max:500'],
             'notice' => ['nullable', 'string', 'max:280'],
         ], [], ['name' => 'nome', 'slug' => 'link', 'phone' => 'telefone', 'description' => 'descrição', 'notice' => 'aviso']);
@@ -111,6 +128,17 @@ new #[Title('Negócio')] class extends Component {
 
         if ($validated['category'] !== 'outro') {
             $validated['category_other'] = null;
+        }
+
+        $validated['mode'] = Business::resolveMode($validated['category'], $validated['mode'] ?? null)->value;
+        $this->mode = $validated['mode'];
+
+        // Passar para "Só contacto" esconde a agenda: primeiro, atender ou cancelar as marcações por fazer.
+        if ($validated['mode'] === BusinessMode::Contact->value && ! $this->business->isContactOnly()
+            && $this->business->bookings()->where('status', BookingStatus::Confirmed)->where('starts_at', '>=', now())->exists()) {
+            $this->addError('mode', 'Tem marcações por fazer. Pode passar a "Só contacto" depois de as atender ou cancelar.');
+
+            return;
         }
 
         $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));
@@ -183,6 +211,7 @@ new #[Title('Negócio')] class extends Component {
                     <flux:error name="slug" />
                 </flux:field>
                 <flux:input wire:model="phone" label="Telefone" type="tel" required />
+                <flux:input wire:model="whatsapp" label="WhatsApp" type="tel" placeholder="923 000 000" description="Opcional. Os clientes escrevem-lhe a partir da sua página." />
             </div>
 
             <flux:textarea wire:model="description" label="Descrição" rows="2" />
@@ -190,7 +219,7 @@ new #[Title('Negócio')] class extends Component {
             <flux:field>
                 <flux:label>Aviso na página pública</flux:label>
                 <flux:textarea wire:model="notice" rows="2" placeholder="Ex.: Hoje fechamos às 15h por motivos de força maior." />
-                <flux:description>Aparece em destaque para quem abre a página de marcações. Deixe vazio para não mostrar.</flux:description>
+                <flux:description>Aparece em destaque para quem abre a sua página. Deixe vazio para não mostrar.</flux:description>
                 <flux:error name="notice" />
             </flux:field>
 
@@ -210,7 +239,7 @@ new #[Title('Negócio')] class extends Component {
                 <flux:callout icon="magnifying-glass" color="amber" class="!rounded-xl">
                     <flux:callout.text>
                         O seu negócio ainda <strong>não aparece no Explorar</strong>.
-                        Precisa de categoria, município e pelo menos um serviço ativo.
+                        Precisa de categoria e município{{ $this->business->isContactOnly() ? '' : ', e de pelo menos um serviço ativo' }}.
                     </flux:callout.text>
                 </flux:callout>
             @endunless
@@ -227,6 +256,7 @@ new #[Title('Negócio')] class extends Component {
             <x-form-actions :saved="$savedSection === 'location'" label="Guardar localização" />
         </form>
 
+        @unless ($this->business->isContactOnly())
         {{-- Ao domicílio --}}
         <form wire:submit="saveHome" id="domicilio" class="card scroll-mt-6 space-y-6 p-5 sm:p-6 animate-fade-up [animation-delay:60ms]">
             <div>
@@ -348,5 +378,6 @@ new #[Title('Negócio')] class extends Component {
 
             <x-form-actions :saved="$savedSection === 'rules'" label="Guardar regras" />
         </form>
+        @endunless
     </div>
 </div>

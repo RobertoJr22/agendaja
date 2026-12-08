@@ -26,6 +26,8 @@ class DemoSeederTest extends TestCase
         $this->assertTrue($business->customers()->where('is_blocked', true)->exists());
 
         $this->get('/demo')->assertOk()->assertSee('Barbearia Estilo');
+        $this->assertSame(4, Business::where('slug', 'demo-restaurante')->sole()->catalogItems()->count());
+        $this->get('/demo-restaurante')->assertOk()->assertSee('Muamba de galinha')->assertSee('wa.me', false);
         $this->get('/')->assertOk()->assertSee('Ver como o cliente marca');
     }
 }

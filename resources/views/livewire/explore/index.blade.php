@@ -23,6 +23,9 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     #[Url]
     public string $q = '';
 
+    #[Url(as: 'grupo')]
+    public string $group = '';
+
     #[Url(as: 'categoria')]
     public string $category = '';
 
@@ -38,11 +41,23 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     #[Url(as: 'domicilio')]
     public bool $atHome = false;
 
+    /** Só quem aceita reservas online. */
+    #[Url(as: 'reserva')]
+    public bool $bookable = false;
+
     public function updated(string $property): void
     {
-        if (in_array($property, ['q', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome'], true)) {
+        if (in_array($property, ['q', 'group', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome', 'bookable'], true)) {
             $this->resetPage();
         }
+    }
+
+    /** Grupo (ex.: Comer e beber): mostra as suas categorias e filtra por todas elas. */
+    public function setGroup(string $value): void
+    {
+        $this->group = $this->group === $value || ! isset(BusinessCategory::GROUPS[$value]) ? '' : $value;
+        $this->category = '';
+        $this->resetPage();
     }
 
     public function setCategory(string $value): void
@@ -53,14 +68,15 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 
     public function clearFilters(): void
     {
-        $this->reset('q', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome');
+        $this->reset('q', 'group', 'category', 'municipality', 'openNow', 'maxPrice', 'atHome', 'bookable');
         $this->resetPage();
     }
 
     #[Computed]
     public function hasFilters(): bool
     {
-        return $this->q !== '' || $this->category !== '' || $this->municipality !== '' || $this->openNow || $this->atHome || $this->maxPrice !== '';
+        return $this->q !== '' || $this->group !== '' || $this->category !== '' || $this->municipality !== ''
+            || $this->openNow || $this->atHome || $this->bookable || $this->maxPrice !== '';
     }
 
     #[Computed]
@@ -75,9 +91,9 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
                 $needle = Str::lower(Str::ascii($term));
 
-                // Pesquisar "barbearia" também encontra os negócios dessa categoria.
+                // Pesquisar "barbearia" (ou "marisqueira", "canalizador"…) também encontra os negócios dessa categoria.
                 $categories = collect(BusinessCategory::listed())
-                    ->filter(fn (BusinessCategory $c) => str_contains(Str::lower(Str::ascii($c->label())), $needle))
+                    ->filter(fn (BusinessCategory $c) => $c->matches($needle))
                     ->map->value->all();
 
                 $query->where(fn (Builder $q) => $q
@@ -85,9 +101,13 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                     ->orWhere('category_other', 'like', $like)
                     ->orWhere('neighborhood', 'like', $like)
                     ->orWhereIn('category', $categories)
-                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like)));
+                    ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like))
+                    ->orWhereHas('catalogItems', fn (Builder $s) => $s->where('is_active', true)->where('name', 'like', $like)));
             })
             ->when(BusinessCategory::tryFrom($this->category), fn (Builder $q, BusinessCategory $c) => $q->where('category', $c))
+            ->when(! BusinessCategory::tryFrom($this->category) && isset(BusinessCategory::GROUPS[$this->group]),
+                fn (Builder $q) => $q->whereIn('category', array_map(fn (BusinessCategory $c) => $c->value, BusinessCategory::inGroup($this->group))))
+            ->when($this->bookable, fn (Builder $q) => $q->takingBookings())
             ->when(! $this->atHome && in_array($this->municipality, config('agendaja.municipalities'), true), fn (Builder $q) => $q->where('municipality', $this->municipality))
             ->when($this->openNow, fn (Builder $q) => $q->openAt($now))
             // Ao domicílio: com serviços ao domicílio e, se escolheu município, que o atenda (zonas vazias = todos).
@@ -97,6 +117,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withMin(['services as min_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
+            ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->with('workingHours')
             ->orderBy('name')
             ->paginate(self::PER_PAGE);
@@ -122,26 +143,44 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 <div class="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
     <header class="mb-6 animate-fade-up">
         <h1 class="text-3xl font-extrabold tracking-tight text-zinc-900 sm:text-4xl dark:text-white">Explorar</h1>
-        <p class="mt-1 text-zinc-600 dark:text-zinc-400">Encontre um serviço perto de si e marque em poucos toques.</p>
+        <p class="mt-1 text-zinc-600 dark:text-zinc-400">Onde comer, dormir, tratar da saúde, do carro ou da beleza: encontre perto de si e marque ou fale diretamente.</p>
     </header>
 
     {{-- Pesquisa e filtros --}}
     <section class="card mb-6 space-y-4 p-4 sm:p-5 animate-fade-up [animation-delay:60ms]" aria-label="Pesquisa">
-        <flux:input wire:model.live.debounce.400ms="q" icon="magnifying-glass" placeholder="Negócio, serviço ou bairro (ex.: corte, tranças, Kilamba)" clearable aria-label="Pesquisar" />
+        <flux:input wire:model.live.debounce.400ms="q" icon="magnifying-glass" placeholder="Negócio, serviço, prato ou bairro (ex.: corte, muamba, farmácia, Kilamba)" clearable aria-label="Pesquisar" />
 
+        {{-- Grupos e, dentro do grupo escolhido, as categorias --}}
         <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-            @foreach (BusinessCategory::listed() as $cat)
-                <button type="button" wire:click="setCategory('{{ $cat->value }}')" aria-pressed="{{ $category === $cat->value ? 'true' : 'false' }}"
+            @foreach (BusinessCategory::GROUPS as $key => [$groupLabel, $groupIcon])
+                @continue($key === 'outro')
+                <button type="button" wire:click="setGroup('{{ $key }}')" aria-pressed="{{ $group === $key ? 'true' : 'false' }}"
                     @class([
                         'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition active:scale-95',
-                        'border-brand-600 bg-brand-600 text-white' => $category === $cat->value,
-                        'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' => $category !== $cat->value,
+                        'border-brand-600 bg-brand-600 text-white' => $group === $key,
+                        'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300' => $group !== $key,
                     ])>
-                    <flux:icon :name="$cat->icon()" variant="micro" />
-                    {{ $cat->label() }}
+                    <flux:icon :name="$groupIcon" variant="micro" />
+                    {{ $groupLabel }}
                 </button>
             @endforeach
         </div>
+
+        @if (isset(BusinessCategory::GROUPS[$group]))
+            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] animate-fade-in">
+                @foreach (BusinessCategory::inGroup($group) as $cat)
+                    <button type="button" wire:click="setCategory('{{ $cat->value }}')" aria-pressed="{{ $category === $cat->value ? 'true' : 'false' }}"
+                        @class([
+                            'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition active:scale-95',
+                            'border-brand-600 bg-brand-50 font-semibold text-brand-800 dark:bg-brand-950/50 dark:text-brand-200' => $category === $cat->value,
+                            'border-zinc-200 text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:text-zinc-400' => $category !== $cat->value,
+                        ])>
+                        <flux:icon :name="$cat->icon()" variant="micro" />
+                        {{ $cat->label() }}
+                    </button>
+                @endforeach
+            </div>
+        @endif
 
         <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <flux:select wire:model.live="municipality" :label="$atHome ? 'Atende em' : 'Município'" size="sm">
@@ -158,6 +197,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             </flux:select>
             <div class="flex flex-wrap items-center gap-x-5 gap-y-3 sm:pb-1.5">
                 <flux:switch wire:model.live="openNow" label="Aberto agora" align="left" />
+                <flux:switch wire:model.live="bookable" label="Reserva online" align="left" />
                 <flux:switch wire:model.live="atHome" label="Ao domicílio" align="left" />
             </div>
         </div>
@@ -186,7 +226,8 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
         <div class="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3" wire:loading.class="opacity-60">
             @foreach ($results as $biz)
                 @php($open = $biz->isOpenAt(now()))
-                @php($slot = $this->slotLabel($biz->nextFreeSlot()))
+                @php($contact = $biz->isContactOnly())
+                @php($slot = $contact ? null : $this->slotLabel($biz->nextFreeSlot()))
                 <a href="{{ url($biz->slug) }}" wire:key="biz-{{ $biz->id }}" class="card card-interactive group flex flex-col overflow-hidden p-5">
                     @if ($biz->coverUrl())
                         <img src="{{ $biz->coverUrl() }}" alt="" loading="lazy" class="-mx-5 -mt-5 mb-4 aspect-[5/2] w-[calc(100%+2.5rem)] max-w-none object-cover">
@@ -217,14 +258,25 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                                 Ao domicílio{{ $biz->homeFee() > 0 ? ' · deslocação '.format_kz($biz->homeFee()) : ' · sem taxa' }}
                             </p>
                         @endif
-                        <p class="flex items-center gap-1.5"><flux:icon.tag variant="micro" class="shrink-0 text-zinc-400" />
-                            {{ $biz->services_count }} {{ $biz->services_count === 1 ? 'serviço' : 'serviços' }} · desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($biz->min_price) }}</strong>
-                        </p>
+                        @if ($contact)
+                            @if ($biz->catalog_count)
+                                <p class="flex items-center gap-1.5"><flux:icon.queue-list variant="micro" class="shrink-0 text-zinc-400" />
+                                    {{ $biz->catalogLabel() }} com {{ $biz->catalog_count }} {{ $biz->catalog_count === 1 ? 'artigo' : 'artigos' }}
+                                </p>
+                            @endif
+                        @else
+                            <p class="flex items-center gap-1.5"><flux:icon.tag variant="micro" class="shrink-0 text-zinc-400" />
+                                {{ $biz->services_count }} {{ $biz->services_count === 1 ? 'serviço' : 'serviços' }} · desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($biz->min_price) }}</strong>
+                            </p>
+                        @endif
                     </div>
 
                     <div class="mt-auto pt-4">
                         <div class="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
-                            @if ($slot)
+                            @if ($contact)
+                                <span class="text-zinc-500">{{ $biz->catalog_count ? 'Ver '.mb_strtolower($biz->catalogLabel()).' e contactos' : 'Ver página e contactos' }}</span>
+                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400"><flux:icon.chat-bubble-left-right variant="micro" /> Contactar</span>
+                            @elseif ($slot)
                                 <span class="text-zinc-500">Próxima vaga</span>
                                 <span class="font-semibold text-zinc-900 dark:text-white">{{ $slot }}</span>
                             @else

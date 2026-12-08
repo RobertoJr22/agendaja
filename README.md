@@ -21,7 +21,8 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 **Para o cliente** (conta Cliente):
 
-- **Explorar** (`/explorar`): pesquisa por negócio, serviço ou bairro, filtros por categoria, município, preço, "Aberto agora" e "Ao domicílio", e cartões com o preço mínimo e a próxima vaga.
+- **Explorar** (`/explorar`): pesquisa por negócio, serviço, prato ou bairro, filtros por grupo (Comer e beber, Dormir, Saúde…) e categoria, município, preço, "Aberto agora", "Reserva online" e "Ao domicílio", e cartões com o preço mínimo e a próxima vaga.
+- **Negócios "Só contacto"** (farmácias, cafés, lojas…): página com fotos, horário, menu ou catálogo e botões **WhatsApp** e **Ligar**, sem reserva.
 - **No estabelecimento ou ao domicílio**: escolhe onde quer ser atendido; ao domicílio indica a morada (ou uma guardada na conta) e vê a taxa de deslocação no total.
 - Página pública do negócio, em `/{nome-do-negocio}`: serviços, onde fica (mapa do OpenStreetMap e "Abrir no Google Maps"), horário e equipa.
 - Marcação em 3 passos: serviços (pode juntar vários), profissional, dia e hora, e dados.
@@ -40,7 +41,8 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 - Configuração guiada: negócio (com categoria e localização), serviços (duração e preço) e horário semanal com pausas e dias bloqueados.
 - **Serviços ao domicílio**: em cada serviço escolhe onde o faz (no local, ao domicílio ou nos dois), e define as zonas que atende, a taxa e o tempo de deslocação. A agenda bloqueia a ida e a volta do profissional.
-- **Categoria e localização** para aparecer no Explorar: categoria da lista (ou "Outro", escrita pelo dono), município, bairro, morada, ponto de referência e o sítio no mapa.
+- **Categoria e localização** para aparecer no Explorar: categoria da lista, por grupos (ou "Outro", escrita pelo dono), município, bairro, morada, ponto de referência e o sítio no mapa.
+- **Modelo do negócio**, conforme a categoria: "Serviço" (marcações) ou "Só contacto", com **menu ou catálogo** (artigos com preço e foto, por ordem) e WhatsApp.
 - **Equipa**: profissionais com cor, serviços que fazem, horário próprio e folgas. Cada profissional tem a sua agenda, por isso o negócio atende vários clientes à mesma hora.
 - Agenda do dia e da semana, filtrável por profissional:
   - chegada, atraso e multa sugerida (aplicar ou perdoar);
@@ -174,7 +176,7 @@ Os testes cobrem:
 
 **Todo o tipo de negócios** ([docs/PLANO-NEGOCIOS.md](docs/PLANO-NEGOCIOS.md)): o app passa a servir todos os negócios de uma zona (onde comer, dormir, saúde, carro, compras…), com 4 modelos de gestão e reserva:
 - **Serviço** (já existe): serviço + hora;
-- **Contacto** (Fase A): página, menu ou catálogo e WhatsApp, sem reserva;
+- **Contacto** (Fase A, feita): página, menu ou catálogo e WhatsApp, sem reserva;
 - **Mesa/lugar** (Fase B): nº de pessoas + hora, para restaurantes, campos e salas;
 - **Quarto** (Fase C): datas de entrada e saída, para residenciais, hotéis e rent-a-car.
 

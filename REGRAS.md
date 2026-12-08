@@ -26,10 +26,23 @@ O plano para as contas de profissional e as vagas está em [docs/PLANO-EQUIPA.md
 ### Encontrar negócios (Explorar)
 
 - O dono indica a **categoria** (lista do AgendaJá ou "Outro", com o texto dele) e a **localização**: município e bairro (obrigatórios), morada, ponto de referência e, opcionalmente, o sítio no mapa.
-- Um negócio só aparece no Explorar com **categoria, município e pelo menos um serviço ativo**. Até lá, o painel avisa o dono.
-- A pesquisa procura no nome do negócio, nos serviços ativos, no bairro e na categoria. Os filtros são categoria, município, preço máximo de um serviço e "Aberto agora" (horário semanal, sem dias bloqueados).
+- As categorias estão em **grupos**: Comer e beber, Dormir, Saúde, Beleza, Carro, Compras, Serviços, Lazer, Educação e Outro.
+- Um negócio só aparece no Explorar com **categoria, município e pelo menos um serviço ativo**. Um negócio "Só contacto" não precisa de serviços. Até lá, o painel avisa o dono.
+- A pesquisa procura no nome do negócio, nos serviços ativos, nos artigos do menu ou catálogo, no bairro e na categoria, incluindo os outros nomes por que se procura (ex.: "marisqueira" encontra os restaurantes, "canalizador" as reparações em casa). Os filtros são grupo e categoria, município, preço máximo de um serviço, "Aberto agora" (horário semanal, sem dias bloqueados), "Reserva online" e "Ao domicílio".
 - Cada cartão mostra o preço mais baixo e a **próxima vaga** do serviço mais curto, nos próximos 7 dias. É só uma pista: a marcação volta a confirmar tudo.
 - A página do negócio mostra onde fica (mapa e "Abrir no Google Maps", pelo pino ou pela morada), o horário da semana e a equipa.
+
+### Modelos de negócio
+
+Cada negócio funciona num **modelo**, que a categoria decide ([docs/PLANO-NEGOCIOS.md](docs/PLANO-NEGOCIOS.md)):
+
+- **Serviço**: o cliente marca serviço e hora (barbearias, salões, clínicas…). É tudo o que está neste documento.
+- **Só contacto**: sem reservas. O dono mostra fotos, horário, **menu ou catálogo** (até 100 artigos, com nome, descrição, preço e foto, por ordem dele) e o **WhatsApp**. O cliente vê e toca em WhatsApp (abre a conversa com "Olá! Vi o … no AgendaJá.") ou em Ligar. Ex.: farmácia, café, loja.
+- **Mesa/lugar** (Fase B) e **Quarto** (Fase C) ainda não existem: os restaurantes, hotéis, residenciais e campos usam "Só contacto" até lá.
+- Algumas categorias deixam escolher (ex.: "Outro": Serviço ou Só contacto; bar: Só contacto). As outras têm um só modelo.
+- Um negócio "Só contacto" não tem Marcações, Serviços, Equipa, Clientes nem Reclamações no painel, nem regras de atraso e faltas.
+- O dono pode mudar de modelo nas definições. Para passar a "Só contacto", não pode ter marcações confirmadas por fazer.
+- O WhatsApp tem de ser um telemóvel angolano. Na criação do negócio, o telefone serve de WhatsApp se o dono o indicar.
 
 ## 3. Serviços
 

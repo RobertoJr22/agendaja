@@ -27,12 +27,19 @@ Route::middleware(['auth'])->group(function () {
     // Área do dono (exige negócio criado)
     Route::middleware(['verified', 'business'])->group(function () {
         Route::view('dashboard', 'dashboard')->name('dashboard');
-        Volt::route('marcacoes', 'bookings.index')->name('bookings.index');
-        Volt::route('servicos', 'services.index')->name('services.index');
         Volt::route('horarios', 'schedule.index')->name('schedule.index');
-        Volt::route('clientes', 'customers.index')->name('customers.index');
-        Volt::route('equipa', 'team.index')->name('team.index');
-        Volt::route('reclamacoes', 'complaints.index')->name('complaints.index');
+
+        // Só para quem aceita marcações (modelo Serviço).
+        Route::middleware('mode:servico')->group(function () {
+            Volt::route('marcacoes', 'bookings.index')->name('bookings.index');
+            Volt::route('servicos', 'services.index')->name('services.index');
+            Volt::route('clientes', 'customers.index')->name('customers.index');
+            Volt::route('equipa', 'team.index')->name('team.index');
+            Volt::route('reclamacoes', 'complaints.index')->name('complaints.index');
+        });
+
+        // Menu ou catálogo (modelo Contacto).
+        Volt::route('catalogo', 'catalog.index')->middleware('mode:contacto')->name('catalog.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
         Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');
         Route::get('negocio/qr.svg', function () {

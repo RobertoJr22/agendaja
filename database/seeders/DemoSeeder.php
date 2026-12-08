@@ -118,6 +118,7 @@ class DemoSeeder extends Seeder
         $this->seedComplaints();
         $this->seedClientAccount();
         $this->seedExploreBusinesses();
+        $this->seedContactBusinesses();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -330,6 +331,46 @@ class DemoSeeder extends Seeder
 
             foreach ($services as [$serviceName, $duration, $price]) {
                 $business->services()->create(['name' => $serviceName, 'duration_minutes' => $duration, 'price' => $price]);
+            }
+        }
+    }
+
+    /** Negócios "Só contacto" (menu/catálogo + WhatsApp), para o Explorar mostrar mais do que serviços. */
+    private function seedContactBusinesses(): void
+    {
+        $examples = [
+            ['Restaurante Muxima', 'demo-restaurante', 'restaurante', 'Belas', 'Morro Bento', 'Rua do Morro Bento', -8.8900, 13.1950, [
+                ['Muamba de galinha', 'Com funge e feijão de óleo de palma', 4500], ['Calulu de peixe', 'Peixe seco, quiabos e batata-doce', 5000],
+                ['Mufete', 'Peixe grelhado, banana-pão e mandioca', 6500], ['Sumo de múcua', null, 1200]]],
+            ['Farmácia Saúde Viva', 'demo-farmacia', 'farmacia', 'Kilamba', 'Cidade do Kilamba', 'Bloco R, loja 3', -8.9970, 13.2700, [
+                ['Paracetamol 500 mg', 'Caixa de 20 comprimidos', 900], ['Teste de malária', 'Teste rápido', 2500], ['Protetor solar FPS 50', null, 7500]]],
+            ['Café Kianda', 'demo-cafe', 'cafe', 'Ingombota', 'Ingombota', 'Rua Rainha Ginga', -8.8140, 13.2340, [
+                ['Café expresso', null, 500], ['Galão', null, 900], ['Pão com chouriço', null, 1500]]],
+        ];
+
+        foreach ($examples as [$name, $slug, $category, $municipality, $neighborhood, $address, $lat, $lng, $items]) {
+            $owner = User::create(['name' => $name, 'email' => $slug.'@agendaja.test', 'password' => Hash::make(Str::random(32))]);
+            $owner->forceFill(['email_verified_at' => now()])->save();
+            $phone = '92'.random_int(1000000, 9999999);
+
+            $business = $owner->business()->create([
+                'name' => $name,
+                'slug' => $slug,
+                'phone' => $phone,
+                'whatsapp' => $phone,
+                'category' => $category,
+                'mode' => 'contacto',
+                'municipality' => $municipality,
+                'neighborhood' => $neighborhood,
+                'address' => $address,
+                'latitude' => $lat,
+                'longitude' => $lng,
+                'notice' => 'Negócio de exemplo da demonstração.',
+            ]);
+            $business->createDefaultSchedule();
+
+            foreach ($items as $position => [$itemName, $description, $price]) {
+                $business->catalogItems()->create(['name' => $itemName, 'description' => $description, 'price' => $price, 'position' => $position + 1]);
             }
         }
     }

@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\BusinessCategory;
 use App\Models\Business;
+use App\Support\Phone;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -15,6 +17,8 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
     public string $description = '';
     public string $category = '';
     public string $category_other = '';
+    public string $mode = '';
+    public bool $hasWhatsapp = true;
     public string $municipality = '';
     public string $neighborhood = '';
     public string $landmark = '';
@@ -44,6 +48,12 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
         $this->slug = Str::slug($value);
     }
 
+    /** Cada categoria começa com o seu modelo (ou mantém o escolhido, se a categoria o permite). */
+    public function updatedCategory(string $value): void
+    {
+        $this->mode = BusinessCategory::tryFrom($value) ? Business::resolveMode($value, $this->mode)->value : '';
+    }
+
     public function save(): void
     {
         $validated = $this->validate([
@@ -64,8 +74,18 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
             $validated['category_other'] = null;
         }
 
+        $validated['mode'] = Business::resolveMode($validated['category'], $validated['mode'] ?? null)->value;
+        $validated['whatsapp'] = $this->hasWhatsapp && Phone::isMobile($validated['phone']) ? $validated['phone'] : null;
+
         $business = auth()->user()->business()->create(array_map(fn ($v) => $v === '' ? null : $v, $validated));
         $business->createDefaultSchedule();
+
+        if ($business->isContactOnly()) {
+            session()->flash('status', 'Negócio criado! Junte o que '.($business->catalogLabel() === 'Menu' ? 'serve' : 'vende').' e as fotos para a sua página ficar completa.');
+            $this->redirectRoute('catalog.index', navigate: true);
+
+            return;
+        }
 
         session()->flash('status', 'Negócio criado! Agora adicione os seus serviços.');
 
@@ -86,7 +106,7 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
         <flux:input wire:model.live.debounce.300ms="name" label="Nome do negócio" placeholder="Ex.: Barbearia Kilamba" required autofocus />
 
         <flux:field>
-            <flux:label>Link da sua página de marcações</flux:label>
+            <flux:label>Link da sua página</flux:label>
             <flux:input.group>
                 <flux:input.group.prefix>{{ str(config('app.url'))->after('://') }}/</flux:input.group.prefix>
                 <flux:input wire:model.blur="slug" placeholder="barbearia-kilamba" />
@@ -95,7 +115,10 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
             <flux:error name="slug" />
         </flux:field>
 
-        <flux:input wire:model="phone" label="Telefone" type="tel" placeholder="923 000 000" required />
+        <div class="space-y-2">
+            <flux:input wire:model="phone" label="Telefone" type="tel" placeholder="923 000 000" required />
+            <flux:checkbox wire:model="hasWhatsapp" label="Este número tem WhatsApp (os clientes podem escrever-lhe)" />
+        </div>
 
         @include('livewire.business.partials.profile-fields')
         <flux:text class="!-mt-3 text-sm">A categoria e o bairro ajudam os clientes a encontrá-lo no Explorar. O sítio exato no mapa pode marcar depois, em Negócio.</flux:text>

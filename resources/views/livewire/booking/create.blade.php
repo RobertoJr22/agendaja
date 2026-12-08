@@ -205,7 +205,7 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function rendering($view): void
     {
-        $view->title($this->business->name.' · Marcar');
+        $view->title($this->business->name.($this->business->isContactOnly() ? '' : ' · Marcar'));
     }
 
     // ── Dados calculados ────────────────────────────────────────────
@@ -659,7 +659,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                     @endif
                     {{-- Partilhar: menu do telemóvel, ou WhatsApp no computador --}}
                     <button type="button" aria-label="Partilhar" title="Partilhar"
-                        x-data="{ share() { const d = { title: @js($business->name), text: @js('Marque em '.$business->name.':'), url: @js(url($business->slug)) }; navigator.share ? navigator.share(d).catch(() => {}) : window.open('https://wa.me/?text=' + encodeURIComponent(d.text + ' ' + d.url), '_blank') } }"
+                        x-data="{ share() { const d = { title: @js($business->name), text: @js(($business->isContactOnly() ? 'Conheça ' : 'Marque em ').$business->name.':'), url: @js(url($business->slug)) }; navigator.share ? navigator.share(d).catch(() => {}) : window.open('https://wa.me/?text=' + encodeURIComponent(d.text + ' ' + d.url), '_blank') } }"
                         x-on:click="share()" class="ml-auto rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 active:scale-90 dark:hover:bg-zinc-800">
                         <flux:icon.share class="size-6" />
                     </button>
@@ -720,6 +720,9 @@ new #[Layout('components.layouts.public')] class extends Component {
         @endif
     </header>
 
+    @if ($business->isContactOnly())
+        @include('livewire.booking.partials.contact-page')
+    @else
     {{-- Indicador de passos --}}
     <ol class="mb-6 flex items-center gap-2 text-sm font-medium" aria-label="Passos">
         @foreach ([1 => 'Serviços', 2 => 'Data e hora', 3 => 'Os seus dados'] as $n => $label)
@@ -1024,4 +1027,5 @@ new #[Layout('components.layouts.public')] class extends Component {
             @include('livewire.booking.partials.next-button', ['chosen' => $this->chosen])
         </div>
     </div>
+    @endif
 </div>

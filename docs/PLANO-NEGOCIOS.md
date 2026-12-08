@@ -8,7 +8,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 
 | Fase | O que traz | Estado |
 |---|---|---|
-| A | Modelo **Contacto** e as categorias novas | planeada |
+| A | Modelo **Contacto** e as categorias novas | feita |
 | B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | planeada |
 | C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | planeada |
 
@@ -132,6 +132,8 @@ Para reservar **uma unidade por dias**: quartos, apartamentos, viaturas, salões
 ## Categorias e o seu modelo
 
 **Serviço** já existe; os outros chegam nas Fases A, B e C. Quando a categoria permite um segundo modelo, aparece entre parênteses.
+
+No app, cada linha é uma categoria (ex.: "Oficina e mecânico"). Os outros nomes da linha (pneus, eletricista auto…) não aparecem na lista, mas a pesquisa do Explorar encontra-os.
 
 ### Comer e beber
 | Categoria | Modelo |

@@ -2,7 +2,9 @@
 
 @php
     $url = url($business->slug);
-    $message = "Marque o seu horário em {$business->name} aqui: {$url}";
+    $message = $business->isContactOnly()
+        ? "Conheça {$business->name}: {$url}"
+        : "Marque o seu horário em {$business->name} aqui: {$url}";
 @endphp
 
 {{-- Link do negócio: copiar, enviar por WhatsApp, QR code e cartaz para imprimir --}}
@@ -15,7 +17,7 @@
 
         <div class="min-w-0 flex-1">
             <flux:heading size="lg" class="!font-bold">Partilhe o seu link</flux:heading>
-            <flux:text class="mt-1">Os clientes marcam sozinhos por este link. Ponha-o no estado do WhatsApp, no Instagram e no balcão.</flux:text>
+            <flux:text class="mt-1">{{ $business->isContactOnly() ? 'Neste link os clientes veem as fotos, o horário e o '.mb_strtolower($business->catalogLabel()).', e falam consigo.' : 'Os clientes marcam sozinhos por este link.' }} Ponha-o no estado do WhatsApp, no Instagram e no balcão.</flux:text>
 
             <div class="mt-3 flex items-center gap-2 rounded-lg bg-zinc-100 px-3 py-2 text-sm dark:bg-zinc-800">
                 <flux:icon.link variant="micro" class="shrink-0 text-zinc-400" />
