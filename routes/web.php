@@ -39,7 +39,8 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // Menu ou catálogo (modelo Contacto).
-        Volt::route('catalogo', 'catalog.index')->middleware('mode:contacto')->name('catalog.index');
+        Volt::route('catalogo', 'catalog.index')->middleware('mode:contacto,mesa')->name('catalog.index');
+        Volt::route('mesas', 'spots.index')->middleware('mode:mesa')->name('spots.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
         Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');
         Route::get('negocio/qr.svg', function () {

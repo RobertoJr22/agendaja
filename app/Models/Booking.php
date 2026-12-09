@@ -18,7 +18,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
+        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
@@ -50,6 +50,8 @@ class Booking extends Model
             'payment_method' => PaymentMethod::class,
             'is_walk_in' => 'boolean',
             'staff_requested' => 'boolean',
+            'zone_requested' => 'boolean',
+            'party_size' => 'integer',
             'late_fee_waived' => 'boolean',
             'total_price' => 'decimal:2',
             'late_fee' => 'decimal:2',
@@ -65,6 +67,23 @@ class Booking extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** Mesa ou lugar (reservas do modelo Mesa/lugar). */
+    public function spot(): BelongsTo
+    {
+        return $this->belongsTo(Spot::class);
+    }
+
+    public function zone(): BelongsTo
+    {
+        return $this->belongsTo(Zone::class);
+    }
+
+    /** É uma reserva de mesa/lugar (e não uma marcação de serviço)? */
+    public function isReservation(): bool
+    {
+        return $this->party_size !== null;
     }
 
     protected static function booted(): void

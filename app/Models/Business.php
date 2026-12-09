@@ -24,7 +24,7 @@ class Business extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'slug', 'phone', 'whatsapp', 'mode', 'address', 'description', 'notice', 'logo_path', 'cover_path',
+        'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'address', 'description', 'notice', 'logo_path', 'cover_path',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
@@ -54,6 +54,7 @@ class Business extends Model
             'late_fee_value' => 'decimal:2',
             'category' => BusinessCategory::class,
             'mode' => BusinessMode::class,
+            'accepts_reservations' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -154,6 +155,26 @@ class Business extends Model
         return $this->businessMode() === BusinessMode::Contact;
     }
 
+    /** Modelo Mesa/lugar (com ou sem reservas ligadas). */
+    public function usesTables(): bool
+    {
+        return $this->businessMode() === BusinessMode::Table;
+    }
+
+    /** Mesa/lugar com o interruptor "Aceitar reservas online" ligado. */
+    public function takesReservations(): bool
+    {
+        return $this->usesTables() && $this->accepts_reservations;
+    }
+
+    /** "mesa" ou "campo" (campos de jogos), para os textos. */
+    public function spotWord(bool $plural = false): string
+    {
+        $word = $this->category === BusinessCategory::SportsField ? 'campo' : 'mesa';
+
+        return $plural ? $word.'s' : $word;
+    }
+
     /** "Menu" ou "Catálogo", conforme a categoria. */
     public function catalogLabel(): string
     {
@@ -163,6 +184,18 @@ class Business extends Model
     public function catalogItems(): HasMany
     {
         return $this->hasMany(CatalogItem::class)->ordered();
+    }
+
+    /** Zonas do modelo Mesa/lugar (Sala, Esplanada, Sala VIP…). */
+    public function zones(): HasMany
+    {
+        return $this->hasMany(Zone::class)->ordered();
+    }
+
+    /** Mesas, campos ou salas que se reservam. */
+    public function spots(): HasMany
+    {
+        return $this->hasMany(Spot::class)->ordered();
     }
 
     /** Link do WhatsApp do negócio, com uma mensagem já escrita. */
@@ -377,7 +410,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**
