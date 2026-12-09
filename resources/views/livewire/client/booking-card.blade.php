@@ -89,7 +89,7 @@ new class extends Component {
                 <flux:badge size="sm" :color="$badge[1]" class="shrink-0">{{ $badge[0] }}</flux:badge>
             </div>
             <div class="truncate text-sm text-zinc-600 dark:text-zinc-400">
-                <span class="first-letter:uppercase">{{ $booking->starts_at->translatedFormat('D') }}</span>, {{ $booking->starts_at->format('H:i') }} · {{ $booking->items->pluck('name')->join(' + ') }}
+                <span class="first-letter:uppercase">{{ $booking->starts_at->translatedFormat('D') }}</span>, {{ $booking->starts_at->format('H:i') }} · {{ $booking->summary() }}
             </div>
             @if ($booking->staffMember)
                 <div class="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
@@ -128,6 +128,9 @@ new class extends Component {
                 </div>
             </div>
 
+            @if ($booking->isReservation())
+                @include('livewire.booking.partials.reservation-box')
+            @else
             <div class="mt-4 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">
                 @foreach ($booking->items as $item)
                     <div class="flex justify-between gap-3"><span>{{ $item->name }}</span><span>{{ format_kz($item->price) }}</span></div>
@@ -139,6 +142,7 @@ new class extends Component {
                     <span>Total <span class="text-xs font-normal text-zinc-500">(pago no local)</span></span><span>{{ format_kz($booking->total_price) }}</span>
                 </div>
             </div>
+            @endif
 
             @include('livewire.booking.partials.customer-messages', ['embedded' => true])
             @include('livewire.booking.partials.customer-complaint', ['embedded' => true])

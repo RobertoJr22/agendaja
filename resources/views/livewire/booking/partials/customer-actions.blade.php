@@ -5,11 +5,11 @@
     <div class="mt-6 flex flex-col items-center gap-2">
         @if ($this->canCancel())
             <div class="flex gap-2">
-                @unless ($rescheduling)
+                @unless ($rescheduling || $booking->isReservation())
                     <flux:button size="sm" icon="calendar-days" wire:click="startReschedule">Remarcar</flux:button>
                 @endunless
-                <flux:button variant="ghost" size="sm" icon="x-mark" wire:click="cancel" wire:confirm="Tem a certeza que quer cancelar esta marcação?">
-                    Cancelar marcação
+                <flux:button variant="ghost" size="sm" icon="x-mark" wire:click="cancel" wire:confirm="Tem a certeza que quer cancelar esta {{ $booking->word() }}?">
+                    Cancelar {{ $booking->word() }}
                 </flux:button>
             </div>
         @else
@@ -19,6 +19,6 @@
     </div>
 @elseif ($status === BookingStatus::Cancelled)
     <div class="mt-6 text-center">
-        <flux:button variant="primary" :href="route('booking.public', $business)" icon="calendar-days">Fazer nova marcação</flux:button>
+        <flux:button variant="primary" :href="route('booking.public', $business)" icon="calendar-days">Fazer nova {{ $booking->word() }}</flux:button>
     </div>
 @endif

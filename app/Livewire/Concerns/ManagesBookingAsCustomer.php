@@ -94,6 +94,11 @@ trait ManagesBookingAsCustomer
 
     public function startReschedule(): void
     {
+        // Reservas de mesa não se remarcam online: cancela-se e reserva-se de novo.
+        if ($this->booking->isReservation()) {
+            return;
+        }
+
         $this->rescheduling = true;
         $this->justRescheduled = false;
         $this->newDate = $this->booking->starts_at->toDateString();
@@ -142,6 +147,12 @@ trait ManagesBookingAsCustomer
     public function reschedule(RescheduleBooking $action): void
     {
         $this->authorizeCustomer();
+
+        if ($this->booking->isReservation()) {
+            $this->addError('reschedule', 'Para mudar uma reserva, cancele-a e faça outra.');
+
+            return;
+        }
 
         if (! $this->newDate || ! $this->newTime) {
             $this->addError('reschedule', 'Escolha o novo dia e hora.');

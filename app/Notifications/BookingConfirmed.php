@@ -9,18 +9,20 @@ class BookingConfirmed extends BookingNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
+        $word = $this->booking->word();
+
         return $this->details((new MailMessage)
-            ->subject('Marcação confirmada · '.$this->booking->business->name)
+            ->subject(ucfirst($word).' confirmada · '.$this->booking->business->name)
             ->greeting('Olá, '.str($notifiable->name)->before(' ').'!')
-            ->line('A sua marcação está confirmada.'))
-            ->action('Ver ou cancelar a marcação', $this->customerLink())
-            ->line('O pagamento é feito no local, depois do atendimento.');
+            ->line("A sua {$word} está confirmada."))
+            ->action("Ver ou cancelar a {$word}", $this->customerLink())
+            ->line($this->booking->isReservation() ? 'Paga o que consumir, no local.' : 'O pagamento é feito no local, depois do atendimento.');
     }
 
     public function toText(object $notifiable): ?string
     {
         $b = $this->booking;
 
-        return "Marcação confirmada em {$b->business->name}: {$this->when()} ({$b->items->pluck('name')->join(' + ')}). Ver ou cancelar: {$this->customerLink()}";
+        return ucfirst($b->word())." confirmada em {$b->business->name}: {$this->when()} ({$b->summary()}). Ver ou cancelar: {$this->customerLink()}";
     }
 }

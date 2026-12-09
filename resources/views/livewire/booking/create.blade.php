@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\CreateBooking;
+use App\Actions\CreateReservation;
+use App\Services\TableAvailability;
 use App\Actions\PhoneSignIn;
 use App\Enums\ServiceLocation;
 use App\Models\ClientAddress;
@@ -32,6 +34,10 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public ?string $date = null;
     public ?string $time = null;
+
+    // Reserva de mesa/lugar (modelo Mesa/lugar)
+    public int $party = 2;
+    public ?int $zoneId = null;
 
     public string $name = '';
     public string $phone = '';
@@ -83,6 +89,8 @@ new #[Layout('components.layouts.public')] class extends Component {
             'time' => $this->time,
             'place' => $this->place,
             'notes' => $this->notes,
+            'party' => $this->party,
+            'zoneId' => $this->zoneId,
         ]);
         session()->put('url.intended', url($this->business->slug));
 
@@ -95,6 +103,24 @@ new #[Layout('components.layouts.public')] class extends Component {
         $draft = session()->pull('booking_draft');
 
         if (! is_array($draft) || ($draft['business_id'] ?? null) !== $this->business->id) {
+            return;
+        }
+
+        if ($this->reserving) {
+            $this->notes = (string) ($draft['notes'] ?? '');
+            $this->setParty((int) ($draft['party'] ?? 2));
+            $this->zoneId = $this->zoneOptions->contains('id', $draft['zoneId'] ?? null) ? $draft['zoneId'] : null;
+            $this->date = $draft['date'] ?? null;
+            $this->step = 2;
+            unset($this->availableTimes);
+
+            if ($this->date && in_array($draft['time'] ?? null, collect($this->availableTimes)->flatten()->all(), true)) {
+                $this->time = $draft['time'];
+                $this->step = 3;
+            } else {
+                $this->selectFirstAvailableDay();
+            }
+
             return;
         }
 
@@ -205,7 +231,54 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function rendering($view): void
     {
-        $view->title($this->business->name.($this->business->isContactOnly() ? '' : ' · Marcar'));
+        $view->title($this->business->name.match (true) {
+            $this->reserving => ' · Reservar',
+            $this->business->isContactOnly() || $this->business->usesTables() => '',
+            default => ' · Marcar',
+        });
+    }
+
+    // ── Reserva de mesa/lugar ───────────────────────────────────────
+
+    /** Modelo Mesa/lugar com reservas ligadas e pelo menos uma mesa que se pode reservar online. */
+    #[Computed]
+    public function reserving(): bool
+    {
+        return $this->business->takesReservations()
+            && $this->business->spots()->active()->whereHas('zone', fn ($q) => $q->where('accepts_online', true))->exists();
+    }
+
+    /** Zonas onde há lugar para o grupo. */
+    #[Computed]
+    public function zoneOptions()
+    {
+        return (new TableAvailability($this->business))->candidateSpots($this->party)
+            ->pluck('zone')->unique('id')->sortBy(fn ($z) => [$z->position, $z->id])->values();
+    }
+
+    #[Computed]
+    public function chosenZone()
+    {
+        return $this->zoneId ? $this->zoneOptions->firstWhere('id', $this->zoneId) : null;
+    }
+
+    public function setParty(int $people): void
+    {
+        $this->party = max(1, min($people, (int) $this->business->max_party_online));
+        $this->time = null;
+        unset($this->zoneOptions, $this->chosenZone, $this->availableTimes);
+
+        if ($this->zoneId && ! $this->zoneOptions->contains('id', $this->zoneId)) {
+            $this->zoneId = null;
+            unset($this->chosenZone);
+        }
+    }
+
+    public function selectZone(?int $id): void
+    {
+        $this->zoneId = $id && $this->zoneOptions->contains('id', $id) ? $id : null;
+        $this->time = null;
+        unset($this->chosenZone, $this->availableTimes);
     }
 
     // ── Dados calculados ────────────────────────────────────────────
@@ -316,6 +389,18 @@ new #[Layout('components.layouts.public')] class extends Component {
     #[Computed]
     public function availableTimes(): array
     {
+        if ($this->date && $this->reserving) {
+            return (new TableAvailability($this->business))
+                ->slotsFor(CarbonImmutable::parse($this->date), $this->party, $this->zoneId)
+                ->groupBy(fn ($slot) => match (true) {
+                    $slot->hour < 12 => 'Manhã',
+                    $slot->hour < 18 => 'Tarde',
+                    default => 'Noite',
+                })
+                ->map(fn ($group) => $group->map->format('H:i')->all())
+                ->all();
+        }
+
         if (! $this->date || ! $this->duration) {
             return [];
         }
@@ -366,6 +451,22 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function goToSchedule(): void
     {
+        if ($this->reserving) {
+            if ($this->zoneOptions->isEmpty()) {
+                $this->addError('party', 'Não há '.$this->business->spotWord(plural: true).' para '.$this->party.' pessoas. Fale com o negócio por WhatsApp ou chamada.');
+
+                return;
+            }
+
+            $this->step = 2;
+
+            if (! $this->date || empty($this->availableTimes)) {
+                $this->selectFirstAvailableDay();
+            }
+
+            return;
+        }
+
         if (! $this->chosen->count()) {
             $this->addError('services', 'Escolha pelo menos um serviço.');
 
@@ -481,7 +582,17 @@ new #[Layout('components.layouts.public')] class extends Component {
         RateLimiter::hit($key, 600);
 
         try {
-            $booking = $action->handle(
+            $booking = $this->reserving
+                ? app(CreateReservation::class)->handle(
+                    $this->business,
+                    $this->party,
+                    CarbonImmutable::parse("{$this->date} {$this->time}"),
+                    ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email, 'notes' => $this->notes],
+                    $this->accept,
+                    $this->zoneId,
+                    $user,
+                )
+                : $action->handle(
                 $this->business,
                 $this->selected,
                 CarbonImmutable::parse("{$this->date} {$this->time}"),
@@ -499,7 +610,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 unset($this->availableTimes);
             }
 
-            if (isset($e->errors()['services']) || isset($e->errors()['location'])) {
+            if (isset($e->errors()['services']) || isset($e->errors()['location']) || isset($e->errors()['party'])) {
                 $this->step = 1;
             }
 
@@ -720,12 +831,12 @@ new #[Layout('components.layouts.public')] class extends Component {
         @endif
     </header>
 
-    @if ($business->isContactOnly())
+    @if ($business->isContactOnly() || ($business->usesTables() && ! $this->reserving))
         @include('livewire.booking.partials.contact-page')
     @else
     {{-- Indicador de passos --}}
     <ol class="mb-6 flex items-center gap-2 text-sm font-medium" aria-label="Passos">
-        @foreach ([1 => 'Serviços', 2 => 'Data e hora', 3 => 'Os seus dados'] as $n => $label)
+        @foreach ([1 => $this->reserving ? 'Pessoas' : 'Serviços', 2 => 'Data e hora', 3 => 'Os seus dados'] as $n => $label)
             <li class="flex items-center gap-2">
                 <span @class([
                     'flex size-7 items-center justify-center rounded-full text-xs font-bold transition-colors duration-300',
@@ -743,8 +854,10 @@ new #[Layout('components.layouts.public')] class extends Component {
     <div class="grid gap-6 lg:grid-cols-3">
         {{-- min-w-0: impede que a fila de dias (com scroll) alargue a coluna --}}
         <div class="min-w-0 lg:col-span-2">
-            {{-- PASSO 1: serviços --}}
-            @if ($step === 1)
+            {{-- PASSO 1: pessoas e zona (reserva) ou serviços --}}
+            @if ($step === 1 && $this->reserving)
+                @include('livewire.booking.partials.reserve-step')
+            @elseif ($step === 1)
                 <section wire:key="step-1" class="animate-scale-in">
                     <h2 class="mb-4 text-lg font-bold">O que deseja marcar?</h2>
                     <flux:error name="services" class="mb-3" />
@@ -806,7 +919,7 @@ new #[Layout('components.layouts.public')] class extends Component {
             {{-- PASSO 2: data e hora --}}
             @if ($step === 2)
                 <section wire:key="step-2" class="animate-scale-in">
-                    @if ($this->staffOptions->count() > 1)
+                    @if (! $this->reserving && $this->staffOptions->count() > 1)
                         <h2 class="mb-3 text-lg font-bold">Com quem?</h2>
                         <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="radiogroup" aria-label="Profissional">
                             <button type="button" wire:click="selectStaff(null)" role="radio" aria-checked="{{ $staffId === null ? 'true' : 'false' }}"
@@ -898,7 +1011,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <div class="flex items-center gap-3 rounded-xl bg-brand-50 p-3 text-sm dark:bg-brand-950/50">
                                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{{ auth()->user()->initials() }}</span>
                                         <div class="min-w-0 flex-1">
-                                            <div class="font-semibold">A marcar com a sua conta</div>
+                                            <div class="font-semibold">{{ $this->reserving ? 'A reservar' : 'A marcar' }} com a sua conta</div>
                                             <div class="truncate text-zinc-600 dark:text-zinc-400">{{ auth()->user()->contactLine() }}</div>
                                         </div>
                                     </div>
@@ -908,7 +1021,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     </div>
                                 @else
                                     <flux:callout icon="exclamation-triangle" color="amber">
-                                        <flux:callout.text>Está a usar uma conta Empresa. Para marcar, saia e entre com uma conta Cliente.</flux:callout.text>
+                                        <flux:callout.text>Está a usar uma conta Empresa. Para {{ $this->reserving ? 'reservar' : 'marcar' }}, saia e entre com uma conta Cliente.</flux:callout.text>
                                     </flux:callout>
                                     <flux:error name="account" />
                                 @endif
@@ -974,13 +1087,19 @@ new #[Layout('components.layouts.public')] class extends Component {
                                 @endif
                             @endauth
 
-                            <flux:textarea wire:model="notes" label="Observações" rows="2" placeholder="Ex.: É a primeira vez, quero só aparar (opcional)" />
+                            <flux:textarea wire:model="notes" label="Observações" rows="2" :placeholder="$this->reserving ? 'Ex.: Aniversário, cadeira de bebé (opcional)' : 'Ex.: É a primeira vez, quero só aparar (opcional)'" />
                         </div>
 
                         <div class="card p-5 sm:p-6">
                             <h3 class="mb-3 font-bold">Regras de {{ $business->name }}</h3>
                             <ul class="space-y-2.5 text-sm">
-                                @foreach ($business->publicRules($this->total) as $rule)
+                                @if ($this->reserving && ($zoneRules = $this->chosenZone?->rulesLine()))
+                                    <li class="-m-2 flex gap-2.5 rounded-lg bg-highlight-400/10 p-2 font-medium text-highlight-600 dark:text-highlight-400">
+                                        <flux:icon.information-circle variant="mini" class="mt-px shrink-0" />
+                                        <span>{{ $this->chosenZone->name }}: {{ $zoneRules }}</span>
+                                    </li>
+                                @endif
+                                @foreach ($business->publicRules($this->total, reservation: $this->reserving) as $rule)
                                     <li @class(['flex gap-2.5', 'rounded-lg bg-highlight-400/10 p-2 -m-2 font-medium text-highlight-600 dark:text-highlight-400' => $rule['highlight'] ?? false])>
                                         <flux:icon :name="$rule['icon']" variant="mini" class="mt-px shrink-0 {{ ($rule['highlight'] ?? false) ? '' : 'text-zinc-400' }}" />
                                         <span>{{ $rule['text'] }}</span>
@@ -991,7 +1110,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                 <flux:checkbox wire:model="accept" label="Li e aceito as regras" />
                                 <flux:error name="accept" />
                                 <p class="mt-3 text-xs text-zinc-500">
-                                    Os seus dados são usados só para gerir esta marcação. Veja a
+                                    Os seus dados são usados só para gerir esta {{ $this->reserving ? 'reserva' : 'marcação' }}. Veja a
                                     <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
                                 </p>
                             </div>
@@ -1004,7 +1123,11 @@ new #[Layout('components.layouts.public')] class extends Component {
         {{-- Resumo (fixo ao lado no computador, barra em baixo no telemóvel) --}}
         <aside class="lg:col-span-1">
             <div class="card hidden p-5 lg:sticky lg:top-6 lg:block animate-fade-up [animation-delay:120ms]">
+                @if ($this->reserving)
+                    @include('livewire.booking.partials.reserve-summary')
+                @else
                 @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee])
+                @endif
             </div>
         </aside>
     </div>
@@ -1015,7 +1138,12 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <flux:button variant="ghost" icon="arrow-left" wire:click="back" aria-label="Voltar" />
             @endif
             <div class="min-w-0 flex-1 text-sm leading-tight">
-                @if ($this->chosen->count())
+                @if ($this->reserving)
+                    <div class="font-bold">{{ $party === 1 ? '1 pessoa' : $party.' pessoas' }}{{ $this->chosenZone ? ' · '.$this->chosenZone->name : '' }}</div>
+                    <div class="truncate text-zinc-500">
+                        @if ($time) {{ CarbonImmutable::parse($date)->translatedFormat('D, j M') }} às {{ $time }} @else Escolha o dia e a hora @endif
+                    </div>
+                @elseif ($this->chosen->count())
                     <div class="font-bold">{{ format_kz($this->total) }}</div>
                     <div class="truncate text-zinc-500">
                         {{ format_duration($this->duration) }}@if ($time) · {{ CarbonImmutable::parse($date)->translatedFormat('D, j M') }} às {{ $time }}@endif
@@ -1024,7 +1152,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <span class="text-zinc-500">Escolha um ou mais serviços</span>
                 @endif
             </div>
-            @include('livewire.booking.partials.next-button', ['chosen' => $this->chosen])
+            @include('livewire.booking.partials.next-button', ['chosen' => $this->chosen, 'reserving' => $this->reserving])
         </div>
     </div>
     @endif

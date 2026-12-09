@@ -10,8 +10,8 @@ class NewBookingForOwner extends BookingNotification
     public function toMail(object $notifiable): MailMessage
     {
         return $this->details((new MailMessage)
-            ->subject('Nova marcação: '.$this->booking->customer->name.' · '.$this->booking->starts_at->format('d/m H:i'))
-            ->greeting('Nova marcação!')
+            ->subject('Nova '.$this->booking->word().': '.$this->booking->customer->name.' · '.$this->booking->starts_at->format('d/m H:i'))
+            ->greeting('Nova '.$this->booking->word().'!')
             ->line('**Cliente:** '.$this->booking->customer->name.' ('.$this->booking->customer->phone.')'))
             ->action('Abrir agenda', $this->ownerLink());
     }
@@ -20,6 +20,6 @@ class NewBookingForOwner extends BookingNotification
     {
         $b = $this->booking;
 
-        return "Nova marcação: {$b->customer->name} ({$b->customer->phone}), {$this->when()} - {$b->items->pluck('name')->join(' + ')}.";
+        return "Nova {$b->word()}: {$b->customer->name} ({$b->customer->phone}), {$this->when()} - {$b->summary()}.";
     }
 }

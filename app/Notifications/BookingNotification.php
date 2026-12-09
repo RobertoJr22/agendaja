@@ -70,13 +70,24 @@ abstract class BookingNotification extends Notification implements ShouldQueue
     /** Bloco com os detalhes da marcação, igual em todos os emails. */
     protected function details(MailMessage $mail): MailMessage
     {
-        $b = $this->booking->loadMissing(['business', 'items', 'customer', 'staffMember']);
+        $b = $this->booking->loadMissing(['business', 'items', 'customer', 'staffMember', 'zone', 'spot']);
 
         $mail = $mail
             ->line('**Código:** '.$b->code)
-            ->line('**Quando:** '.ucfirst($b->starts_at->translatedFormat('l, j \d\e F')).', '.$b->starts_at->format('H:i').'–'.$b->ends_at->format('H:i'))
-            ->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price)
-                .($b->travel_fee > 0 ? ' (inclui deslocação de '.format_kz($b->travel_fee).')' : ''));
+            ->line('**Quando:** '.ucfirst($b->starts_at->translatedFormat('l, j \d\e F')).', '.$b->starts_at->format('H:i').'–'.$b->ends_at->format('H:i'));
+
+        if ($b->isReservation()) {
+            $mail->line('**Reserva:** '.$b->summary());
+
+            if ($rules = $b->zone?->rulesLine()) {
+                $mail->line('**Regras da zona:** '.$rules);
+            }
+
+            return $mail->line('**Onde:** '.$b->business->name.($b->business->address ? ' — '.$b->business->address : ''));
+        }
+
+        $mail->line('**Serviços:** '.$b->items->pluck('name')->join(' + ').' · '.format_kz($b->total_price)
+            .($b->travel_fee > 0 ? ' (inclui deslocação de '.format_kz($b->travel_fee).')' : ''));
 
         if ($b->staffMember) {
             $mail->line('**Com:** '.$b->staffMember->name);

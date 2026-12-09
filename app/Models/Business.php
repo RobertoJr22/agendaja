@@ -418,15 +418,19 @@ class Business extends Model
      *
      * @return array<int, array{icon: string, text: string, highlight?: bool}>
      */
-    public function publicRules(?float $bookingTotal = null): array
+    public function publicRules(?float $bookingTotal = null, bool $reservation = false): array
     {
         $rules = [];
 
-        $rules[] = ['icon' => 'clock', 'text' => $this->tolerance_minutes > 0
-            ? "Tolerância de {$this->tolerance_minutes} min para atrasos. Atrasos podem encurtar o atendimento."
-            : 'Sem tolerância para atrasos. Atrasos podem encurtar o atendimento.'];
+        $rules[] = ['icon' => 'clock', 'text' => match (true) {
+            $reservation && $this->tolerance_minutes > 0 => "Tolerância de {$this->tolerance_minutes} min para atrasos. Depois disso, a {$this->spotWord()} pode ser dada a outro cliente.",
+            $reservation => "Sem tolerância para atrasos: a {$this->spotWord()} pode ser dada a outro cliente.",
+            $this->tolerance_minutes > 0 => "Tolerância de {$this->tolerance_minutes} min para atrasos. Atrasos podem encurtar o atendimento.",
+            default => 'Sem tolerância para atrasos. Atrasos podem encurtar o atendimento.',
+        }];
 
-        if ($this->late_fee_enabled && $this->late_fee_value) {
+        // A multa por atraso é uma percentagem do serviço; numa reserva não há valor.
+        if (! $reservation && $this->late_fee_enabled && $this->late_fee_value) {
             $fee = $this->late_fee_type === LateFeeType::Percent
                 ? rtrim(rtrim(number_format((float) $this->late_fee_value, 2, ',', ''), '0'), ',').'% do valor'
                 : format_kz($this->late_fee_value);
@@ -442,15 +446,17 @@ class Business extends Model
         $deadline = $this->cancel_deadline_minutes;
         $plural = fn (int $n, string $one, string $many) => $n.' '.($n === 1 ? $one : $many);
 
+        $can = $reservation ? 'Pode cancelar' : 'Pode cancelar ou remarcar';
+
         $rules[] = ['icon' => 'x-circle', 'text' => match (true) {
-            $deadline === 0 => 'Pode cancelar ou remarcar a qualquer momento.',
-            $deadline % 1440 === 0 => 'Pode cancelar ou remarcar até '.$plural($deadline / 1440, 'dia', 'dias').' antes.',
-            $deadline % 60 === 0 => 'Pode cancelar ou remarcar até '.$plural($deadline / 60, 'hora', 'horas').' antes.',
-            default => "Pode cancelar ou remarcar até {$deadline} min antes.",
+            $deadline === 0 => "{$can} a qualquer momento.",
+            $deadline % 1440 === 0 => "{$can} até ".$plural($deadline / 1440, 'dia', 'dias').' antes.',
+            $deadline % 60 === 0 => "{$can} até ".$plural($deadline / 60, 'hora', 'horas').' antes.',
+            default => "{$can} até {$deadline} min antes.",
         }];
 
-        $rules[] = ['icon' => 'user-minus', 'text' => "Após {$this->no_show_block_threshold} faltas sem aviso, deixa de poder marcar online."];
-        $rules[] = ['icon' => 'banknotes', 'text' => 'O pagamento é feito no local, depois do atendimento.'];
+        $rules[] = ['icon' => 'user-minus', 'text' => "Após {$this->no_show_block_threshold} faltas sem aviso, deixa de poder ".($reservation ? 'reservar' : 'marcar').' online.'];
+        $rules[] = ['icon' => 'banknotes', 'text' => $reservation ? 'Paga o que consumir, no local.' : 'O pagamento é feito no local, depois do atendimento.'];
 
         return $rules;
     }

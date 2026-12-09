@@ -86,10 +86,33 @@ class Booking extends Model
         return $this->party_size !== null;
     }
 
+    /** "reserva" ou "marcação", para os textos. */
+    public function word(): string
+    {
+        return $this->isReservation() ? 'reserva' : 'marcação';
+    }
+
+    /** O que foi marcado, numa linha: "Corte + Barba" ou "Mesa para 4 pessoas · Sala VIP". */
+    public function summary(): string
+    {
+        if (! $this->isReservation()) {
+            return $this->items->pluck('name')->join(' + ');
+        }
+
+        $people = $this->party_size === 1 ? '1 pessoa' : $this->party_size.' pessoas';
+
+        return ucfirst($this->business->spotWord()).' para '.$people.($this->zone ? ' · '.$this->zone->name : '');
+    }
+
     protected static function booted(): void
     {
         // Toda a marcação pertence a um funcionário; sem indicação, fica com o primeiro da equipa.
         static::creating(function (Booking $booking) {
+            // Reservas de mesa não ocupam a agenda de nenhum profissional.
+            if ($booking->party_size !== null) {
+                return;
+            }
+
             $booking->staff_member_id ??= StaffMember::query()
                 ->where('business_id', $booking->business_id)
                 ->active()

@@ -117,6 +117,9 @@ new #[Layout('components.layouts.public')] class extends Component {
             </div>
 
             {{-- O quê --}}
+            @if ($booking->isReservation())
+                @include('livewire.booking.partials.reservation-box')
+            @else
             <div class="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-800/50">
                 <ul class="space-y-1.5 text-sm">
                     @foreach ($booking->items as $item)
@@ -134,6 +137,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <span>{{ format_kz($booking->total_price) }}</span>
                 </div>
             </div>
+            @endif
 
             @if ($booking->notes)
                 <div class="text-sm"><span class="text-zinc-500">Observações:</span> {{ $booking->notes }}</div>
