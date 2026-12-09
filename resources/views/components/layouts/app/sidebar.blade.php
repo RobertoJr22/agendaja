@@ -32,6 +32,8 @@
                         <flux:navlist.item icon="squares-2x2" :href="route('spots.index')" :current="request()->routeIs('spots.*')" wire:navigate>{{ ucfirst($business->spotWord(plural: true)) }}</flux:navlist.item>
                         <flux:navlist.item icon="queue-list" :href="route('catalog.index')" :current="request()->routeIs('catalog.*')" wire:navigate>{{ $business->catalogLabel() }}</flux:navlist.item>
                         <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
+                    @elseif ($business?->usesStays())
+                        <flux:navlist.item icon="key" :href="route('units.index')" :current="request()->routeIs('units.*')" wire:navigate>{{ ucfirst($business->stayWords()['units']) }}</flux:navlist.item>
                     @else
                         <flux:navlist.item icon="calendar-days" :href="route('bookings.index')" :current="request()->routeIs('bookings.*')" wire:navigate>Marcações</flux:navlist.item>
                         <flux:navlist.item icon="scissors" :href="route('services.index')" :current="request()->routeIs('services.*')" wire:navigate>Serviços</flux:navlist.item>

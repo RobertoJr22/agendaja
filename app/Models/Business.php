@@ -25,7 +25,7 @@ class Business extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'address', 'description', 'notice', 'logo_path', 'cover_path',
+        'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'checkin_time', 'checkout_time', 'min_nights', 'stay_cancel_days', 'address', 'description', 'notice', 'logo_path', 'cover_path',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
@@ -56,6 +56,8 @@ class Business extends Model
             'category' => BusinessCategory::class,
             'mode' => BusinessMode::class,
             'accepts_reservations' => 'boolean',
+            'min_nights' => 'integer',
+            'stay_cancel_days' => 'integer',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -168,6 +170,44 @@ class Business extends Model
         return $this->usesTables() && $this->accepts_reservations;
     }
 
+    /** Modelo Quarto (com ou sem reservas ligadas). */
+    public function usesStays(): bool
+    {
+        return $this->businessMode() === BusinessMode::Stay;
+    }
+
+    /** Quarto com o interruptor "Aceitar reservas online" ligado. */
+    public function takesStays(): bool
+    {
+        return $this->usesStays() && $this->accepts_reservations;
+    }
+
+    /** Rent-a-car e salões cobram por dia (o último dia conta); os outros por noite. */
+    public function chargesPerDay(): bool
+    {
+        return in_array($this->category, [BusinessCategory::CarRental, BusinessCategory::EventHall], true);
+    }
+
+    /**
+     * As palavras do modelo Quarto para este negócio: um hotel tem "quartos" e
+     * "noites", um rent-a-car tem "viaturas", "dias" e "levantamento".
+     *
+     * @return array{unit: string, units: string, new: string, per: string, pers: string, in: string, out: string, inTime: string, outTime: string}
+     */
+    public function stayWords(): array
+    {
+        return match ($this->category) {
+            BusinessCategory::CarRental => ['unit' => 'viatura', 'units' => 'viaturas', 'new' => 'Nova viatura', 'per' => 'dia', 'pers' => 'dias',
+                'in' => 'Levantamento', 'out' => 'Devolução', 'inTime' => 'Hora de levantamento', 'outTime' => 'Hora de devolução'],
+            BusinessCategory::EventHall => ['unit' => 'espaço', 'units' => 'espaços', 'new' => 'Novo espaço', 'per' => 'dia', 'pers' => 'dias',
+                'in' => 'Primeiro dia', 'out' => 'Último dia', 'inTime' => 'Hora de entrada', 'outTime' => 'Hora de saída'],
+            BusinessCategory::Apartment => ['unit' => 'apartamento', 'units' => 'apartamentos', 'new' => 'Novo apartamento', 'per' => 'noite', 'pers' => 'noites',
+                'in' => 'Entrada', 'out' => 'Saída', 'inTime' => 'Hora de entrada (check-in)', 'outTime' => 'Hora de saída (check-out)'],
+            default => ['unit' => 'quarto', 'units' => 'quartos', 'new' => 'Novo quarto', 'per' => 'noite', 'pers' => 'noites',
+                'in' => 'Entrada', 'out' => 'Saída', 'inTime' => 'Hora de entrada (check-in)', 'outTime' => 'Hora de saída (check-out)'],
+        };
+    }
+
     /** "mesa" ou "campo" (campos de jogos), para os textos. */
     public function spotWord(bool $plural = false): string
     {
@@ -197,6 +237,23 @@ class Business extends Model
     public function spots(): HasMany
     {
         return $this->hasMany(Spot::class)->ordered();
+    }
+
+    /** Tipos de unidade do modelo Quarto (Quarto duplo, Suite, Toyota Hilux…). */
+    public function unitTypes(): HasMany
+    {
+        return $this->hasMany(UnitType::class)->ordered();
+    }
+
+    /** Quartos, apartamentos, viaturas ou salões que se reservam por dias. */
+    public function units(): HasMany
+    {
+        return $this->hasMany(Unit::class)->ordered();
+    }
+
+    public function unitBlocks(): HasMany
+    {
+        return $this->hasMany(UnitBlock::class);
     }
 
     /** Link do WhatsApp do negócio, com uma mensagem já escrita. */
@@ -431,7 +488,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

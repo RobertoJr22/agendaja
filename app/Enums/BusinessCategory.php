@@ -367,6 +367,20 @@ enum BusinessCategory: string
         return implode(' · ', $parts);
     }
 
+    /**
+     * Comodidades que o dono pode marcar em cada tipo de unidade (modelo Quarto).
+     *
+     * @return list<string>
+     */
+    public function amenityOptions(): array
+    {
+        return match ($this) {
+            self::CarRental => ['Ar condicionado', 'Caixa automática', 'Caixa manual', '4x4', '7 lugares', 'Com motorista', 'Seguro incluído', 'Quilómetros ilimitados'],
+            self::EventHall => ['Mesas e cadeiras', 'Som', 'Ar condicionado', 'Gerador', 'Cozinha', 'Estacionamento', 'Decoração', 'Segurança'],
+            default => ['Wi-Fi', 'Ar condicionado', 'TV', 'Casa de banho privativa', 'Água quente', 'Pequeno-almoço', 'Gerador', 'Estacionamento', 'Cozinha', 'Piscina', 'Varanda', 'Frigorífico'],
+        };
+    }
+
     /** "Menu" para quem serve comida; "Catálogo" para os outros. */
     public function catalogLabel(): string
     {

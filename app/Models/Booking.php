@@ -18,7 +18,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
+        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'unit_type_id', 'unit_id', 'guests', 'stay_from', 'stay_to', 'nights', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
@@ -52,6 +52,10 @@ class Booking extends Model
             'staff_requested' => 'boolean',
             'zone_requested' => 'boolean',
             'party_size' => 'integer',
+            'guests' => 'integer',
+            'nights' => 'integer',
+            'stay_from' => 'immutable_date',
+            'stay_to' => 'immutable_date',
             'late_fee_waived' => 'boolean',
             'total_price' => 'decimal:2',
             'late_fee' => 'decimal:2',
@@ -78,6 +82,22 @@ class Booking extends Model
     public function zone(): BelongsTo
     {
         return $this->belongsTo(Zone::class);
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    public function unitType(): BelongsTo
+    {
+        return $this->belongsTo(UnitType::class);
+    }
+
+    /** É uma estadia (modelo Quarto: datas de entrada e saída)? */
+    public function isStay(): bool
+    {
+        return $this->stay_from !== null;
     }
 
     /** É uma reserva de mesa/lugar (e não uma marcação de serviço)? */
@@ -109,7 +129,7 @@ class Booking extends Model
         // Toda a marcação pertence a um funcionário; sem indicação, fica com o primeiro da equipa.
         static::creating(function (Booking $booking) {
             // Reservas de mesa não ocupam a agenda de nenhum profissional.
-            if ($booking->party_size !== null) {
+            if ($booking->party_size !== null || $booking->stay_from !== null) {
                 return;
             }
 
