@@ -127,7 +127,7 @@ class ContactModeTest extends TestCase
     {
         $this->assertSame(BusinessMode::Service, Business::resolveMode('barbearia', 'contacto'));
         $this->assertSame(BusinessMode::Contact, Business::resolveMode('farmacia', 'servico'));
-        $this->assertSame(BusinessMode::Contact, Business::resolveMode('hotel', null)); // quartos ainda não existem
+        $this->assertSame(BusinessMode::Stay, Business::resolveMode('hotel', null));
     }
 
     // ── Menu / catálogo ─────────────────────────────────────────────

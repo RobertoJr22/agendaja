@@ -124,7 +124,7 @@ abstract class BookingNotification extends Notification implements ShouldQueue
     protected function ownerLink(): string
     {
         return match (true) {
-            $this->booking->isStay() => route('dashboard'),
+            $this->booking->isStay() => route('stays.index', ['dia' => $this->booking->stay_from->toDateString()]),
             $this->booking->isReservation() => route('reservations.index', ['dia' => $this->booking->starts_at->toDateString()]),
             default => route('bookings.index', ['dia' => $this->booking->starts_at->toDateString()]),
         };

@@ -23,7 +23,7 @@ enum BusinessMode: string
     /** Já pode ser usado (os outros chegam nas próximas fases). */
     public function isAvailable(): bool
     {
-        return in_array($this, [self::Service, self::Contact, self::Table], true);
+        return true;
     }
 
     /** Aceita reservas online? */
@@ -48,7 +48,7 @@ enum BusinessMode: string
             self::Service => 'Os clientes escolhem o serviço e a hora, e marcam sozinhos.',
             self::Contact => 'A sua página mostra fotos, horário e o menu ou catálogo. Os clientes falam consigo por WhatsApp ou chamada.',
             self::Table => 'Os clientes escolhem quantas pessoas são e a hora, e reservam mesa. Pode desligar as reservas quando quiser.',
-            self::Stay => 'Os clientes escolhem a data de entrada e de saída.',
+            self::Stay => 'Os clientes escolhem a data de entrada e de saída e reservam. Pode desligar as reservas quando quiser.',
         };
     }
 

@@ -42,7 +42,7 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Configuração guiada: negócio (com categoria e localização), serviços (duração e preço) e horário semanal com pausas e dias bloqueados.
 - **Serviços ao domicílio**: em cada serviço escolhe onde o faz (no local, ao domicílio ou nos dois), e define as zonas que atende, a taxa e o tempo de deslocação. A agenda bloqueia a ida e a volta do profissional.
 - **Categoria e localização** para aparecer no Explorar: categoria da lista, por grupos (ou "Outro", escrita pelo dono), município, bairro, morada, ponto de referência e o sítio no mapa.
-- **Modelo do negócio**, conforme a categoria: "Serviço" (marcações) ou "Só contacto", com **menu ou catálogo** (artigos com preço e foto, por ordem) e WhatsApp.
+- **Modelo do negócio**, conforme a categoria: "Serviço" (marcações), "Reserva de mesa" (zonas e mesas), "Reserva de quartos" (tipos, unidades, datas bloqueadas e calendário de ocupação; também viaturas e salões) ou "Só contacto", com **menu ou catálogo** (artigos com preço e foto, por ordem) e WhatsApp.
 - **Equipa**: profissionais com cor, serviços que fazem, horário próprio e folgas. Cada profissional tem a sua agenda, por isso o negócio atende vários clientes à mesma hora.
 - Agenda do dia e da semana, filtrável por profissional:
   - chegada, atraso e multa sugerida (aplicar ou perdoar);

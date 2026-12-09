@@ -118,6 +118,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
             ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
+            ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->with('workingHours')
             ->orderBy('name')
             ->paginate(self::PER_PAGE);
@@ -228,6 +229,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                 @php($open = $biz->isOpenAt(now()))
                 @php($contact = $biz->isContactOnly())
                 @php($tables = $biz->usesTables())
+                @php($stays = $biz->usesStays())
                 @php($slot = $contact ? null : $this->slotLabel($biz->nextFreeSlot()))
                 <a href="{{ url($biz->slug) }}" wire:key="biz-{{ $biz->id }}" class="card card-interactive group flex flex-col overflow-hidden p-5">
                     @if ($biz->coverUrl())
@@ -259,7 +261,13 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                                 Ao domicílio{{ $biz->homeFee() > 0 ? ' · deslocação '.format_kz($biz->homeFee()) : ' · sem taxa' }}
                             </p>
                         @endif
-                        @if ($contact || $tables)
+                        @if ($stays)
+                            @if ($biz->min_stay_price !== null)
+                                <p class="flex items-center gap-1.5"><flux:icon.key variant="micro" class="shrink-0 text-zinc-400" />
+                                    Desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($biz->min_stay_price) }}</strong> por {{ $biz->stayWords()['per'] }}
+                                </p>
+                            @endif
+                        @elseif ($contact || $tables)
                             @if ($biz->catalog_count)
                                 <p class="flex items-center gap-1.5"><flux:icon.queue-list variant="micro" class="shrink-0 text-zinc-400" />
                                     {{ $biz->catalogLabel() }} com {{ $biz->catalog_count }} {{ $biz->catalog_count === 1 ? 'artigo' : 'artigos' }}
@@ -274,7 +282,13 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 
                     <div class="mt-auto pt-4">
                         <div class="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
-                            @if ($tables && $biz->takesReservations())
+                            @if ($stays && $biz->takesStays())
+                                <span class="text-zinc-500">Escolha as datas</span>
+                                <span class="inline-flex items-center gap-1 font-semibold text-brand-700 dark:text-brand-300"><flux:icon.key variant="micro" /> Ver {{ $biz->stayWords()['units'] }}</span>
+                            @elseif ($stays)
+                                <span class="text-zinc-500">Ver página e contactos</span>
+                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400"><flux:icon.chat-bubble-left-right variant="micro" /> Contactar</span>
+                            @elseif ($tables && $biz->takesReservations())
                                 <span class="text-zinc-500">{{ $slot ? ucfirst($biz->spotWord()).' livre: '.$slot : 'Sem mesas livres nos próximos dias' }}</span>
                                 <span class="inline-flex items-center gap-1 font-semibold text-brand-700 dark:text-brand-300"><flux:icon.user-group variant="micro" /> Reservar {{ $biz->spotWord() }}</span>
                             @elseif ($contact || $tables)

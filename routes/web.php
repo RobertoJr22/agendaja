@@ -42,7 +42,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('mesas', 'spots.index')->middleware('mode:mesa')->name('spots.index');
         Volt::route('reservas', 'reservations.index')->middleware('mode:mesa')->name('reservations.index');
         Volt::route('quartos', 'units.index')->middleware('mode:quarto')->name('units.index');
-        Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa')->name('customers.index');
+        Volt::route('estadias', 'stays.index')->middleware('mode:quarto')->name('stays.index');
+        Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
         Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');
         Route::get('negocio/qr.svg', function () {

@@ -285,7 +285,7 @@ class Business extends Model
     public function scopeListed(Builder $query): void
     {
         $query->whereNotNull('category')->whereNotNull('municipality')
-            ->where(fn (Builder $q) => $q->whereIn('mode', [BusinessMode::Contact, BusinessMode::Table])
+            ->where(fn (Builder $q) => $q->whereIn('mode', [BusinessMode::Contact, BusinessMode::Table, BusinessMode::Stay])
                 ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)));
     }
 
@@ -294,7 +294,9 @@ class Business extends Model
     {
         $query->where(fn (Builder $q) => $q->whereNull('mode')->orWhere('mode', BusinessMode::Service)
             ->orWhere(fn (Builder $t) => $t->where('mode', BusinessMode::Table)->where('accepts_reservations', true)
-                ->whereHas('spots', fn (Builder $s) => $s->where('is_active', true))));
+                ->whereHas('spots', fn (Builder $s) => $s->where('is_active', true)))
+            ->orWhere(fn (Builder $t) => $t->where('mode', BusinessMode::Stay)->where('accepts_reservations', true)
+                ->whereHas('units', fn (Builder $s) => $s->where('is_active', true))));
     }
 
     /** Regras de validação da categoria e da localização (configuração e definições). */
@@ -331,7 +333,7 @@ class Business extends Model
     public function isListed(): bool
     {
         return $this->category && $this->municipality
-            && ($this->isContactOnly() || $this->usesTables() || $this->services()->active()->exists());
+            && ($this->isContactOnly() || $this->usesTables() || $this->usesStays() || $this->services()->active()->exists());
     }
 
     /** "Barbearia", ou o texto do dono quando escolheu "Outro". */
@@ -395,7 +397,7 @@ class Business extends Model
      */
     public function nextFreeSlot(int $days = 7): ?CarbonImmutable
     {
-        if ($this->isContactOnly()) {
+        if ($this->isContactOnly() || $this->usesStays()) {
             return null;
         }
 

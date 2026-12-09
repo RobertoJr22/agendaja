@@ -45,7 +45,13 @@ Cada negócio funciona num **modelo**, que a categoria decide ([docs/PLANO-NEGOC
   - O interruptor **"Aceitar reservas online"** desliga as reservas sem apagar nada: a página fica como "Só contacto" e as reservas já feitas continuam.
   - Sem preço nem multa por atraso: o cliente paga o que consumir. Tolerância, faltas e bloqueio como nas marcações. Não se remarca: cancela e faz outra.
   - O dono vê as reservas em **Reservas**: Chegou, Já saiu, Não compareceu, Mudar de mesa, Cancelar e **Reserva ao balcão** (pode reservar fora das regras online).
-- **Quarto** (Fase C) ainda não existe: hotéis, residenciais e rent-a-car usam "Só contacto" até lá.
+- **Reserva de quartos** (Quarto): o cliente escolhe a entrada, a saída e quantas pessoas. Ex.: hotel, residencial, apartamento, rent-a-car, salão de festas.
+  - O dono cria **tipos** (ex.: Quarto duplo, Suite) com fotos, comodidades, pessoas e **preço por noite** (ou por dia), e as **unidades** de cada tipo (Quarto 1, Quarto 2…). Pode **bloquear datas** de uma unidade (obras).
+  - Define a hora de entrada e de saída, a estadia mínima e até quantos dias antes o cliente cancela online.
+  - O cliente vê só os tipos onde o grupo cabe e com uma unidade livre em **todas** as noites, com o preço total. Quem sai a 13 liberta o quarto para quem entra a 13. Rent-a-car e salões contam por dia (de 10 a 10 é 1 dia).
+  - O app dá a primeira unidade livre do tipo. Paga no local. Não se remarca: cancela e faz outra.
+  - O dono vê tudo em **Reservas**: entradas, saídas e hospedados de cada dia, o **calendário de ocupação** (14 dias), Chegou, Saiu (com pagamento; se sair antes, as noites que faltam ficam livres), Não compareceu (as noites ficam livres), Mudar de quarto, Cancelar e **Reserva ao balcão**.
+  - O interruptor **"Aceitar reservas online"** funciona como nas mesas.
 - Algumas categorias deixam escolher (ex.: "Outro": Serviço ou Só contacto; restaurante: Reserva de mesa ou Só contacto; bar: Só contacto ou Reserva de mesa). As outras têm um só modelo.
 - Um negócio "Só contacto" não tem Marcações, Serviços, Equipa, Clientes nem Reclamações no painel, nem regras de atraso e faltas.
 - O dono pode mudar de modelo nas definições, se não tiver marcações ou reservas confirmadas por fazer.

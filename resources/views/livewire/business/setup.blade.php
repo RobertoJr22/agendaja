@@ -87,6 +87,13 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
             return;
         }
 
+        if ($business->usesStays()) {
+            session()->flash('status', 'Negócio criado! Agora crie os tipos e as '.$business->stayWords()['units'].' para os clientes poderem reservar.');
+            $this->redirectRoute('units.index', navigate: true);
+
+            return;
+        }
+
         if ($business->usesTables()) {
             session()->flash('status', 'Negócio criado! Agora crie as '.$business->spotWord(plural: true).' para os clientes poderem reservar.');
             $this->redirectRoute('spots.index', navigate: true);

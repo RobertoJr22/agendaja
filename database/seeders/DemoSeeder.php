@@ -119,6 +119,7 @@ class DemoSeeder extends Seeder
         $this->seedClientAccount();
         $this->seedExploreBusinesses();
         $this->seedContactBusinesses();
+        $this->seedStayBusiness();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -378,6 +379,51 @@ class DemoSeeder extends Seeder
 
             if ($business->usesTables()) {
                 $this->seedTables($business);
+            }
+        }
+    }
+
+    /** Uma residencial com reserva de quartos: 3 tipos, 6 quartos e uma estadia de exemplo. */
+    private function seedStayBusiness(): void
+    {
+        $owner = User::create(['name' => 'Residencial Kianda', 'email' => 'demo-residencial@agendaja.test', 'password' => Hash::make(Str::random(32))]);
+        $owner->forceFill(['email_verified_at' => now()])->save();
+        $phone = '92'.random_int(1000000, 9999999);
+
+        $business = $owner->business()->create([
+            'name' => 'Residencial Kianda',
+            'slug' => 'demo-residencial',
+            'phone' => $phone,
+            'whatsapp' => $phone,
+            'category' => 'residencial',
+            'mode' => 'quarto',
+            'municipality' => 'Ingombota',
+            'neighborhood' => 'Ilha de Luanda',
+            'address' => 'Avenida Murtala Mohamed',
+            'latitude' => -8.7930,
+            'longitude' => 13.2210,
+            'notice' => 'Negócio de exemplo da demonstração.',
+        ]);
+        $business->createDefaultSchedule();
+
+        $types = [
+            ['Quarto individual', 'Cama de solteiro, ideal para quem viaja em trabalho.', ['Wi-Fi', 'Ar condicionado'], 1, 18000, 2],
+            ['Quarto duplo', 'Cama de casal e varanda.', ['Wi-Fi', 'Ar condicionado', 'TV', 'Pequeno-almoço'], 2, 25000, 3],
+            ['Suite familiar', 'Dois quartos e sala, vista para o mar.', ['Wi-Fi', 'Ar condicionado', 'TV', 'Pequeno-almoço', 'Cozinha'], 4, 45000, 1],
+        ];
+
+        foreach ($types as $position => [$name, $description, $amenities, $guests, $price, $count]) {
+            $type = $business->unitTypes()->create([
+                'name' => $name, 'description' => $description, 'amenities' => $amenities,
+                'max_guests' => $guests, 'price' => $price, 'position' => $position + 1,
+            ]);
+
+            foreach (range(1, $count) as $i) {
+                $business->units()->create([
+                    'unit_type_id' => $type->id,
+                    'name' => ($guests === 4 ? 'Suite ' : 'Quarto ').($business->units()->count() + 1),
+                    'position' => $business->units()->count() + 1,
+                ]);
             }
         }
     }

@@ -10,7 +10,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 |---|---|---|
 | A | Modelo **Contacto** e as categorias novas | feita |
 | B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | feita |
-| C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | planeada |
+| C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | feita |
 
 Este plano vem antes das Fases 3 e 4 de [PLANO-EQUIPA.md](PLANO-EQUIPA.md) (profissionais com conta, vagas e feed).
 
@@ -136,6 +136,9 @@ Para reservar **uma unidade por dias**: quartos, apartamentos, viaturas, salões
 - Pagamento no local, como hoje.
 - Cancelar: até um número de dias antes, definido pelo dono.
 - Faltas: se o cliente não aparece no dia de entrada, o dono marca "Não compareceu" e as noites ficam livres.
+- Saída antes do previsto: o dono regista a saída e o pagamento, e as noites que faltavam ficam livres.
+- O dono vê tudo em **Reservas**: quem entra, quem sai e quem está hospedado em cada dia, o calendário dos próximos 14 dias, **mudar de unidade** (o preço não muda) e a **reserva ao balcão** (fora das regras online, mas nunca duas estadias na mesma unidade).
+- Rent-a-car e salões contam por **dia** (o último dia conta); os outros contam por **noite**.
 
 ### Decidir mais tarde
 - Preços por época (ex.: mais caro em dezembro).

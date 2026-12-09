@@ -9,10 +9,12 @@ use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Spot;
 use App\Models\StaffMember;
+use App\Models\Unit;
 use App\Notifications\BookingCancelled;
 use App\Notifications\BookingStaffChanged;
 use App\Notifications\NoShowRecorded;
 use App\Services\Availability;
+use App\Services\StayAvailability;
 use App\Services\TableAvailability;
 use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +42,7 @@ class ManageBooking
             'arrived_at' => $arrivedAt,
             'late_minutes' => $late,
             // Numa reserva de mesa não há valor marcado: não há multa por atraso.
-            'late_fee' => $booking->isReservation() ? 0 : $booking->business->lateFeeFor($late, (float) $booking->total_price),
+            'late_fee' => $booking->isReservation() || $booking->isStay() ? 0 : $booking->business->lateFeeFor($late, (float) $booking->total_price),
             'late_fee_waived' => false,
         ]);
 
@@ -98,6 +100,61 @@ class ManageBooking
         ]);
 
         return $booking;
+    }
+
+    /**
+     * Estadia terminada: o hóspede saiu e pagou. Se saiu antes do previsto,
+     * as noites que faltavam ficam livres (o valor recebido é o que o dono indica).
+     */
+    public function checkOut(Booking $booking, PaymentMethod $method, float $amount): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem concluir reservas confirmadas.');
+
+        if ($amount < 0) {
+            throw ValidationException::withMessages(['amount' => 'O valor não pode ser negativo.']);
+        }
+
+        $values = [
+            'status' => BookingStatus::Completed,
+            'arrived_at' => $booking->arrived_at ?? $booking->starts_at,
+            'late_minutes' => $booking->late_minutes ?? 0,
+            'paid_at' => now(),
+            'payment_method' => $method,
+            'amount_paid' => $amount,
+        ];
+
+        $leftOn = max(today()->toDateString(), $booking->stay_from->addDay()->toDateString());
+
+        if ($leftOn < $booking->stay_to->toDateString()) {
+            $values += ['stay_to' => $leftOn, 'ends_at' => now()->second(0), 'occupied_until' => now()->second(0)];
+        }
+
+        $booking->update($values);
+
+        return $booking;
+    }
+
+    /** Passar a estadia para outra unidade livre nessas noites (o preço não muda). */
+    public function changeUnit(Booking $booking, Unit $unit): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se pode mudar a unidade de reservas confirmadas.');
+
+        if ($unit->business_id !== $booking->business_id || ! $booking->isStay()) {
+            abort(404);
+        }
+
+        DB::transaction(function () use ($booking, $unit) {
+            $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
+            $free = (new StayAvailability($business))->freeUnitsAny($booking->stay_from, $booking->stay_to, ignoreBookingId: $booking->id);
+
+            if (! $free->contains('id', $unit->id)) {
+                throw ValidationException::withMessages(['unit' => $unit->name.' não está livre nessas datas.']);
+            }
+
+            $booking->update(['unit_id' => $unit->id, 'unit_type_id' => $unit->unit_type_id]);
+        });
+
+        return $booking->load(['unit', 'unitType']);
     }
 
     /** Passar a reserva para outra mesa, livre a essa hora (o grupo não é avisado: é a mesma reserva). */

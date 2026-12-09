@@ -8,10 +8,18 @@
 
     $contact = $business->isContactOnly();
     $tables = $business->usesTables();
+    $stays = $business->usesStays();
     $catalog = $business->catalogLabel();
     $spots = $business->spotWord(plural: true);
+    $sw = $business->stayWords();
 
-    $steps = $tables ? [
+    $steps = $stays ? [
+        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
+        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
+        ['done' => $business->units()->active()->exists(), 'title' => 'Criar os tipos e as '.$sw['units'], 'text' => 'Preço por '.$sw['per'].', fotos, comodidades e quantas tem de cada.', 'href' => route('units.index')],
+        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos do espaço.', 'href' => route('business.settings')],
+        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code na receção.', 'href' => '#partilhar'],
+    ] : ($tables ? [
         ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
         ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
         ['done' => $business->spots()->active()->exists(), 'title' => 'Criar as '.$spots, 'text' => 'Zonas (sala, esplanada, VIP) e '.$spots.' com os lugares de cada uma.', 'href' => route('spots.index')],
@@ -31,9 +39,15 @@
         ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
         ['done' => $hasHours, 'title' => 'Definir horários', 'text' => 'Quando está disponível.', 'href' => route('schedule.index')],
         ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code no balcão.', 'href' => '#partilhar'],
-    ]);
+    ]));
+    if ($stays) {
+        $todayCount = $business->bookings()->occupying()->whereNotNull('stay_from')->whereDate('stay_from', today())->count();
+        $todayOut = $business->bookings()->occupying()->whereNotNull('stay_from')->whereDate('ends_at', today())->count();
+        $tonight = $business->bookings()->occupying()->whereNotNull('stay_from')->where('stay_from', '<=', today())->where('stay_to', '>', today())->distinct()->count('unit_id');
+        $unitCount = $business->units()->active()->count();
+    }
     $todayPeople = $tables ? $business->bookings()->occupying()->whereDate('starts_at', today())->sum('party_size') : 0;
-    $agendaRoute = $tables ? 'reservations.index' : 'bookings.index';
+    $agendaRoute = $stays ? 'stays.index' : ($tables ? 'reservations.index' : 'bookings.index');
     $unread = \App\Models\BookingMessage::query()
         ->whereHas('booking', fn ($q) => $q->where('business_id', $business->id))
         ->where('sender', \App\Enums\Party::Customer)
@@ -44,7 +58,7 @@
     $upcoming = $business->bookings()
         ->where('status', \App\Enums\BookingStatus::Confirmed)
         ->where('starts_at', '>=', now()->subMinutes($business->tolerance_minutes))
-        ->with(['customer', 'items', 'zone', 'business'])
+        ->with(['customer', 'items', 'zone', 'business', 'unitType'])
         ->orderBy('starts_at')
         ->limit(5)
         ->get();
@@ -64,7 +78,11 @@
 
         @unless ($contact)
         <div class="stagger mb-6 grid gap-4 sm:grid-cols-3">
-            @foreach ($tables ? [
+            @foreach ($stays ? [
+                ['label' => $sw['unit'] === 'viatura' ? 'Levantamentos hoje' : 'Entradas hoje', 'value' => $todayCount, 'icon' => 'arrow-right-end-on-rectangle'],
+                ['label' => $sw['unit'] === 'viatura' ? 'Devoluções hoje' : 'Saídas hoje', 'value' => $todayOut, 'icon' => 'arrow-right-start-on-rectangle'],
+                ['label' => $business->chargesPerDay() ? 'Ocupados hoje' : 'Ocupados esta noite', 'value' => $tonight.'/'.$unitCount, 'icon' => 'key'],
+            ] : ($tables ? [
                 ['label' => 'Reservas hoje', 'value' => $todayCount, 'icon' => 'calendar-days'],
                 ['label' => 'Pessoas hoje', 'value' => $todayPeople, 'icon' => 'user-group'],
                 ['label' => 'Esta semana', 'value' => $weekCount, 'icon' => 'chart-bar'],
@@ -72,7 +90,7 @@
                 ['label' => 'Marcações hoje', 'value' => $todayCount, 'icon' => 'calendar-days'],
                 ['label' => 'Esta semana', 'value' => $weekCount, 'icon' => 'chart-bar'],
                 ['label' => 'Previsto este mês', 'value' => format_kz($monthExpected), 'icon' => 'banknotes'],
-            ] as $stat)
+            ]) as $stat)
                 <div class="card p-5">
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-medium text-zinc-500">{{ $stat['label'] }}</span>
@@ -135,12 +153,12 @@
             {{-- Próximas marcações --}}
             <section class="card p-5 sm:p-6 lg:col-span-3 animate-fade-up [animation-delay:250ms]">
                 <div class="mb-4 flex items-center justify-between gap-4">
-                    <flux:heading size="lg" class="!font-bold">{{ $tables ? 'Próximas reservas' : 'Próximas marcações' }}</flux:heading>
+                    <flux:heading size="lg" class="!font-bold">{{ $tables || $stays ? 'Próximas reservas' : 'Próximas marcações' }}</flux:heading>
                     <flux:link :href="route($agendaRoute)" wire:navigate class="text-sm">Ver agenda</flux:link>
                 </div>
 
                 @forelse ($upcoming as $booking)
-                    <a href="{{ route($agendaRoute, ['dia' => $booking->starts_at->toDateString()]) }}" wire:navigate
+                    <a href="{{ route($agendaRoute, ['dia' => $booking->stay_from?->toDateString() ?? $booking->starts_at->toDateString()]) }}" wire:navigate
                        class="-mx-2 flex items-center gap-4 rounded-xl px-2 py-2.5 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                         <span class="w-14 shrink-0 text-center">
                             <span class="block text-lg font-extrabold leading-none">{{ $booking->starts_at->format('H:i') }}</span>

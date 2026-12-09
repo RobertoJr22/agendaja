@@ -122,6 +122,20 @@ class StayAvailability
             ->values();
     }
 
+    /**
+     * Para o dono (balcão, mudar de quarto): todas as unidades ligadas livres em [from, to),
+     * de qualquer tipo. Primeiro as onde cabem os hóspedes, pela ordem dos tipos.
+     *
+     * @return Collection<int, Unit>
+     */
+    public function freeUnitsAny(CarbonImmutable $from, CarbonImmutable $to, ?int $guests = null, ?int $ignoreBookingId = null): Collection
+    {
+        return $this->business->unitTypes()->get()
+            ->flatMap(fn (UnitType $type) => $this->freeUnits($type, $from, $to, $ignoreBookingId)->each->setRelation('type', $type))
+            ->sortBy(fn (Unit $unit) => [$guests !== null && $unit->type->max_guests < $guests ? 1 : 0, $unit->type->position, $unit->position])
+            ->values();
+    }
+
     /** Hora de entrada e de saída como momentos (para a agenda e os lembretes). */
     public function moments(CarbonImmutable $from, CarbonImmutable $to): array
     {
