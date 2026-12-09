@@ -16,7 +16,11 @@ class BookingConfirmed extends BookingNotification
             ->greeting('Olá, '.str($notifiable->name)->before(' ').'!')
             ->line("A sua {$word} está confirmada."))
             ->action("Ver ou cancelar a {$word}", $this->customerLink())
-            ->line($this->booking->isReservation() ? 'Paga o que consumir, no local.' : 'O pagamento é feito no local, depois do atendimento.');
+            ->line(match (true) {
+                $this->booking->isStay() => 'Paga no local: '.format_kz($this->booking->total_price).'.',
+                $this->booking->isReservation() => 'Paga o que consumir, no local.',
+                default => 'O pagamento é feito no local, depois do atendimento.',
+            });
     }
 
     public function toText(object $notifiable): ?string

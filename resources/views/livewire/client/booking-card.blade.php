@@ -114,7 +114,7 @@ new class extends Component {
             <div class="grid gap-4 text-sm sm:grid-cols-2">
                 <div class="space-y-1">
                     <div class="font-semibold first-letter:uppercase">{{ $booking->starts_at->translatedFormat('l, j \d\e F') }}</div>
-                    <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->starts_at->format('H:i') }} – {{ $booking->ends_at->format('H:i') }} · Código <span class="font-mono">{{ $booking->code }}</span></div>
+                    <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->timeLine() }} · Código <span class="font-mono">{{ $booking->code }}</span></div>
                 </div>
                 <div class="space-y-1">
                     @if ($booking->isAtHome())
@@ -128,7 +128,9 @@ new class extends Component {
                 </div>
             </div>
 
-            @if ($booking->isReservation())
+            @if ($booking->isStay())
+                @include('livewire.booking.partials.stay-box')
+            @elseif ($booking->isReservation())
                 @include('livewire.booking.partials.reservation-box')
             @else
             <div class="mt-4 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-800/50">

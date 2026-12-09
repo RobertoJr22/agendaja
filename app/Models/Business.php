@@ -539,6 +539,38 @@ class Business extends Model
         return $rules;
     }
 
+    /**
+     * Regras de uma estadia (modelo Quarto), para a página pública e os emails.
+     *
+     * @return list<array{icon: string, text: string, highlight?: bool}>
+     */
+    public function stayRules(?float $total = null): array
+    {
+        $w = $this->stayWords();
+        $in = substr((string) $this->checkin_time, 0, 5) ?: '14:00';
+        $out = substr((string) $this->checkout_time, 0, 5) ?: '12:00';
+        $days = (int) $this->stay_cancel_days;
+
+        $rules = [
+            ['icon' => 'clock', 'text' => $this->category === BusinessCategory::CarRental
+                ? "Levantamento a partir das {$in}; devolução até às {$out}."
+                : "Entrada a partir das {$in}; saída até às {$out}."],
+        ];
+
+        if ($this->min_nights > 1) {
+            $rules[] = ['icon' => 'moon', 'text' => "Mínimo de {$this->min_nights} {$w['pers']}."];
+        }
+
+        $rules[] = ['icon' => 'x-circle', 'text' => $days === 0
+            ? 'Pode cancelar online até ao dia da '.mb_strtolower($w['in']).'.'
+            : 'Pode cancelar online até '.$days.' '.($days === 1 ? 'dia' : 'dias').' antes da '.mb_strtolower($w['in']).'.'];
+        $rules[] = ['icon' => 'user-minus', 'text' => 'Se não aparecer no primeiro dia, a reserva pode ser cancelada e conta como falta. Após '.$this->no_show_block_threshold.' faltas, deixa de poder reservar online.'];
+        $rules[] = ['icon' => 'banknotes', 'highlight' => $total !== null,
+            'text' => $total !== null ? 'Paga no local: '.format_kz($total).'.' : 'O pagamento é feito no local.'];
+
+        return $rules;
+    }
+
     /** Multa sugerida para um atraso, ou 0 se não se aplica. */
     public function lateFeeFor(int $lateMinutes, float $bookingTotal): float
     {

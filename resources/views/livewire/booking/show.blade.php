@@ -82,7 +82,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 </div>
                 <div>
                     <div class="font-bold first-letter:uppercase">{{ $booking->starts_at->translatedFormat('l, j \d\e F') }}</div>
-                    <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->starts_at->format('H:i') }} – {{ $booking->ends_at->format('H:i') }}</div>
+                    <div class="text-zinc-600 dark:text-zinc-400">{{ $booking->timeLine() }}</div>
                 </div>
             </div>
 
@@ -117,7 +117,9 @@ new #[Layout('components.layouts.public')] class extends Component {
             </div>
 
             {{-- O quê --}}
-            @if ($booking->isReservation())
+            @if ($booking->isStay())
+                @include('livewire.booking.partials.stay-box')
+            @elseif ($booking->isReservation())
                 @include('livewire.booking.partials.reservation-box')
             @else
             <div class="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-800/50">

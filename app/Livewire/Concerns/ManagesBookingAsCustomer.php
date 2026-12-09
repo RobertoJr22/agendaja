@@ -94,8 +94,8 @@ trait ManagesBookingAsCustomer
 
     public function startReschedule(): void
     {
-        // Reservas de mesa não se remarcam online: cancela-se e reserva-se de novo.
-        if ($this->booking->isReservation()) {
+        // Reservas de mesa e estadias não se remarcam online: cancela-se e reserva-se de novo.
+        if ($this->booking->cannotReschedule()) {
             return;
         }
 
@@ -148,7 +148,7 @@ trait ManagesBookingAsCustomer
     {
         $this->authorizeCustomer();
 
-        if ($this->booking->isReservation()) {
+        if ($this->booking->cannotReschedule()) {
             $this->addError('reschedule', 'Para mudar uma reserva, cancele-a e faça outra.');
 
             return;

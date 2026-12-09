@@ -6,7 +6,7 @@
         Continuar
     </flux:button>
 @elseif ($step === 2)
-    <flux:button variant="primary" wire:click="goToDetails" :disabled="! $time" icon-trailing="arrow-right" @class(['w-full' => $full])>
+    <flux:button variant="primary" wire:click="goToDetails" :disabled="$this->staying ? ! $this->chosenStay : ! $time" icon-trailing="arrow-right" @class(['w-full' => $full])>
         Continuar
     </flux:button>
 @else

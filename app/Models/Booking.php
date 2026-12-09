@@ -94,6 +94,24 @@ class Booking extends Model
         return $this->belongsTo(UnitType::class);
     }
 
+    /** Reserva sem hora marcada que se possa mudar online (mesa ou estadia): cancela-se e faz-se outra. */
+    public function cannotReschedule(): bool
+    {
+        return $this->isReservation() || $this->isStay();
+    }
+
+    /** "14:00 – 15:00", ou numa estadia "5 dez – 8 dez". */
+    public function timeLine(): string
+    {
+        if ($this->isStay()) {
+            $last = $this->business->chargesPerDay() ? $this->stay_to->subDay() : $this->stay_to;
+
+            return $this->stay_from->translatedFormat('j M').' – '.$last->translatedFormat('j M');
+        }
+
+        return $this->starts_at->format('H:i').' – '.$this->ends_at->format('H:i');
+    }
+
     /** É uma estadia (modelo Quarto: datas de entrada e saída)? */
     public function isStay(): bool
     {
@@ -109,12 +127,19 @@ class Booking extends Model
     /** "reserva" ou "marcação", para os textos. */
     public function word(): string
     {
-        return $this->isReservation() ? 'reserva' : 'marcação';
+        return $this->isReservation() || $this->isStay() ? 'reserva' : 'marcação';
     }
 
     /** O que foi marcado, numa linha: "Corte + Barba" ou "Mesa para 4 pessoas · Sala VIP". */
     public function summary(): string
     {
+        if ($this->isStay()) {
+            $w = $this->business->stayWords();
+            $people = $this->guests === 1 ? '1 pessoa' : $this->guests.' pessoas';
+
+            return ($this->unitType?->name ?? ucfirst($w['unit'])).' · '.$this->nights.' '.($this->nights === 1 ? $w['per'] : $w['pers']).' · '.$people;
+        }
+
         if (! $this->isReservation()) {
             return $this->items->pluck('name')->join(' + ');
         }

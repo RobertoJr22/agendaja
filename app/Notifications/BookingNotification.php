@@ -62,6 +62,10 @@ abstract class BookingNotification extends Notification implements ShouldQueue
     /** "seg, 7/12 às 08:30" */
     protected function when(): string
     {
+        if ($this->booking->isStay()) {
+            return $this->booking->timeLine();
+        }
+
         return $this->booking->starts_at->translatedFormat('D, j/n').' às '.$this->booking->starts_at->format('H:i');
     }
 
@@ -70,7 +74,18 @@ abstract class BookingNotification extends Notification implements ShouldQueue
     /** Bloco com os detalhes da marcação, igual em todos os emails. */
     protected function details(MailMessage $mail): MailMessage
     {
-        $b = $this->booking->loadMissing(['business', 'items', 'customer', 'staffMember', 'zone', 'spot']);
+        $b = $this->booking->loadMissing(['business', 'items', 'customer', 'staffMember', 'zone', 'spot', 'unitType']);
+
+        if ($b->isStay()) {
+            $w = $b->business->stayWords();
+
+            return $mail
+                ->line('**Código:** '.$b->code)
+                ->line('**'.$w['in'].':** '.ucfirst($b->starts_at->translatedFormat('l, j \d\e F')).', a partir das '.$b->starts_at->format('H:i'))
+                ->line('**'.$w['out'].':** '.ucfirst($b->ends_at->translatedFormat('l, j \d\e F')).', até às '.$b->ends_at->format('H:i'))
+                ->line('**Reserva:** '.$b->summary().' · '.format_kz($b->total_price))
+                ->line('**Onde:** '.$b->business->name.($b->business->address ? ' — '.$b->business->address : ''));
+        }
 
         $mail = $mail
             ->line('**Código:** '.$b->code)
@@ -108,6 +123,10 @@ abstract class BookingNotification extends Notification implements ShouldQueue
 
     protected function ownerLink(): string
     {
-        return route($this->booking->isReservation() ? 'reservations.index' : 'bookings.index', ['dia' => $this->booking->starts_at->toDateString()]);
+        return match (true) {
+            $this->booking->isStay() => route('dashboard'),
+            $this->booking->isReservation() => route('reservations.index', ['dia' => $this->booking->starts_at->toDateString()]),
+            default => route('bookings.index', ['dia' => $this->booking->starts_at->toDateString()]),
+        };
     }
 }

@@ -2,6 +2,8 @@
 
 use App\Actions\CreateBooking;
 use App\Actions\CreateReservation;
+use App\Actions\CreateStay;
+use App\Services\StayAvailability;
 use App\Services\TableAvailability;
 use App\Actions\PhoneSignIn;
 use App\Enums\ServiceLocation;
@@ -39,6 +41,12 @@ new #[Layout('components.layouts.public')] class extends Component {
     public int $party = 2;
     public ?int $zoneId = null;
 
+    // Estadia (modelo Quarto): datas, hóspedes e tipo
+    public string $stayIn = '';
+    public string $stayOut = '';
+    public int $guests = 2;
+    public ?int $unitTypeId = null;
+
     public string $name = '';
     public string $phone = '';
     public string $email = '';
@@ -73,6 +81,12 @@ new #[Layout('components.layouts.public')] class extends Component {
         $ids = collect(explode(',', (string) request('servicos')))->map(fn ($id) => (int) $id)->filter()->all();
         $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
         $this->syncPlace();
+
+        if ($this->staying) {
+            $this->stayIn = today()->toDateString();
+            $this->stayOut = $this->defaultOut($this->stayIn);
+        }
+
         $this->restoreDraft();
     }
 
@@ -91,6 +105,10 @@ new #[Layout('components.layouts.public')] class extends Component {
             'notes' => $this->notes,
             'party' => $this->party,
             'zoneId' => $this->zoneId,
+            'stayIn' => $this->stayIn,
+            'stayOut' => $this->stayOut,
+            'guests' => $this->guests,
+            'unitTypeId' => $this->unitTypeId,
         ]);
         session()->put('url.intended', url($this->business->slug));
 
@@ -103,6 +121,26 @@ new #[Layout('components.layouts.public')] class extends Component {
         $draft = session()->pull('booking_draft');
 
         if (! is_array($draft) || ($draft['business_id'] ?? null) !== $this->business->id) {
+            return;
+        }
+
+        if ($this->staying) {
+            $this->notes = (string) ($draft['notes'] ?? '');
+            $this->stayIn = (string) ($draft['stayIn'] ?? $this->stayIn);
+            $this->stayOut = (string) ($draft['stayOut'] ?? $this->stayOut);
+            $this->guests = max(1, (int) ($draft['guests'] ?? 2));
+            unset($this->stayRange, $this->stayOptions);
+
+            if ($this->stayRange) {
+                $this->step = 2;
+                $option = $this->stayOptions->first(fn ($o) => $o['type']->id === ($draft['unitTypeId'] ?? null) && $o['free'] > 0);
+
+                if ($option) {
+                    $this->unitTypeId = $option['type']->id;
+                    $this->step = 3;
+                }
+            }
+
             return;
         }
 
@@ -232,8 +270,8 @@ new #[Layout('components.layouts.public')] class extends Component {
     public function rendering($view): void
     {
         $view->title($this->business->name.match (true) {
-            $this->reserving => ' · Reservar',
-            $this->business->isContactOnly() || $this->business->usesTables() => '',
+            $this->reserving, $this->staying => ' · Reservar',
+            $this->business->isContactOnly() || $this->business->usesTables() || $this->business->usesStays() => '',
             default => ' · Marcar',
         });
     }
@@ -279,6 +317,122 @@ new #[Layout('components.layouts.public')] class extends Component {
         $this->zoneId = $id && $this->zoneOptions->contains('id', $id) ? $id : null;
         $this->time = null;
         unset($this->chosenZone, $this->availableTimes);
+    }
+
+    // ── Estadia (modelo Quarto) ─────────────────────────────────────
+
+    /** Modelo Quarto com reservas ligadas e pelo menos uma unidade à mostra. */
+    #[Computed]
+    public function staying(): bool
+    {
+        return $this->business->takesStays()
+            && $this->business->units()->active()->whereHas('type', fn ($q) => $q->where('is_active', true))->exists();
+    }
+
+    /** [primeiro dia, dia a seguir ao último, noites] se as datas servem; senão null. */
+    #[Computed]
+    public function stayRange(): ?array
+    {
+        if (! strtotime($this->stayIn) || ! strtotime($this->stayOut)) {
+            return null;
+        }
+
+        $availability = new StayAvailability($this->business);
+        $range = $availability->range(CarbonImmutable::parse($this->stayIn), CarbonImmutable::parse($this->stayOut));
+
+        try {
+            $availability->validate(...$range);
+        } catch (ValidationException) {
+            return null;
+        }
+
+        return $range;
+    }
+
+    /** O erro das datas escolhidas, para mostrar logo. */
+    #[Computed]
+    public function stayDatesError(): ?string
+    {
+        if (! strtotime($this->stayIn) || ! strtotime($this->stayOut)) {
+            return 'Escolha as datas.';
+        }
+
+        $availability = new StayAvailability($this->business);
+
+        try {
+            $availability->validate(...$availability->range(CarbonImmutable::parse($this->stayIn), CarbonImmutable::parse($this->stayOut)));
+        } catch (ValidationException $e) {
+            return collect($e->errors())->flatten()->first();
+        }
+
+        return null;
+    }
+
+    #[Computed]
+    public function stayOptions()
+    {
+        return $this->stayRange
+            ? (new StayAvailability($this->business))->options($this->stayRange[0], $this->stayRange[1], $this->stayRange[2], $this->guests)
+            : collect();
+    }
+
+    #[Computed]
+    public function chosenStay(): ?array
+    {
+        return $this->unitTypeId ? $this->stayOptions->first(fn ($o) => $o['type']->id === $this->unitTypeId) : null;
+    }
+
+    #[Computed]
+    public function maxGuests(): int
+    {
+        return (int) $this->business->unitTypes()->active()->max('max_guests') ?: 1;
+    }
+
+    /** Saída por defeito: a estadia mínima depois da entrada (por dia: o próprio dia). */
+    private function defaultOut(string $in): string
+    {
+        $nights = max(1, (int) $this->business->min_nights);
+
+        return CarbonImmutable::parse($in)->addDays($this->business->chargesPerDay() ? $nights - 1 : $nights)->toDateString();
+    }
+
+    public function updatedStayIn(): void
+    {
+        // A saída tem de ficar depois da entrada.
+        if (strtotime($this->stayIn) && (! strtotime($this->stayOut) || $this->stayOut <= $this->stayIn)) {
+            $this->stayOut = $this->defaultOut($this->stayIn);
+        }
+
+        $this->resetStayChoice();
+    }
+
+    public function updatedStayOut(): void
+    {
+        $this->resetStayChoice();
+    }
+
+    public function setGuests(int $guests): void
+    {
+        $this->guests = max(1, min($guests, $this->maxGuests));
+        $this->resetStayChoice();
+    }
+
+    public function selectUnitType(int $id): void
+    {
+        $option = $this->stayOptions->first(fn ($o) => $o['type']->id === $id);
+
+        if ($option && $option['free'] > 0) {
+            $this->unitTypeId = $id;
+            $this->resetErrorBag('unitType');
+            unset($this->chosenStay);
+        }
+    }
+
+    private function resetStayChoice(): void
+    {
+        $this->unitTypeId = null;
+        $this->resetErrorBag(['dates', 'unitType']);
+        unset($this->stayRange, $this->stayDatesError, $this->stayOptions, $this->chosenStay);
     }
 
     // ── Dados calculados ────────────────────────────────────────────
@@ -451,6 +605,18 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function goToSchedule(): void
     {
+        if ($this->staying) {
+            if ($error = $this->stayDatesError) {
+                $this->addError('dates', $error);
+
+                return;
+            }
+
+            $this->step = 2;
+
+            return;
+        }
+
         if ($this->reserving) {
             if ($this->zoneOptions->isEmpty()) {
                 $this->addError('party', 'Não há '.$this->business->spotWord(plural: true).' para '.$this->party.' pessoas. Fale com o negócio por WhatsApp ou chamada.');
@@ -505,6 +671,18 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function goToDetails(): void
     {
+        if ($this->staying) {
+            if (! $this->chosenStay) {
+                $this->addError('unitType', 'Escolha uma opção.');
+
+                return;
+            }
+
+            $this->step = 3;
+
+            return;
+        }
+
         if (! $this->time) {
             $this->addError('slot', 'Escolha um horário.');
 
@@ -582,7 +760,18 @@ new #[Layout('components.layouts.public')] class extends Component {
         RateLimiter::hit($key, 600);
 
         try {
-            $booking = $this->reserving
+            $booking = $this->staying
+                ? app(CreateStay::class)->handle(
+                    $this->business,
+                    (int) $this->unitTypeId,
+                    CarbonImmutable::parse($this->stayIn),
+                    CarbonImmutable::parse($this->stayOut),
+                    $this->guests,
+                    ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email, 'notes' => $this->notes],
+                    $this->accept,
+                    $user,
+                )
+                : ($this->reserving
                 ? app(CreateReservation::class)->handle(
                     $this->business,
                     $this->party,
@@ -601,8 +790,18 @@ new #[Layout('components.layouts.public')] class extends Component {
                 $this->staffId,
                 $user,
                 $this->isHome ? $this->homeData() : null,
-            );
+            ));
         } catch (ValidationException $e) {
+            if (isset($e->errors()['dates']) || isset($e->errors()['guests'])) {
+                $this->step = 1;
+            }
+
+            if (isset($e->errors()['unitType'])) {
+                $this->step = 2;
+                $this->unitTypeId = null;
+                unset($this->stayOptions, $this->chosenStay);
+            }
+
             // O horário pode ter sido ocupado por outra pessoa entretanto: volta à escolha de horário.
             if (isset($e->errors()['slot'])) {
                 $this->step = 2;
@@ -831,12 +1030,12 @@ new #[Layout('components.layouts.public')] class extends Component {
         @endif
     </header>
 
-    @if ($business->isContactOnly() || ($business->usesTables() && ! $this->reserving))
+    @if ($business->isContactOnly() || ($business->usesTables() && ! $this->reserving) || ($business->usesStays() && ! $this->staying))
         @include('livewire.booking.partials.contact-page')
     @else
     {{-- Indicador de passos --}}
     <ol class="mb-6 flex items-center gap-2 text-sm font-medium" aria-label="Passos">
-        @foreach ([1 => $this->reserving ? 'Pessoas' : 'Serviços', 2 => 'Data e hora', 3 => 'Os seus dados'] as $n => $label)
+        @foreach ($this->staying ? [1 => 'Datas', 2 => ucfirst($business->stayWords()['unit']), 3 => 'Os seus dados'] : [1 => $this->reserving ? 'Pessoas' : 'Serviços', 2 => 'Data e hora', 3 => 'Os seus dados'] as $n => $label)
             <li class="flex items-center gap-2">
                 <span @class([
                     'flex size-7 items-center justify-center rounded-full text-xs font-bold transition-colors duration-300',
@@ -855,7 +1054,9 @@ new #[Layout('components.layouts.public')] class extends Component {
         {{-- min-w-0: impede que a fila de dias (com scroll) alargue a coluna --}}
         <div class="min-w-0 lg:col-span-2">
             {{-- PASSO 1: pessoas e zona (reserva) ou serviços --}}
-            @if ($step === 1 && $this->reserving)
+            @if ($this->staying && $step < 3)
+                @include($step === 1 ? 'livewire.booking.partials.stay-step' : 'livewire.booking.partials.stay-types')
+            @elseif ($step === 1 && $this->reserving)
                 @include('livewire.booking.partials.reserve-step')
             @elseif ($step === 1)
                 <section wire:key="step-1" class="animate-scale-in">
@@ -917,7 +1118,7 @@ new #[Layout('components.layouts.public')] class extends Component {
             @endif
 
             {{-- PASSO 2: data e hora --}}
-            @if ($step === 2)
+            @if ($step === 2 && ! $this->staying)
                 <section wire:key="step-2" class="animate-scale-in">
                     @if (! $this->reserving && $this->staffOptions->count() > 1)
                         <h2 class="mb-3 text-lg font-bold">Com quem?</h2>
@@ -1011,7 +1212,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     <div class="flex items-center gap-3 rounded-xl bg-brand-50 p-3 text-sm dark:bg-brand-950/50">
                                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{{ auth()->user()->initials() }}</span>
                                         <div class="min-w-0 flex-1">
-                                            <div class="font-semibold">{{ $this->reserving ? 'A reservar' : 'A marcar' }} com a sua conta</div>
+                                            <div class="font-semibold">{{ $this->reserving || $this->staying ? 'A reservar' : 'A marcar' }} com a sua conta</div>
                                             <div class="truncate text-zinc-600 dark:text-zinc-400">{{ auth()->user()->contactLine() }}</div>
                                         </div>
                                     </div>
@@ -1021,7 +1222,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                     </div>
                                 @else
                                     <flux:callout icon="exclamation-triangle" color="amber">
-                                        <flux:callout.text>Está a usar uma conta Empresa. Para {{ $this->reserving ? 'reservar' : 'marcar' }}, saia e entre com uma conta Cliente.</flux:callout.text>
+                                        <flux:callout.text>Está a usar uma conta Empresa. Para {{ $this->reserving || $this->staying ? 'reservar' : 'marcar' }}, saia e entre com uma conta Cliente.</flux:callout.text>
                                     </flux:callout>
                                     <flux:error name="account" />
                                 @endif
@@ -1087,7 +1288,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                 @endif
                             @endauth
 
-                            <flux:textarea wire:model="notes" label="Observações" rows="2" :placeholder="$this->reserving ? 'Ex.: Aniversário, cadeira de bebé (opcional)' : 'Ex.: É a primeira vez, quero só aparar (opcional)'" />
+                            <flux:textarea wire:model="notes" label="Observações" rows="2" :placeholder="match (true) { $this->staying => 'Ex.: Chego por volta das 20h (opcional)', $this->reserving => 'Ex.: Aniversário, cadeira de bebé (opcional)', default => 'Ex.: É a primeira vez, quero só aparar (opcional)' }" />
                         </div>
 
                         <div class="card p-5 sm:p-6">
@@ -1099,7 +1300,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                         <span>{{ $this->chosenZone->name }}: {{ $zoneRules }}</span>
                                     </li>
                                 @endif
-                                @foreach ($business->publicRules($this->total, reservation: $this->reserving) as $rule)
+                                @foreach ($this->staying ? $business->stayRules($this->chosenStay['total'] ?? null) : $business->publicRules($this->total, reservation: $this->reserving) as $rule)
                                     <li @class(['flex gap-2.5', 'rounded-lg bg-highlight-400/10 p-2 -m-2 font-medium text-highlight-600 dark:text-highlight-400' => $rule['highlight'] ?? false])>
                                         <flux:icon :name="$rule['icon']" variant="mini" class="mt-px shrink-0 {{ ($rule['highlight'] ?? false) ? '' : 'text-zinc-400' }}" />
                                         <span>{{ $rule['text'] }}</span>
@@ -1110,7 +1311,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                 <flux:checkbox wire:model="accept" label="Li e aceito as regras" />
                                 <flux:error name="accept" />
                                 <p class="mt-3 text-xs text-zinc-500">
-                                    Os seus dados são usados só para gerir esta {{ $this->reserving ? 'reserva' : 'marcação' }}. Veja a
+                                    Os seus dados são usados só para gerir esta {{ $this->reserving || $this->staying ? 'reserva' : 'marcação' }}. Veja a
                                     <a href="{{ route('legal.privacy') }}" target="_blank" class="underline hover:text-brand-600">Política de privacidade</a>.
                                 </p>
                             </div>
@@ -1123,7 +1324,9 @@ new #[Layout('components.layouts.public')] class extends Component {
         {{-- Resumo (fixo ao lado no computador, barra em baixo no telemóvel) --}}
         <aside class="lg:col-span-1">
             <div class="card hidden p-5 lg:sticky lg:top-6 lg:block animate-fade-up [animation-delay:120ms]">
-                @if ($this->reserving)
+                @if ($this->staying)
+                    @include('livewire.booking.partials.stay-summary')
+                @elseif ($this->reserving)
                     @include('livewire.booking.partials.reserve-summary')
                 @else
                 @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee])
@@ -1138,7 +1341,12 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <flux:button variant="ghost" icon="arrow-left" wire:click="back" aria-label="Voltar" />
             @endif
             <div class="min-w-0 flex-1 text-sm leading-tight">
-                @if ($this->reserving)
+                @if ($this->staying)
+                    <div class="font-bold">{{ $this->chosenStay ? format_kz($this->chosenStay['total']) : ($guests === 1 ? '1 pessoa' : $guests.' pessoas') }}</div>
+                    <div class="truncate text-zinc-500">
+                        @if ($this->stayRange) {{ $this->stayRange[2] }} {{ $this->stayRange[2] === 1 ? $business->stayWords()['per'] : $business->stayWords()['pers'] }} · {{ CarbonImmutable::parse($stayIn)->translatedFormat('j M') }} – {{ CarbonImmutable::parse($stayOut)->translatedFormat('j M') }} @else Escolha as datas @endif
+                    </div>
+                @elseif ($this->reserving)
                     <div class="font-bold">{{ $party === 1 ? '1 pessoa' : $party.' pessoas' }}{{ $this->chosenZone ? ' · '.$this->chosenZone->name : '' }}</div>
                     <div class="truncate text-zinc-500">
                         @if ($time) {{ CarbonImmutable::parse($date)->translatedFormat('D, j M') }} às {{ $time }} @else Escolha o dia e a hora @endif
@@ -1152,7 +1360,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <span class="text-zinc-500">Escolha um ou mais serviços</span>
                 @endif
             </div>
-            @include('livewire.booking.partials.next-button', ['chosen' => $this->chosen, 'reserving' => $this->reserving])
+            @include('livewire.booking.partials.next-button', ['chosen' => $this->chosen, 'reserving' => $this->reserving || $this->staying])
         </div>
     </div>
     @endif

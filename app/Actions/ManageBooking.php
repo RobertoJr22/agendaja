@@ -161,6 +161,14 @@ class ManageBooking
     /** O cliente ainda pode cancelar/remarcar online? Até ao prazo do negócio (REGRAS.md §7). */
     public function customerCanChange(Booking $booking): bool
     {
+        if ($booking->isStay()) {
+            // Estadias: até N dias antes da entrada (0 = até ao próprio dia).
+            $days = (int) $booking->business->stay_cancel_days;
+            $deadline = $days === 0 ? $booking->stay_from->endOfDay() : $booking->stay_from->startOfDay()->subDays($days);
+
+            return $booking->status === BookingStatus::Confirmed && now()->lte($deadline);
+        }
+
         return $booking->status === BookingStatus::Confirmed
             && now()->lte($booking->starts_at->copy()->subMinutes($booking->business->cancel_deadline_minutes));
     }
