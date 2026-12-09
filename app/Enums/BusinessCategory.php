@@ -303,6 +303,70 @@ enum BusinessCategory: string
         return $this->modes()[0]->isAvailable() ? null : $this->modes()[0];
     }
 
+    /**
+     * Horário com que o negócio começa (o dono ajusta depois em Horários).
+     * Cada linha: [dias (0 = domingo), abre, fecha].
+     *
+     * @return list<array{0: list<int>, 1: string, 2: string}>
+     */
+    public function defaultSchedule(): array
+    {
+        $everyDay = [1, 2, 3, 4, 5, 6, 0];
+        $monToSat = [1, 2, 3, 4, 5, 6];
+        $weekdays = [1, 2, 3, 4, 5];
+
+        return match ($this) {
+            self::Restaurant, self::Takeaway => [[$everyDay, '11:00', '22:00']],
+            self::Cafe => [[$everyDay, '07:00', '20:00']],
+            self::Bar, self::Nightclub => [[$everyDay, '17:00', '23:59']],
+            self::Hotel, self::GuestHouse, self::Apartment => [[$everyDay, '00:00', '23:59']],
+            self::Pharmacy, self::SportsField => [[$everyDay, '08:00', '22:00']],
+            self::FuelStation => [[$everyDay, '06:00', '22:00']],
+            self::Supermarket => [[$everyDay, '08:00', '21:00']],
+            self::EventHall, self::Leisure => [[$everyDay, '08:00', '18:00']],
+            self::Shop, self::Electronics, self::Carrier, self::Stationery, self::CarRental => [[$monToSat, '08:00', '19:00']],
+            default => [[$weekdays, '08:00', '12:00'], [$weekdays, '13:00', '17:00'], [[6], '08:00', '13:00']],
+        };
+    }
+
+    /** O horário inicial numa frase: "todos os dias 11:00–22:00", "seg–sex 08:00–12:00 e 13:00–17:00 · sáb 08:00–13:00". */
+    public function defaultScheduleSummary(): string
+    {
+        $names = [1 => 'seg', 2 => 'ter', 3 => 'qua', 4 => 'qui', 5 => 'sex', 6 => 'sáb', 0 => 'dom'];
+        $byDay = array_fill_keys(array_keys($names), []);
+
+        foreach ($this->defaultSchedule() as [$days, $opens, $closes]) {
+            foreach ($days as $day) {
+                $byDay[$day][] = $opens === '00:00' && $closes === '23:59' ? '24 horas' : $opens.'–'.$closes;
+            }
+        }
+
+        // Junta os dias seguidos com o mesmo horário.
+        $groups = [];
+        foreach ($byDay as $day => $ranges) {
+            $text = implode(' e ', $ranges);
+            $last = array_key_last($groups);
+
+            if ($last !== null && $groups[$last]['text'] === $text) {
+                $groups[$last]['to'] = $day;
+            } else {
+                $groups[] = ['from' => $day, 'to' => $day, 'text' => $text];
+            }
+        }
+
+        $parts = [];
+        foreach ($groups as $group) {
+            if ($group['text'] === '') {
+                continue;
+            }
+            $days = $group['from'] === 1 && $group['to'] === 0 ? 'todos os dias'
+                : ($group['from'] === $group['to'] ? $names[$group['from']] : $names[$group['from']].'–'.$names[$group['to']]);
+            $parts[] = $days.' '.$group['text'];
+        }
+
+        return implode(' · ', $parts);
+    }
+
     /** "Menu" para quem serve comida; "Catálogo" para os outros. */
     public function catalogLabel(): string
     {

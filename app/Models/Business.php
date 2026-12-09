@@ -363,12 +363,12 @@ class Business extends Model
     {
         $rows = [];
 
-        foreach ([1, 2, 3, 4, 5] as $day) {
-            $rows[] = ['weekday' => $day, 'opens_at' => '08:00', 'closes_at' => '12:00'];
-            $rows[] = ['weekday' => $day, 'opens_at' => '13:00', 'closes_at' => '17:00'];
+        // Conforme a categoria: um restaurante não fecha ao almoço, um hotel está sempre aberto.
+        foreach (($this->category ?? BusinessCategory::Other)->defaultSchedule() as [$days, $opens, $closes]) {
+            foreach ($days as $day) {
+                $rows[] = ['weekday' => $day, 'opens_at' => $opens, 'closes_at' => $closes];
+            }
         }
-
-        $rows[] = ['weekday' => 6, 'opens_at' => '08:00', 'closes_at' => '13:00'];
 
         $this->workingHours()->createMany($rows);
     }

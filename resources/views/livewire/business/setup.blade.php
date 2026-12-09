@@ -127,7 +127,7 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
 
         <flux:callout icon="clock" color="teal" class="!rounded-xl">
             <flux:callout.text>
-                Vamos criar um horário inicial: <strong>seg–sex 08:00–17:00</strong> (almoço 12:00–13:00) e <strong>sábado 08:00–13:00</strong>. Pode ajustá-lo depois.
+                Vamos criar um horário inicial: <strong>{{ (BusinessCategory::tryFrom($category) ?? BusinessCategory::Other)->defaultScheduleSummary() }}</strong>. Pode ajustá-lo depois.
             </flux:callout.text>
         </flux:callout>
 

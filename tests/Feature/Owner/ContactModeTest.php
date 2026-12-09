@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Owner;
 
+use App\Enums\BusinessCategory;
 use App\Enums\BusinessMode;
 use App\Models\Business;
 use App\Models\User;
@@ -57,6 +58,8 @@ class ContactModeTest extends TestCase
         $business = $user->fresh()->business;
         $this->assertSame(BusinessMode::Contact, $business->mode);
         $this->assertSame('923 000 000', $business->whatsapp);
+        $this->assertSame(7, $business->workingHours()->count()); // todos os dias, sem pausa ao almoço
+        $this->assertTrue($business->isOpenAt(CarbonImmutable::parse('2026-12-06 12:30'))); // domingo ao almoço
         $this->assertSame('Menu', $business->catalogLabel());
     }
 
@@ -91,6 +94,17 @@ class ContactModeTest extends TestCase
             ->assertRedirect(route('catalog.index'));
 
         $this->assertSame(BusinessMode::Contact, $user->fresh()->business->mode);
+    }
+
+    public function test_default_schedule_depends_on_category(): void
+    {
+        $this->assertSame('todos os dias 11:00–22:00', BusinessCategory::Restaurant->defaultScheduleSummary());
+        $this->assertSame('todos os dias 24 horas', BusinessCategory::Hotel->defaultScheduleSummary());
+        $this->assertSame('seg–sáb 08:00–19:00', BusinessCategory::Shop->defaultScheduleSummary());
+        $this->assertSame('seg–sex 08:00–12:00 e 13:00–17:00 · sáb 08:00–13:00', BusinessCategory::Barbershop->defaultScheduleSummary());
+
+        $this->actingAs(User::factory()->create());
+        Volt::test('business.setup')->set('category', 'restaurante')->assertSee('todos os dias 11:00–22:00');
     }
 
     public function test_mode_not_offered_for_category_falls_back(): void
