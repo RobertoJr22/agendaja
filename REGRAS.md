@@ -38,10 +38,17 @@ Cada negócio funciona num **modelo**, que a categoria decide ([docs/PLANO-NEGOC
 
 - **Serviço**: o cliente marca serviço e hora (barbearias, salões, clínicas…). É tudo o que está neste documento.
 - **Só contacto**: sem reservas. O dono mostra fotos, horário, **menu ou catálogo** (até 100 artigos, com nome, descrição, preço e foto, por ordem dele) e o **WhatsApp**. O cliente vê e toca em WhatsApp (abre a conversa com "Olá! Vi o … no AgendaJá.") ou em Ligar. Ex.: farmácia, café, loja.
-- **Mesa/lugar** (Fase B) e **Quarto** (Fase C) ainda não existem: os restaurantes, hotéis, residenciais e campos usam "Só contacto" até lá.
-- Algumas categorias deixam escolher (ex.: "Outro": Serviço ou Só contacto; bar: Só contacto). As outras têm um só modelo.
+- **Reserva de mesa** (Mesa/lugar): o cliente escolhe quantas pessoas são, a zona (ou "Qualquer uma"), o dia e a hora. Ex.: restaurante, bar, campo de padel.
+  - O dono cria **zonas** (ex.: Sala principal, Esplanada, Sala VIP) com descrição, consumo mínimo por mesa, mínimo de pessoas e "só por telefone", e as **mesas** (ou campos) com quantas pessoas cabem.
+  - Define a duração da reserva (ex.: 2 horas), de quanto em quanto tempo se reserva (ex.: às horas e às meias) e o grupo máximo online. Grupos maiores falam com o negócio pelo WhatsApp ou por chamada.
+  - Só aparecem as horas em que uma mesa onde o grupo cabe está livre durante toda a reserva, sem passar da hora de fecho. O app dá a **mesa mais pequena onde o grupo cabe**.
+  - O interruptor **"Aceitar reservas online"** desliga as reservas sem apagar nada: a página fica como "Só contacto" e as reservas já feitas continuam.
+  - Sem preço nem multa por atraso: o cliente paga o que consumir. Tolerância, faltas e bloqueio como nas marcações. Não se remarca: cancela e faz outra.
+  - O dono vê as reservas em **Reservas**: Chegou, Já saiu, Não compareceu, Mudar de mesa, Cancelar e **Reserva ao balcão** (pode reservar fora das regras online).
+- **Quarto** (Fase C) ainda não existe: hotéis, residenciais e rent-a-car usam "Só contacto" até lá.
+- Algumas categorias deixam escolher (ex.: "Outro": Serviço ou Só contacto; restaurante: Reserva de mesa ou Só contacto; bar: Só contacto ou Reserva de mesa). As outras têm um só modelo.
 - Um negócio "Só contacto" não tem Marcações, Serviços, Equipa, Clientes nem Reclamações no painel, nem regras de atraso e faltas.
-- O dono pode mudar de modelo nas definições. Para passar a "Só contacto", não pode ter marcações confirmadas por fazer.
+- O dono pode mudar de modelo nas definições, se não tiver marcações ou reservas confirmadas por fazer.
 - O WhatsApp tem de ser um telemóvel angolano. Na criação do negócio, o telefone serve de WhatsApp se o dono o indicar.
 
 ## 3. Serviços

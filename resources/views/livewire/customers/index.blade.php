@@ -228,15 +228,18 @@ new #[Title('Clientes')] class extends Component {
                     <flux:text class="mt-1">{{ $customer->phone }}@if ($customer->email) · {{ $customer->email }}@endif</flux:text>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 text-center">
+                @php $tables = $this->business->usesTables(); @endphp
+                <div @class(['grid gap-2 text-center', 'grid-cols-3' => ! $tables, 'grid-cols-2' => $tables])>
                     <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
                         <div class="text-lg font-bold">{{ $customer->bookings()->count() }}</div>
-                        <div class="text-xs text-zinc-500">marcações</div>
+                        <div class="text-xs text-zinc-500">{{ $tables ? 'reservas' : 'marcações' }}</div>
                     </div>
+                    @unless ($tables)
                     <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
                         <div class="text-lg font-bold">{{ format_kz($customer->bookings()->whereNotNull('paid_at')->sum('amount_paid')) }}</div>
                         <div class="text-xs text-zinc-500">pago</div>
                     </div>
+                    @endunless
                     <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
                         <div @class(['text-lg font-bold', 'text-red-600' => $customer->no_show_count > 0])>{{ $customer->no_show_count }}/{{ $threshold }}</div>
                         <div class="text-xs text-zinc-500">faltas</div>
@@ -245,19 +248,19 @@ new #[Title('Clientes')] class extends Component {
 
                 @if ($customer->is_blocked)
                     <flux:callout icon="lock-closed" color="red">
-                        <flux:callout.heading>Não pode marcar online</flux:callout.heading>
-                        <flux:callout.text>Ao desbloquear, as faltas voltam a zero. Pode sempre marcá-lo ao balcão.</flux:callout.text>
+                        <flux:callout.heading>{{ $tables ? 'Não pode reservar online' : 'Não pode marcar online' }}</flux:callout.heading>
+                        <flux:callout.text>Ao desbloquear, as faltas voltam a zero. Pode sempre {{ $tables ? 'reservar-lhe' : 'marcá-lo' }} ao balcão.</flux:callout.text>
                     </flux:callout>
                 @endif
 
                 <div>
-                    <flux:heading class="mb-2">Últimas marcações</flux:heading>
+                    <flux:heading class="mb-2">{{ $tables ? 'Últimas reservas' : 'Últimas marcações' }}</flux:heading>
                     <ul class="max-h-64 space-y-2 overflow-y-auto">
                         @forelse ($customer->bookings as $booking)
                             <li class="flex items-center gap-3 rounded-xl border border-zinc-100 px-3 py-2 text-sm dark:border-zinc-800">
                                 <div class="min-w-0 flex-1">
                                     <div class="font-medium">{{ $booking->starts_at->translatedFormat('j M Y, H:i') }}</div>
-                                    <div class="truncate text-xs text-zinc-500">{{ $booking->items->pluck('name')->implode(', ') }} · {{ $booking->code }}</div>
+                                    <div class="truncate text-xs text-zinc-500">{{ $booking->summary() }} · {{ $booking->code }}</div>
                                 </div>
                                 <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $statusStyles[$booking->status->value] }}">{{ $booking->status->label() }}</span>
                             </li>

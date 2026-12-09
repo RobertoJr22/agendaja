@@ -7,11 +7,13 @@ use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\Spot;
 use App\Models\StaffMember;
 use App\Notifications\BookingCancelled;
 use App\Notifications\BookingStaffChanged;
 use App\Notifications\NoShowRecorded;
 use App\Services\Availability;
+use App\Services\TableAvailability;
 use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -37,7 +39,8 @@ class ManageBooking
         $booking->update([
             'arrived_at' => $arrivedAt,
             'late_minutes' => $late,
-            'late_fee' => $booking->business->lateFeeFor($late, (float) $booking->total_price),
+            // Numa reserva de mesa não há valor marcado: não há multa por atraso.
+            'late_fee' => $booking->isReservation() ? 0 : $booking->business->lateFeeFor($late, (float) $booking->total_price),
             'late_fee_waived' => false,
         ]);
 
@@ -79,6 +82,45 @@ class ManageBooking
         ]);
 
         return $booking;
+    }
+
+    /** Reserva de mesa terminada: o grupo veio e já saiu (paga o consumo à parte, fora do app). */
+    public function finishReservation(Booking $booking): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem concluir reservas confirmadas.');
+
+        $booking->update([
+            'status' => BookingStatus::Completed,
+            'arrived_at' => $booking->arrived_at ?? $booking->starts_at,
+            'late_minutes' => $booking->late_minutes ?? 0,
+            // A mesa fica livre a partir de agora (se o grupo saiu mais cedo).
+            'occupied_until' => now()->lt($booking->occupied_until) && now()->gt($booking->starts_at) ? now()->second(0) : $booking->occupied_until,
+        ]);
+
+        return $booking;
+    }
+
+    /** Passar a reserva para outra mesa, livre a essa hora (o grupo não é avisado: é a mesma reserva). */
+    public function changeSpot(Booking $booking, Spot $spot): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se pode mudar a mesa de reservas confirmadas.');
+
+        if ($spot->business_id !== $booking->business_id || ! $booking->isReservation()) {
+            abort(404);
+        }
+
+        DB::transaction(function () use ($booking, $spot) {
+            $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
+            $free = (new TableAvailability($business))->freeSpotsAt($booking->starts_at, ignoreBookingId: $booking->id, end: $booking->occupied_until);
+
+            if (! $free->contains('id', $spot->id)) {
+                throw ValidationException::withMessages(['spot' => $spot->name.' não está livre a essa hora.']);
+            }
+
+            $booking->update(['spot_id' => $spot->id, 'zone_id' => $spot->zone_id]);
+        });
+
+        return $booking->load(['spot', 'zone']);
     }
 
     /** Pode ser marcada como falta? Só depois de passar a tolerância e se o cliente não chegou. */

@@ -7,6 +7,7 @@ use App\Enums\BusinessMode;
 use App\Enums\LateFeeType;
 use App\Enums\ServiceLocation;
 use App\Services\Availability;
+use App\Services\TableAvailability;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -227,14 +228,16 @@ class Business extends Model
     public function scopeListed(Builder $query): void
     {
         $query->whereNotNull('category')->whereNotNull('municipality')
-            ->where(fn (Builder $q) => $q->where('mode', BusinessMode::Contact)
+            ->where(fn (Builder $q) => $q->whereIn('mode', [BusinessMode::Contact, BusinessMode::Table])
                 ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)));
     }
 
     /** Só negócios que aceitam reservas online. */
     public function scopeTakingBookings(Builder $query): void
     {
-        $query->where('mode', '!=', BusinessMode::Contact);
+        $query->where(fn (Builder $q) => $q->whereNull('mode')->orWhere('mode', BusinessMode::Service)
+            ->orWhere(fn (Builder $t) => $t->where('mode', BusinessMode::Table)->where('accepts_reservations', true)
+                ->whereHas('spots', fn (Builder $s) => $s->where('is_active', true))));
     }
 
     /** Regras de validação da categoria e da localização (configuração e definições). */
@@ -271,7 +274,7 @@ class Business extends Model
     public function isListed(): bool
     {
         return $this->category && $this->municipality
-            && ($this->isContactOnly() || $this->services()->active()->exists());
+            && ($this->isContactOnly() || $this->usesTables() || $this->services()->active()->exists());
     }
 
     /** "Barbearia", ou o texto do dono quando escolheu "Outro". */
@@ -336,6 +339,24 @@ class Business extends Model
     public function nextFreeSlot(int $days = 7): ?CarbonImmutable
     {
         if ($this->isContactOnly()) {
+            return null;
+        }
+
+        // Mesa/lugar: a primeira hora com mesa livre para 2 pessoas.
+        if ($this->usesTables()) {
+            if (! $this->takesReservations()) {
+                return null;
+            }
+
+            $tables = new TableAvailability($this);
+            [$first, $last] = (new Availability($this))->bookingWindow();
+
+            for ($day = $first, $i = 0; $i < $days && $day->lte($last); $day = $day->addDay(), $i++) {
+                if ($slot = $tables->slotsFor($day, 2)->first()) {
+                    return $slot;
+                }
+            }
+
             return null;
         }
 

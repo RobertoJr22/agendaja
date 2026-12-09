@@ -9,7 +9,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | Fase | O que traz | Estado |
 |---|---|---|
 | A | Modelo **Contacto** e as categorias novas | feita |
-| B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | planeada |
+| B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | feita |
 | C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | planeada |
 
 Este plano vem antes das Fases 3 e 4 de [PLANO-EQUIPA.md](PLANO-EQUIPA.md) (profissionais com conta, vagas e feed).
@@ -79,16 +79,17 @@ Para reservar **um lugar para um grupo**, a uma hora: mesas, campos, salas.
 ### O dono gere
 - **Reservas ligadas ou desligadas**: um interruptor "Aceitar reservas online". Desligado, a página fica como no modelo Contacto (menu, horário, WhatsApp e Ligar), mas as zonas, as mesas e as regras **ficam guardadas** para quando voltar a ligar. Também se pode desligar só uma zona (ex.: a Sala VIP só por telefone).
 - **Zonas**: ex.: Sala principal, Esplanada, Sala VIP, Campo 1. Cada zona pode ter, se o dono quiser:
-  - descrição e fotos (ex.: "Sala reservada, com ar condicionado");
+  - descrição (ex.: "Sala reservada, com ar condicionado");
   - **consumo mínimo** por mesa (ex.: 50.000 Kz), mostrado antes de confirmar;
   - **mínimo de pessoas** (ex.: só grupos de 6 ou mais);
-  - horário próprio (ex.: esplanada só até às 22:00);
-  - **reservar a zona inteira** (festas, jantares de empresa), se o dono o permitir.
+  - **só por telefone** (a zona não aparece na reserva online).
 - **Lugares** (mesas, campos): nome e quantas pessoas cabem (mínimo e máximo), dentro de uma zona. Uma mesa VIP sozinha é uma zona "VIP" com uma só mesa.
 - **Duração da reserva**, por negócio: ex.: 2 horas num restaurante, 1 hora num campo.
 - **De quanto em quanto tempo** se pode reservar: ex.: às horas certas e às meias.
 - **Grupo máximo online**: grupos maiores são encaminhados para contactar o negócio.
-- Reservas ao balcão (como as marcações ao balcão de hoje).
+- **Reservas** (no menu do painel): as reservas do dia com o grupo, a mesa e a zona. Botões **Chegou**, **Já saiu** (a mesa fica livre logo), **Não compareceu**, **Mudar de mesa** e **Cancelar**.
+- **Reserva ao balcão**: para quem ligou ou chegou sem reserva. O dono pode reservar fora das regras online (fora de horas, grupos grandes, zonas só por telefone) e escolher a mesa; só não pode pôr dois grupos na mesma mesa à mesma hora.
+- **Clientes**: a mesma lista dos negócios de serviços, para ver as faltas e desbloquear.
 
 ### O cliente faz
 - Escolhe o **número de pessoas**, o dia e a hora.
@@ -101,12 +102,15 @@ Para reservar **um lugar para um grupo**, a uma hora: mesas, campos, salas.
 - Desligar as reservas não cancela as que já existem: continuam válidas e aparecem na agenda. Só deixam de entrar novas.
 - Com as reservas desligadas, o negócio não aparece no filtro "Reserva online" do Explorar.
 - Um lugar só está livre se a reserva couber inteira antes da próxima reserva desse lugar.
-- Atraso e faltas: as mesmas regras de hoje (tolerância, "Não compareceu", bloqueio à 3.ª falta).
-- Sem preço na reserva. O menu, se houver, aparece na página (do modelo Contacto).
+- Atraso e faltas: as mesmas regras de hoje (tolerância, "Não compareceu", bloqueio à 3.ª falta), mas **sem multa por atraso** (não há valor marcado). Depois da tolerância, a mesa pode ser dada a outro cliente.
+- Sem preço na reserva: o cliente paga o que consumir, no local. O menu, se houver, aparece na página.
+- Uma reserva não se remarca online: o cliente cancela (dentro do prazo) e faz outra.
+- Mudar de modelo nas definições só é possível sem marcações ou reservas por fazer.
 
 ### Decidir mais tarde
 - Juntar mesas para grupos grandes.
 - Sinal pago online para garantir a reserva.
+- Fotos de cada zona, horário próprio por zona (ex.: esplanada só até às 22:00) e reservar a zona inteira (festas, jantares de empresa).
 
 ---
 

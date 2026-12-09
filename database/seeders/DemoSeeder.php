@@ -335,7 +335,10 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** Negócios "Só contacto" (menu/catálogo + WhatsApp), para o Explorar mostrar mais do que serviços. */
+    /**
+     * Negócios de outros modelos, para o Explorar mostrar mais do que serviços:
+     * um restaurante com reserva de mesa e dois "Só contacto" (menu/catálogo + WhatsApp).
+     */
     private function seedContactBusinesses(): void
     {
         $examples = [
@@ -359,7 +362,7 @@ class DemoSeeder extends Seeder
                 'phone' => $phone,
                 'whatsapp' => $phone,
                 'category' => $category,
-                'mode' => 'contacto',
+                'mode' => $category === 'restaurante' ? 'mesa' : 'contacto',
                 'municipality' => $municipality,
                 'neighborhood' => $neighborhood,
                 'address' => $address,
@@ -371,6 +374,36 @@ class DemoSeeder extends Seeder
 
             foreach ($items as $position => [$itemName, $description, $price]) {
                 $business->catalogItems()->create(['name' => $itemName, 'description' => $description, 'price' => $price, 'position' => $position + 1]);
+            }
+
+            if ($business->usesTables()) {
+                $this->seedTables($business);
+            }
+        }
+    }
+
+    /** Sala principal (mesas de 2, 4 e 8), esplanada e Sala VIP com consumo mínimo. */
+    private function seedTables(Business $business): void
+    {
+        $zones = [
+            ['Sala principal', null, null, null, [2, 2, 4, 4, 4, 8]],
+            ['Esplanada', 'Ao ar livre, com vista para o morro.', null, null, [2, 4, 4]],
+            ['Sala VIP', 'Sala reservada, com ar condicionado.', 50000, 4, [8]],
+        ];
+
+        foreach ($zones as $position => [$name, $description, $minSpend, $minParty, $seats]) {
+            $zone = $business->zones()->create([
+                'name' => $name, 'description' => $description, 'min_spend' => $minSpend,
+                'min_party' => $minParty, 'position' => $position + 1,
+            ]);
+
+            foreach ($seats as $i => $max) {
+                $business->spots()->create([
+                    'zone_id' => $zone->id,
+                    'name' => ($name === 'Sala VIP' ? 'Mesa VIP ' : ($name === 'Esplanada' ? 'Esplanada ' : 'Mesa ')).($i + 1),
+                    'max_seats' => $max,
+                    'position' => $business->spots()->count() + 1,
+                ]);
             }
         }
     }

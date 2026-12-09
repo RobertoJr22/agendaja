@@ -39,7 +39,7 @@ class ContactModeTest extends TestCase
 
     // ── Configuração inicial ────────────────────────────────────────
 
-    public function test_restaurant_setup_becomes_contact_and_goes_to_menu(): void
+    public function test_restaurant_setup_becomes_table_mode_and_goes_to_tables(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
@@ -48,19 +48,35 @@ class ContactModeTest extends TestCase
             ->set('name', 'Restaurante Kota')
             ->set('phone', '923 000 000')
             ->set('category', 'restaurante')
-            ->assertSet('mode', 'contacto') // reserva de mesa ainda não existe
+            ->assertSet('mode', 'mesa')
             ->set('municipality', 'Kilamba')
             ->set('neighborhood', 'Cidade do Kilamba')
             ->call('save')
             ->assertHasNoErrors()
-            ->assertRedirect(route('catalog.index'));
+            ->assertRedirect(route('spots.index'));
 
         $business = $user->fresh()->business;
-        $this->assertSame(BusinessMode::Contact, $business->mode);
+        $this->assertSame(BusinessMode::Table, $business->mode);
         $this->assertSame('923 000 000', $business->whatsapp);
         $this->assertSame(7, $business->workingHours()->count()); // todos os dias, sem pausa ao almoço
         $this->assertTrue($business->isOpenAt(CarbonImmutable::parse('2026-12-06 12:30'))); // domingo ao almoço
         $this->assertSame('Menu', $business->catalogLabel());
+    }
+
+    public function test_restaurant_can_choose_contact_only(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        Volt::test('business.setup')
+            ->set('name', 'Restaurante Kota')->set('phone', '923 000 000')
+            ->set('category', 'restaurante')->set('mode', 'contacto')
+            ->set('municipality', 'Kilamba')->set('neighborhood', 'Cidade do Kilamba')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('catalog.index'));
+
+        $this->assertSame(BusinessMode::Contact, $user->fresh()->business->mode);
     }
 
     public function test_barbershop_setup_stays_service(): void

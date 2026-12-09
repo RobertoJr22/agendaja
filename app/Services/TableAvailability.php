@@ -105,6 +105,40 @@ class TableAvailability
         return $spots->first(fn (Spot $spot) => ! $this->overlapsAny($start, $end, $busy[$spot->id] ?? []));
     }
 
+    /**
+     * Para o dono (reservas ao balcão, mudar de mesa): lugares ligados livres
+     * durante [início, início + duração), de qualquer zona, sem olhar ao horário
+     * nem às regras online. Primeiro os que servem ao grupo, do mais pequeno ao maior.
+     *
+     * @return Collection<int, Spot>
+     */
+    public function freeSpotsAt(CarbonInterface $start, ?int $people = null, ?int $ignoreBookingId = null, ?CarbonInterface $end = null): Collection
+    {
+        $start = CarbonImmutable::instance($start)->second(0);
+        $end = $end ? CarbonImmutable::instance($end) : $start->addMinutes($this->duration());
+
+        $spots = $this->business->spots()->active()->with('zone')->get();
+
+        $busy = $this->business->bookings()
+            ->occupying()
+            ->whereIn('spot_id', $spots->pluck('id'))
+            ->when($ignoreBookingId, fn ($q) => $q->whereKeyNot($ignoreBookingId))
+            ->where('starts_at', '<', $end)
+            ->where('occupied_until', '>', $start)
+            ->pluck('spot_id')
+            ->all();
+
+        return $spots
+            ->reject(fn (Spot $spot) => in_array($spot->id, $busy, true))
+            ->sortBy(fn (Spot $spot) => [
+                $people !== null && ! $spot->fits($people) ? 1 : 0,
+                $spot->max_seats,
+                $spot->zone?->position,
+                $spot->position,
+            ])
+            ->values();
+    }
+
     /** Dias da semana (0–6) em que o negócio abre. */
     public function openWeekdays(): array
     {

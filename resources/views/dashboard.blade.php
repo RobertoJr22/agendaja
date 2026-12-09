@@ -7,9 +7,18 @@
     $monthExpected = $business->bookings()->occupying()->whereBetween('starts_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('total_price');
 
     $contact = $business->isContactOnly();
+    $tables = $business->usesTables();
     $catalog = $business->catalogLabel();
+    $spots = $business->spotWord(plural: true);
 
-    $steps = $contact ? [
+    $steps = $tables ? [
+        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
+        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
+        ['done' => $business->spots()->active()->exists(), 'title' => 'Criar as '.$spots, 'text' => 'Zonas (sala, esplanada, VIP) e '.$spots.' com os lugares de cada uma.', 'href' => route('spots.index')],
+        ['done' => $hasHours, 'title' => 'Definir o horário', 'text' => 'Só se reserva dentro do horário.', 'href' => route('schedule.index')],
+        ['done' => $business->catalogItems()->active()->exists(), 'title' => 'Juntar o '.mb_strtolower($catalog), 'text' => 'O que serve, com preço e foto.', 'href' => route('catalog.index')],
+        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code na mesa.', 'href' => '#partilhar'],
+    ] : ($contact ? [
         ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
         ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
         ['done' => $business->catalogItems()->active()->exists(), 'title' => 'Juntar o '.mb_strtolower($catalog), 'text' => $catalog === 'Menu' ? 'O que serve, com preço e foto.' : 'O que vende ou faz, com preço e foto.', 'href' => route('catalog.index')],
@@ -22,7 +31,9 @@
         ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
         ['done' => $hasHours, 'title' => 'Definir horários', 'text' => 'Quando está disponível.', 'href' => route('schedule.index')],
         ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code no balcão.', 'href' => '#partilhar'],
-    ];
+    ]);
+    $todayPeople = $tables ? $business->bookings()->occupying()->whereDate('starts_at', today())->sum('party_size') : 0;
+    $agendaRoute = $tables ? 'reservations.index' : 'bookings.index';
     $unread = \App\Models\BookingMessage::query()
         ->whereHas('booking', fn ($q) => $q->where('business_id', $business->id))
         ->where('sender', \App\Enums\Party::Customer)
@@ -33,7 +44,7 @@
     $upcoming = $business->bookings()
         ->where('status', \App\Enums\BookingStatus::Confirmed)
         ->where('starts_at', '>=', now()->subMinutes($business->tolerance_minutes))
-        ->with(['customer', 'items'])
+        ->with(['customer', 'items', 'zone', 'business'])
         ->orderBy('starts_at')
         ->limit(5)
         ->get();
@@ -53,7 +64,11 @@
 
         @unless ($contact)
         <div class="stagger mb-6 grid gap-4 sm:grid-cols-3">
-            @foreach ([
+            @foreach ($tables ? [
+                ['label' => 'Reservas hoje', 'value' => $todayCount, 'icon' => 'calendar-days'],
+                ['label' => 'Pessoas hoje', 'value' => $todayPeople, 'icon' => 'user-group'],
+                ['label' => 'Esta semana', 'value' => $weekCount, 'icon' => 'chart-bar'],
+            ] : [
                 ['label' => 'Marcações hoje', 'value' => $todayCount, 'icon' => 'calendar-days'],
                 ['label' => 'Esta semana', 'value' => $weekCount, 'icon' => 'chart-bar'],
                 ['label' => 'Previsto este mês', 'value' => format_kz($monthExpected), 'icon' => 'banknotes'],
@@ -120,12 +135,12 @@
             {{-- Próximas marcações --}}
             <section class="card p-5 sm:p-6 lg:col-span-3 animate-fade-up [animation-delay:250ms]">
                 <div class="mb-4 flex items-center justify-between gap-4">
-                    <flux:heading size="lg" class="!font-bold">Próximas marcações</flux:heading>
-                    <flux:link :href="route('bookings.index')" wire:navigate class="text-sm">Ver agenda</flux:link>
+                    <flux:heading size="lg" class="!font-bold">{{ $tables ? 'Próximas reservas' : 'Próximas marcações' }}</flux:heading>
+                    <flux:link :href="route($agendaRoute)" wire:navigate class="text-sm">Ver agenda</flux:link>
                 </div>
 
                 @forelse ($upcoming as $booking)
-                    <a href="{{ route('bookings.index', ['dia' => $booking->starts_at->toDateString()]) }}" wire:navigate
+                    <a href="{{ route($agendaRoute, ['dia' => $booking->starts_at->toDateString()]) }}" wire:navigate
                        class="-mx-2 flex items-center gap-4 rounded-xl px-2 py-2.5 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                         <span class="w-14 shrink-0 text-center">
                             <span class="block text-lg font-extrabold leading-none">{{ $booking->starts_at->format('H:i') }}</span>
@@ -133,9 +148,11 @@
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-semibold">{{ $booking->customer->name }}</span>
-                            <span class="block truncate text-sm text-zinc-500">@if ($booking->isAtHome())<flux:icon.home variant="micro" class="inline size-3.5" /> @endif{{ $booking->items->pluck('name')->implode(', ') }}</span>
+                            <span class="block truncate text-sm text-zinc-500">@if ($booking->isAtHome())<flux:icon.home variant="micro" class="inline size-3.5" /> @endif{{ $booking->summary() }}</span>
                         </span>
-                        <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">{{ format_kz($booking->total_price) }}</span>
+                        @unless ($booking->isReservation())
+                            <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">{{ format_kz($booking->total_price) }}</span>
+                        @endunless
                     </a>
                 @empty
                     <flux:text>Sem marcações por agora. Partilhe o link <span class="font-semibold">/{{ $business->slug }}</span> com os seus clientes.</flux:text>

@@ -133,10 +133,13 @@ new #[Title('Negócio')] class extends Component {
         $validated['mode'] = Business::resolveMode($validated['category'], $validated['mode'] ?? null)->value;
         $this->mode = $validated['mode'];
 
-        // Passar para "Só contacto" esconde a agenda: primeiro, atender ou cancelar as marcações por fazer.
-        if ($validated['mode'] === BusinessMode::Contact->value && ! $this->business->isContactOnly()
+        // Mudar de modelo muda a agenda: primeiro, atender ou cancelar as marcações (ou reservas) por fazer.
+        if ($validated['mode'] !== $this->business->businessMode()->value
             && $this->business->bookings()->where('status', BookingStatus::Confirmed)->where('starts_at', '>=', now())->exists()) {
-            $this->addError('mode', 'Tem marcações por fazer. Pode passar a "Só contacto" depois de as atender ou cancelar.');
+            $word = $this->business->usesTables() ? 'reservas' : 'marcações';
+            $this->addError('mode', $validated['mode'] === BusinessMode::Contact->value
+                ? "Tem {$word} por fazer. Pode passar a \"Só contacto\" depois de as atender ou cancelar."
+                : "Tem {$word} por fazer. Pode mudar a forma como os clientes o usam depois de as atender ou cancelar.");
 
             return;
         }

@@ -177,7 +177,7 @@ Os testes cobrem:
 **Todo o tipo de negócios** ([docs/PLANO-NEGOCIOS.md](docs/PLANO-NEGOCIOS.md)): o app passa a servir todos os negócios de uma zona (onde comer, dormir, saúde, carro, compras…), com 4 modelos de gestão e reserva:
 - **Serviço** (já existe): serviço + hora;
 - **Contacto** (Fase A, feita): página, menu ou catálogo e WhatsApp, sem reserva;
-- **Mesa/lugar** (Fase B): nº de pessoas + hora, para restaurantes, campos e salas;
+- **Mesa/lugar** (Fase B, feita): nº de pessoas + hora, com zonas (ex.: Sala VIP) e mesas, para restaurantes, bares e campos;
 - **Quarto** (Fase C): datas de entrada e saída, para residenciais, hotéis e rent-a-car.
 
 Equipa e rede profissional ([docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)):
