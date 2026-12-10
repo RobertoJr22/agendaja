@@ -145,7 +145,8 @@ class ManageBooking
 
         DB::transaction(function () use ($booking, $unit) {
             $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
-            $free = (new StayAvailability($business))->freeUnitsAny($booking->stay_from, $booking->stay_to, ignoreBookingId: $booking->id);
+            $availability = new StayAvailability($business);
+            $free = $availability->freeUnitsAny($availability->quoteOf($booking), ignoreBookingId: $booking->id);
 
             if (! $free->contains('id', $unit->id)) {
                 throw ValidationException::withMessages(['unit' => $unit->name.' não está livre nessas datas.']);

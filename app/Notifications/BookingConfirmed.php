@@ -17,7 +17,7 @@ class BookingConfirmed extends BookingNotification
             ->line("A sua {$word} está confirmada."))
             ->action("Ver ou cancelar a {$word}", $this->customerLink())
             ->line(match (true) {
-                $this->booking->isStay() => 'Paga no local: '.format_kz($this->booking->total_price).'.',
+                $this->booking->isStay() => 'Paga no local, '.($this->booking->business->stayWords()['unit'] === 'viatura' ? 'no levantamento' : 'à chegada').': '.format_kz($this->booking->total_price).'.',
                 $this->booking->isReservation() => 'Paga o que consumir, no local.',
                 default => 'O pagamento é feito no local, depois do atendimento.',
             });

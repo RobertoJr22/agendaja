@@ -191,8 +191,7 @@ class Business extends Model
     /** Quarto com o interruptor "Aceitar reservas online" ligado. */
     public function takesStays(): bool
     {
-        // Por agora o cliente só reserva por dias/noites; horas e meses chegam na Fase D, parte 2.
-        return $this->usesStays() && $this->accepts_reservations && $this->rent_days !== false;
+        return $this->usesStays() && $this->accepts_reservations && $this->rentPeriods() !== [];
     }
 
     /**
@@ -583,20 +582,27 @@ class Business extends Model
      *
      * @return list<array{icon: string, text: string, highlight?: bool}>
      */
-    public function stayRules(?float $total = null): array
+    public function stayRules(?float $total = null, string $period = 'day'): array
     {
         $w = $this->stayWords();
         $in = substr((string) $this->checkin_time, 0, 5) ?: '14:00';
         $out = substr((string) $this->checkout_time, 0, 5) ?: '12:00';
         $days = (int) $this->stay_cancel_days;
+        $car = $this->category === BusinessCategory::CarRental;
 
         $rules = [
-            ['icon' => 'clock', 'text' => $this->category === BusinessCategory::CarRental
-                ? "Levantamento a partir das {$in}; devolução até às {$out}."
-                : "Entrada a partir das {$in}; saída até às {$out}."],
+            ['icon' => 'clock', 'text' => match (true) {
+                $period === 'hour' => 'Chegue à hora marcada: o aluguer acaba à hora escolhida.',
+                $car => "Levantamento a partir das {$in}; devolução até às {$out}.",
+                default => "Entrada a partir das {$in}; saída até às {$out}.",
+            }],
         ];
 
-        if ($this->min_nights > 1) {
+        if ($period === 'hour' && $this->min_hours > 1) {
+            $rules[] = ['icon' => 'clock', 'text' => "Mínimo de {$this->min_hours} horas."];
+        }
+
+        if ($period === 'day' && $this->min_nights > 1) {
             $rules[] = ['icon' => 'moon', 'text' => "Mínimo de {$this->min_nights} {$w['pers']}."];
         }
 
@@ -605,7 +611,7 @@ class Business extends Model
             : 'Pode cancelar online até '.$days.' '.($days === 1 ? 'dia' : 'dias').' antes da '.mb_strtolower($w['in']).'.'];
         $rules[] = ['icon' => 'user-minus', 'text' => 'Se não aparecer no primeiro dia, a reserva pode ser cancelada e conta como falta. Após '.$this->no_show_block_threshold.' faltas, deixa de poder reservar online.'];
         $rules[] = ['icon' => 'banknotes', 'highlight' => $total !== null,
-            'text' => $total !== null ? 'Paga no local: '.format_kz($total).'.' : 'O pagamento é feito no local.'];
+            'text' => ($total !== null ? 'Paga no local, '.($car ? 'no levantamento' : 'à chegada').': '.format_kz($total).'.' : 'O pagamento é feito no local, '.($car ? 'no levantamento' : 'à chegada').'.')];
 
         return $rules;
     }

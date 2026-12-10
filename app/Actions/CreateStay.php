@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Business;
+use App\Models\UnitType;
 use App\Models\User;
 use App\Notifications\BookingConfirmed;
 use App\Notifications\NewBookingForOwner;
@@ -16,18 +17,22 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Estadia reservada pelo cliente na página pública (docs/PLANO-NEGOCIOS.md, Fase C).
+ * Aluguer reservado pelo cliente na página pública (docs/PLANO-NEGOCIOS.md, Fases C e D):
+ * por horas, por dias (ou noites) ou por meses.
  *
  * Numa transação com o negócio bloqueado, para que duas pessoas nunca fiquem
- * com a mesma unidade nas mesmas noites. O preço (noites × preço do tipo) fica
- * guardado na reserva; paga-se no local.
+ * com a mesma unidade ao mesmo tempo. O preço (quantidade × preço do tipo nesse
+ * período) fica guardado na reserva; paga-se no local, no início.
  */
 class CreateStay
 {
     /**
+     * Por dias: $in e $out são as datas. Por meses: $in é o primeiro dia e $qty os meses.
+     * Por horas: $in é o dia, $time a hora de início e $qty as horas ($out não conta).
+     *
      * @param  array{name: string, phone: string, email: ?string, notes?: ?string}  $customerData
      */
-    public function handle(Business $business, int $typeId, CarbonImmutable $in, CarbonImmutable $out, int $guests, array $customerData, bool $rulesAccepted, ?User $user = null): Booking
+    public function handle(Business $business, int $typeId, CarbonImmutable $in, CarbonImmutable $out, int $guests, array $customerData, bool $rulesAccepted, ?User $user = null, string $period = 'day', int $qty = 0, ?string $time = null): Booking
     {
         if ($user && ! $user->isClient()) {
             throw ValidationException::withMessages(['account' => 'Está a usar uma conta Empresa. Para reservar, entre com uma conta Cliente.']);
@@ -41,7 +46,11 @@ class CreateStay
             throw ValidationException::withMessages(['rules' => 'Tem de aceitar as regras do negócio para reservar.']);
         }
 
-        $type = $business->unitTypes()->active()->whereNotNull('price')->find($typeId);
+        $availability = new StayAvailability($business);
+        $quote = $availability->quote($period, $in, $out, $qty, $time);
+        $availability->check($quote);
+
+        $type = $business->unitTypes()->active()->whereNotNull(UnitType::PRICE_COLUMNS[$quote['period']])->find($typeId);
 
         if (! $type) {
             throw ValidationException::withMessages(['unitType' => 'Escolha um tipo.']);
@@ -51,13 +60,9 @@ class CreateStay
             throw ValidationException::withMessages(['guests' => $type->name.' é para '.$type->guestsLabel().'.']);
         }
 
-        $availability = new StayAvailability($business);
-        [$from, $to, $nights] = $availability->range($in, $out);
-        $availability->validate($from, $to, $nights);
-
         $phone = CreateBooking::normalizePhone($customerData['phone']);
 
-        $booking = DB::transaction(function () use ($business, $type, $from, $to, $nights, $guests, $customerData, $phone, $user) {
+        $booking = DB::transaction(function () use ($business, $type, $quote, $guests, $customerData, $phone, $user) {
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
             $availability = new StayAvailability($business);
 
@@ -82,15 +87,13 @@ class CreateStay
                 ]);
             }
 
-            $unit = $availability->freeUnits($type, $from, $to)->first();
+            $unit = $availability->freeFor($type, $quote)->first();
 
             if (! $unit) {
                 throw ValidationException::withMessages([
-                    'unitType' => 'Já não há '.$type->name.' livre nestas datas. Escolha outro tipo ou outras datas.',
+                    'unitType' => 'Já não há '.$type->name.' livre '.($quote['period'] === 'hour' ? 'a essa hora' : 'nestas datas').'. Escolha outro tipo ou outra altura.',
                 ]);
             }
-
-            [$startsAt, $endsAt] = $availability->moments($from, $to);
 
             return $business->bookings()->create([
                 'customer_id' => $customer->id,
@@ -98,18 +101,19 @@ class CreateStay
                 'unit_type_id' => $type->id,
                 'unit_id' => $unit->id,
                 'guests' => $guests,
-                'stay_from' => $from,
-                'stay_to' => $to,
-                'nights' => $nights,
+                'stay_from' => $quote['from'],
+                'stay_to' => $quote['to'],
+                'nights' => $quote['qty'],
+                'rent_period' => $quote['period'],
                 'code' => CreateBooking::uniqueCode(),
                 'manage_token' => Str::random(48),
-                'starts_at' => $startsAt,
-                'ends_at' => $endsAt,
-                'occupied_until' => $endsAt,
+                'starts_at' => $quote['startsAt'],
+                'ends_at' => $quote['endsAt'],
+                'occupied_until' => $quote['occupiedUntil'],
                 'status' => BookingStatus::Confirmed,
                 'notes' => ($customerData['notes'] ?? null) ?: null,
                 'rules_accepted_at' => now(),
-                'total_price' => (float) $type->price * $nights,
+                'total_price' => (float) $type->priceFor($quote['period']) * $quote['qty'],
             ]);
         });
 

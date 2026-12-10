@@ -228,7 +228,7 @@ new #[Title('Reservas')] class extends Component {
         $booking = $this->moving;
 
         return $booking
-            ? (new StayAvailability($this->business))->freeUnitsAny($booking->stay_from, $booking->stay_to, $booking->guests, $booking->id)
+            ? (new StayAvailability($this->business))->freeUnitsAny((new StayAvailability($this->business))->quoteOf($booking), $booking->guests, $booking->id)
                 ->reject(fn ($unit) => $unit->id === $booking->unit_id)->values()
             : collect();
     }
@@ -284,7 +284,7 @@ new #[Title('Reservas')] class extends Component {
         $availability = new StayAvailability($this->business);
         [$from, $to, $nights] = $availability->range(CarbonImmutable::parse($this->wiIn), CarbonImmutable::parse($this->wiOut));
 
-        return $nights < 1 ? collect() : $availability->freeUnitsAny($from, $to, max(1, (int) $this->wiGuests));
+        return $nights < 1 ? collect() : $availability->freeUnitsAny($availability->quote('day', CarbonImmutable::parse($this->wiIn), CarbonImmutable::parse($this->wiOut)), max(1, (int) $this->wiGuests));
     }
 
     public function updated(string $property): void
@@ -436,8 +436,9 @@ new #[Title('Reservas')] class extends Component {
                 $status = $booking->status;
                 $suggestNoShow = $manage->canMarkNoShow($booking);
                 $phone = $booking->customer->phone;
-                $entering = $booking->stay_from->equalTo($this->day);
-                $leaving = $booking->ends_at->isSameDay($this->day);
+                $hourly = $booking->rentPeriod() === 'hour';
+                $entering = ! $hourly && $booking->stay_from->equalTo($this->day);
+                $leaving = ! $hourly && $booking->ends_at->isSameDay($this->day);
             @endphp
 
             <article wire:key="st-{{ $booking->id }}" @class([
@@ -450,8 +451,9 @@ new #[Title('Reservas')] class extends Component {
                         'rounded-full px-2 py-0.5 text-xs font-bold',
                         'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' => $entering,
                         'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $leaving && ! $entering,
-                        'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' => ! $entering && ! $leaving,
-                    ])>{{ $entering ? ($w['unit'] === 'viatura' ? 'Levanta' : 'Entra') : ($leaving ? ($w['unit'] === 'viatura' ? 'Devolve' : 'Sai') : 'Hospedado') }}</span>
+                        'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300' => $hourly,
+                        'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' => ! $hourly && ! $entering && ! $leaving,
+                    ])>{{ $hourly ? 'Por horas' : ($entering ? ($w['unit'] === 'viatura' ? 'Levanta' : 'Entra') : ($leaving ? ($w['unit'] === 'viatura' ? 'Devolve' : 'Sai') : ($w['unit'] === 'viatura' ? 'Alugada' : 'Hospedado'))) }}</span>
                     <span class="text-sm tabular-nums text-zinc-500">{{ $booking->timeLine() }}</span>
                 </div>
 

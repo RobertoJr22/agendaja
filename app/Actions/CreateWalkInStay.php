@@ -43,7 +43,7 @@ class CreateWalkInStay
         $booking = DB::transaction(function () use ($business, $from, $to, $nights, $guests, $customerData, $unitId) {
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
             $availability = new StayAvailability($business);
-            $free = $availability->freeUnitsAny($from, $to, $guests);
+            $free = $availability->freeUnitsAny($availability->quote('day', $from, $business->chargesPerDay() ? $to->subDay() : $to), $guests);
             $word = $business->stayWords()['unit'];
 
             $unit = $unitId !== null

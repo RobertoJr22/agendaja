@@ -5,11 +5,11 @@
     <div class="flex items-center gap-2">
         <flux:icon.calendar-days variant="mini" class="text-zinc-400" />
         <dd>
-            @if ($this->stayRange)
-                {{ \Carbon\CarbonImmutable::parse($stayIn)->translatedFormat('j M') }} – {{ \Carbon\CarbonImmutable::parse($stayOut)->translatedFormat('j M') }}
-                <span class="text-zinc-500">· {{ $this->stayRange[2] }} {{ $this->stayRange[2] === 1 ? $w['per'] : $w['pers'] }}</span>
+            @if ($this->stayQuote)
+                <span class="first-letter:uppercase">{{ $this->stayLabel }}</span>
+                <span class="text-zinc-500">· {{ $this->stayAmount }}</span>
             @else
-                <span class="text-zinc-500">Escolha as datas</span>
+                <span class="text-zinc-500">Escolha {{ $rentPeriod === 'day' ? 'as datas' : 'quando' }}</span>
             @endif
         </dd>
     </div>
@@ -24,11 +24,11 @@
 </dl>
 @if ($this->chosenStay)
     <div class="mt-4 flex items-end justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        <span class="text-sm text-zinc-500">{{ $this->stayRange[2] }} × {{ format_kz($this->chosenStay['type']->price) }}</span>
+        <span class="text-sm text-zinc-500">{{ $this->stayQuote['qty'] }} × {{ format_kz($this->chosenStay['type']->priceFor($rentPeriod)) }}</span>
         <span class="text-xl font-extrabold">{{ format_kz($this->chosenStay['total']) }}</span>
     </div>
 @endif
-<p class="mt-4 border-t border-zinc-100 pt-4 text-sm text-zinc-500 dark:border-zinc-800">Sem pagamento agora: paga no local.</p>
+<p class="mt-4 border-t border-zinc-100 pt-4 text-sm text-zinc-500 dark:border-zinc-800">Sem pagamento agora: paga no local, {{ $w['unit'] === 'viatura' ? 'no levantamento' : 'à chegada' }}.</p>
 <div class="mt-5 flex gap-2">
     @if ($step > 1)
         <flux:button variant="ghost" icon="arrow-left" wire:click="back">Voltar</flux:button>

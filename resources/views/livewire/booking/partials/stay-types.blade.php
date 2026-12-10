@@ -5,10 +5,9 @@
 
 <section wire:key="step-2-stay" class="animate-scale-in">
     <h2 class="mb-1 text-lg font-bold">Escolha {{ $w['unit'] === 'viatura' ? 'a' : 'o' }} {{ $w['unit'] }}</h2>
-    @if ($this->stayRange)
-        <p class="mb-4 text-sm text-zinc-500">
-            {{ \Carbon\CarbonImmutable::parse($stayIn)->translatedFormat('D, j M') }} – {{ \Carbon\CarbonImmutable::parse($stayOut)->translatedFormat('D, j M') }}
-            · {{ $this->stayRange[2] }} {{ $this->stayRange[2] === 1 ? $w['per'] : $w['pers'] }} · {{ $guests === 1 ? '1 pessoa' : $guests.' pessoas' }}
+    @if ($this->stayQuote)
+        <p class="mb-4 text-sm text-zinc-500 first-letter:uppercase">
+            {{ $this->stayLabel }} · {{ $this->stayAmount }} · {{ $guests === 1 ? '1 pessoa' : $guests.' pessoas' }}
         </p>
     @endif
     <flux:error name="unitType" class="mb-3" />
@@ -38,7 +37,7 @@
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <span class="block font-bold">{{ $type->name }}</span>
-                            <span class="text-sm text-zinc-500">{{ $type->guestsLabel() }} · {{ format_kz($type->price) }} por {{ $w['per'] }}</span>
+                            <span class="text-sm text-zinc-500">{{ $type->guestsLabel() }} · {{ format_kz($type->priceFor($rentPeriod)) }} por {{ $business->periodWord($rentPeriod) }}</span>
                         </div>
                         <span class="shrink-0 text-right">
                             <span class="block text-lg font-extrabold text-brand-700 dark:text-brand-300">{{ format_kz($option['total']) }}</span>
@@ -57,7 +56,7 @@
                     @endif
                     <p @class(['mt-3 text-sm font-semibold', 'text-highlight-600' => ! $free, 'text-emerald-700 dark:text-emerald-400' => $free && $option['free'] <= 2, 'text-zinc-500' => $free && $option['free'] > 2])>
                         @if (! $free)
-                            Esgotado nestas datas
+                            {{ $rentPeriod === 'hour' ? 'Ocupado a essa hora' : 'Esgotado nestas datas' }}
                         @elseif ($option['free'] === 1)
                             Só resta 1
                         @elseif ($option['free'] === 2)

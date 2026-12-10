@@ -119,6 +119,8 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
             ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
+            ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
+            ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
             ->with('workingHours')
             ->orderBy('name')
             ->paginate(self::PER_PAGE);
@@ -262,9 +264,11 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                             </p>
                         @endif
                         @if ($stays)
-                            @if ($biz->min_stay_price !== null)
+                            {{-- O preço "desde" do primeiro período ligado: dia/noite, senão hora, senão mês. --}}
+                            @php($from = collect(['day' => $biz->min_stay_price, 'hour' => $biz->min_hour_price, 'month' => $biz->min_month_price])->only($biz->rentPeriods())->filter(fn ($p) => $p !== null))
+                            @if ($from->isNotEmpty())
                                 <p class="flex items-center gap-1.5"><flux:icon.key variant="micro" class="shrink-0 text-zinc-400" />
-                                    Desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($biz->min_stay_price) }}</strong> por {{ $biz->stayWords()['per'] }}
+                                    Desde <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($from->first()) }}</strong> por {{ $biz->periodWord($from->keys()->first()) }}
                                 </p>
                             @endif
                         @elseif ($contact || $tables)

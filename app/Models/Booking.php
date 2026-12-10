@@ -18,7 +18,7 @@ class Booking extends Model
     use HasFactory;
 
     protected $fillable = [
-        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'unit_type_id', 'unit_id', 'guests', 'stay_from', 'stay_to', 'nights', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
+        'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'unit_type_id', 'unit_id', 'guests', 'stay_from', 'stay_to', 'nights', 'rent_period', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
@@ -104,12 +104,34 @@ class Booking extends Model
     public function timeLine(): string
     {
         if ($this->isStay()) {
-            $last = $this->business->chargesPerDay() ? $this->stay_to->subDay() : $this->stay_to;
+            if ($this->rentPeriod() === 'hour') {
+                return $this->starts_at->translatedFormat('j M').' · '.$this->starts_at->format('H:i').' – '.$this->ends_at->format('H:i');
+            }
+
+            $last = $this->rentPeriod() === 'day' && $this->business->chargesPerDay() ? $this->stay_to->subDay() : $this->stay_to;
 
             return $this->stay_from->translatedFormat('j M').' – '.$last->translatedFormat('j M');
         }
 
         return $this->starts_at->format('H:i').' – '.$this->ends_at->format('H:i');
+    }
+
+    /** Aluguer do modelo Quarto: 'hour', 'day' (dias ou noites) ou 'month'. */
+    public function rentPeriod(): string
+    {
+        return $this->rent_period ?: 'day';
+    }
+
+    /** "3 horas", "2 noites", "1 dia", "3 meses". */
+    public function rentAmount(): string
+    {
+        $n = (int) $this->nights;
+
+        return $n.' '.match ($this->rentPeriod()) {
+            'hour' => $n === 1 ? 'hora' : 'horas',
+            'month' => $n === 1 ? 'mês' : 'meses',
+            default => $n === 1 ? $this->business->stayWords()['per'] : $this->business->stayWords()['pers'],
+        };
     }
 
     /** É uma estadia (modelo Quarto: datas de entrada e saída)? */
@@ -137,7 +159,7 @@ class Booking extends Model
             $w = $this->business->stayWords();
             $people = $this->guests === 1 ? '1 pessoa' : $this->guests.' pessoas';
 
-            return ($this->unitType?->name ?? ucfirst($w['unit'])).' · '.$this->nights.' '.($this->nights === 1 ? $w['per'] : $w['pers']).' · '.$people;
+            return ($this->unitType?->name ?? ucfirst($w['unit'])).' · '.$this->rentAmount().' · '.$people;
         }
 
         if (! $this->isReservation()) {

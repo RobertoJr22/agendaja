@@ -46,6 +46,9 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $stayOut = '';
     public int $guests = 2;
     public ?int $unitTypeId = null;
+    public string $rentPeriod = 'day';
+    public int $rentQty = 1;
+    public string $rentTime = '';
 
     public string $name = '';
     public string $phone = '';
@@ -85,6 +88,8 @@ new #[Layout('components.layouts.public')] class extends Component {
         if ($this->staying) {
             $this->stayIn = today()->toDateString();
             $this->stayOut = $this->defaultOut($this->stayIn);
+            $periods = $this->business->rentPeriods();
+            $this->setPeriod(in_array('day', $periods, true) ? 'day' : $periods[0]);
         }
 
         $this->restoreDraft();
@@ -109,6 +114,9 @@ new #[Layout('components.layouts.public')] class extends Component {
             'stayOut' => $this->stayOut,
             'guests' => $this->guests,
             'unitTypeId' => $this->unitTypeId,
+            'rentPeriod' => $this->rentPeriod,
+            'rentQty' => $this->rentQty,
+            'rentTime' => $this->rentTime,
         ]);
         session()->put('url.intended', url($this->business->slug));
 
@@ -129,9 +137,16 @@ new #[Layout('components.layouts.public')] class extends Component {
             $this->stayIn = (string) ($draft['stayIn'] ?? $this->stayIn);
             $this->stayOut = (string) ($draft['stayOut'] ?? $this->stayOut);
             $this->guests = max(1, (int) ($draft['guests'] ?? 2));
-            unset($this->stayRange, $this->stayOptions);
 
-            if ($this->stayRange) {
+            if (in_array($draft['rentPeriod'] ?? null, $this->business->rentPeriods(), true)) {
+                $this->rentPeriod = $draft['rentPeriod'];
+                $this->rentQty = max(1, (int) ($draft['rentQty'] ?? 1));
+                $this->rentTime = (string) ($draft['rentTime'] ?? '');
+            }
+
+            unset($this->stayQuote, $this->stayOptions, $this->hourStarts);
+
+            if ($this->stayQuote) {
                 $this->step = 2;
                 $option = $this->stayOptions->first(fn ($o) => $o['type']->id === ($draft['unitTypeId'] ?? null) && $o['free'] > 0);
 
@@ -329,38 +344,45 @@ new #[Layout('components.layouts.public')] class extends Component {
             && $this->business->units()->active()->whereHas('type', fn ($q) => $q->where('is_active', true))->exists();
     }
 
-    /** [primeiro dia, dia a seguir ao último, noites] se as datas servem; senão null. */
-    #[Computed]
-    public function stayRange(): ?array
+    /** O pedido escolhido (por horas, dias ou meses), sem validar; null sem datas. */
+    private function rawQuote(): ?array
     {
-        if (! strtotime($this->stayIn) || ! strtotime($this->stayOut)) {
+        if (! strtotime($this->stayIn) || ($this->rentPeriod === 'day' && ! strtotime($this->stayOut))) {
             return null;
         }
 
-        $availability = new StayAvailability($this->business);
-        $range = $availability->range(CarbonImmutable::parse($this->stayIn), CarbonImmutable::parse($this->stayOut));
-
-        try {
-            $availability->validate(...$range);
-        } catch (ValidationException) {
-            return null;
-        }
-
-        return $range;
+        return (new StayAvailability($this->business))->quote(
+            $this->rentPeriod,
+            CarbonImmutable::parse($this->stayIn),
+            $this->rentPeriod === 'day' ? CarbonImmutable::parse($this->stayOut) : null,
+            $this->rentQty,
+            $this->rentTime ?: null,
+        );
     }
 
-    /** O erro das datas escolhidas, para mostrar logo. */
+    /** O pedido, se cumpre as regras; senão null. */
+    #[Computed]
+    public function stayQuote(): ?array
+    {
+        return $this->stayDatesError === null ? $this->rawQuote() : null;
+    }
+
+    /** O erro do que foi escolhido, para mostrar logo. */
     #[Computed]
     public function stayDatesError(): ?string
     {
-        if (! strtotime($this->stayIn) || ! strtotime($this->stayOut)) {
-            return 'Escolha as datas.';
+        $quote = $this->rawQuote();
+
+        if (! $quote) {
+            return $this->rentPeriod === 'day' ? 'Escolha as datas.' : 'Escolha o dia.';
         }
 
-        $availability = new StayAvailability($this->business);
+        if ($this->rentPeriod === 'hour' && $this->rentTime === '') {
+            return 'Escolha a hora de início.';
+        }
 
         try {
-            $availability->validate(...$availability->range(CarbonImmutable::parse($this->stayIn), CarbonImmutable::parse($this->stayOut)));
+            (new StayAvailability($this->business))->check($quote);
         } catch (ValidationException $e) {
             return collect($e->errors())->flatten()->first();
         }
@@ -368,12 +390,93 @@ new #[Layout('components.layouts.public')] class extends Component {
         return null;
     }
 
+    /** Horas a que pode começar o aluguer à hora, no dia escolhido. */
+    #[Computed]
+    public function hourStarts(): array
+    {
+        return $this->rentPeriod === 'hour' && strtotime($this->stayIn)
+            ? (new StayAvailability($this->business))->hourStarts(CarbonImmutable::parse($this->stayIn), $this->rentQty)
+            : [];
+    }
+
+    /** "9 dez – 12 dez" ou "10 dez · 14:00 – 17:00". */
+    #[Computed]
+    public function stayLabel(): string
+    {
+        $quote = $this->stayQuote;
+
+        if (! $quote) {
+            return '';
+        }
+
+        if ($quote['period'] === 'hour') {
+            return $quote['startsAt']->translatedFormat('D, j M').' · '.$quote['startsAt']->format('H:i').' – '.$quote['endsAt']->format('H:i');
+        }
+
+        $last = $quote['period'] === 'day' && $this->business->chargesPerDay() ? $quote['to']->subDay() : $quote['to'];
+
+        return $quote['from']->translatedFormat('D, j M').' – '.$last->translatedFormat('D, j M');
+    }
+
+    /** "3 horas", "2 noites", "3 meses". */
+    #[Computed]
+    public function stayAmount(): string
+    {
+        $n = $this->stayQuote['qty'] ?? 0;
+        $w = $this->business->stayWords();
+
+        return $n.' '.match ($this->rentPeriod) {
+            'hour' => $n === 1 ? 'hora' : 'horas',
+            'month' => $n === 1 ? 'mês' : 'meses',
+            default => $n === 1 ? $w['per'] : $w['pers'],
+        };
+    }
+
     #[Computed]
     public function stayOptions()
     {
-        return $this->stayRange
-            ? (new StayAvailability($this->business))->options($this->stayRange[0], $this->stayRange[1], $this->stayRange[2], $this->guests)
+        return $this->stayQuote
+            ? (new StayAvailability($this->business))->options($this->stayQuote, $this->guests)
             : collect();
+    }
+
+    /** Escolher como alugar: hour, day ou month. */
+    public function setPeriod(string $period): void
+    {
+        if (! in_array($period, $this->business->rentPeriods(), true)) {
+            return;
+        }
+
+        $this->rentPeriod = $period;
+        $this->rentQty = $period === 'hour' ? max(1, (int) $this->business->min_hours) : 1;
+        $this->rentTime = '';
+        $this->resetStayChoice();
+    }
+
+    /** Quantas horas ou meses. */
+    public function setQty(int $qty): void
+    {
+        $max = $this->rentPeriod === 'hour' ? StayAvailability::MAX_HOURS : StayAvailability::MAX_MONTHS;
+        $min = $this->rentPeriod === 'hour' ? max(1, (int) $this->business->min_hours) : 1;
+        $this->rentQty = max($min, min($qty, $max));
+        $this->keepTimeIfPossible();
+        $this->resetStayChoice();
+    }
+
+    public function setTime(string $time): void
+    {
+        $this->rentTime = in_array($time, $this->hourStarts, true) ? $time : '';
+        $this->resetStayChoice();
+    }
+
+    /** Mudou o dia ou as horas: a hora escolhida pode já não servir. */
+    private function keepTimeIfPossible(): void
+    {
+        unset($this->hourStarts);
+
+        if ($this->rentTime !== '' && ! in_array($this->rentTime, $this->hourStarts, true)) {
+            $this->rentTime = '';
+        }
     }
 
     #[Computed]
@@ -403,6 +506,7 @@ new #[Layout('components.layouts.public')] class extends Component {
             $this->stayOut = $this->defaultOut($this->stayIn);
         }
 
+        $this->keepTimeIfPossible();
         $this->resetStayChoice();
     }
 
@@ -432,7 +536,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     {
         $this->unitTypeId = null;
         $this->resetErrorBag(['dates', 'unitType']);
-        unset($this->stayRange, $this->stayDatesError, $this->stayOptions, $this->chosenStay);
+        unset($this->stayQuote, $this->stayDatesError, $this->stayOptions, $this->chosenStay, $this->stayLabel, $this->stayAmount);
     }
 
     // ── Dados calculados ────────────────────────────────────────────
@@ -770,6 +874,9 @@ new #[Layout('components.layouts.public')] class extends Component {
                     ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email, 'notes' => $this->notes],
                     $this->accept,
                     $user,
+                    $this->rentPeriod,
+                    $this->rentQty,
+                    $this->rentTime ?: null,
                 )
                 : ($this->reserving
                 ? app(CreateReservation::class)->handle(
@@ -1300,7 +1407,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                                         <span>{{ $this->chosenZone->name }}: {{ $zoneRules }}</span>
                                     </li>
                                 @endif
-                                @foreach ($this->staying ? $business->stayRules($this->chosenStay['total'] ?? null) : $business->publicRules($this->total, reservation: $this->reserving) as $rule)
+                                @foreach ($this->staying ? $business->stayRules($this->chosenStay['total'] ?? null, $rentPeriod) : $business->publicRules($this->total, reservation: $this->reserving) as $rule)
                                     <li @class(['flex gap-2.5', 'rounded-lg bg-highlight-400/10 p-2 -m-2 font-medium text-highlight-600 dark:text-highlight-400' => $rule['highlight'] ?? false])>
                                         <flux:icon :name="$rule['icon']" variant="mini" class="mt-px shrink-0 {{ ($rule['highlight'] ?? false) ? '' : 'text-zinc-400' }}" />
                                         <span>{{ $rule['text'] }}</span>
@@ -1344,7 +1451,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 @if ($this->staying)
                     <div class="font-bold">{{ $this->chosenStay ? format_kz($this->chosenStay['total']) : ($guests === 1 ? '1 pessoa' : $guests.' pessoas') }}</div>
                     <div class="truncate text-zinc-500">
-                        @if ($this->stayRange) {{ $this->stayRange[2] }} {{ $this->stayRange[2] === 1 ? $business->stayWords()['per'] : $business->stayWords()['pers'] }} · {{ CarbonImmutable::parse($stayIn)->translatedFormat('j M') }} – {{ CarbonImmutable::parse($stayOut)->translatedFormat('j M') }} @else Escolha as datas @endif
+                        @if ($this->stayQuote) {{ $this->stayAmount }} · {{ $this->stayLabel }} @else Escolha {{ $rentPeriod === 'day' ? 'as datas' : 'quando' }} @endif
                     </div>
                 @elseif ($this->reserving)
                     <div class="font-bold">{{ $party === 1 ? '1 pessoa' : $party.' pessoas' }}{{ $this->chosenZone ? ' · '.$this->chosenZone->name : '' }}</div>

@@ -11,6 +11,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | A | Modelo **Contacto** e as categorias novas | feita |
 | B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | feita |
 | C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | feita |
+| D | No modelo Quarto, alugar **por horas, dias ou meses** | em curso |
 
 Este plano vem antes das Fases 3 e 4 de [PLANO-EQUIPA.md](PLANO-EQUIPA.md) (profissionais com conta, vagas e feed).
 
@@ -143,6 +144,31 @@ Para reservar **uma unidade por dias**: quartos, apartamentos, viaturas, salões
 ### Decidir mais tarde
 - Preços por época (ex.: mais caro em dezembro).
 - Sinal pago online.
+
+---
+
+## Fase D: alugar por horas, dias ou meses
+
+Para o modelo Quarto servir também rent-a-car, salões e alugueres longos.
+
+### O dono
+- Liga as formas de alugar que quer: **por hora**, **por dia** (ou noite) e **por mês**. Pelo menos uma.
+- Em cada tipo põe o **preço** de cada forma ligada.
+- Por hora: **mínimo de horas** e **tempo de preparação** entre dois clientes (ex.: 30 min para limpar e abastecer).
+- Já vem ligado conforme o negócio: hotel, residencial e rent-a-car por dia/noite; apartamento por noite e mês; salão de festas por hora e dia.
+
+### O cliente
+- Escolhe primeiro **Por horas**, **Por dias/noites** ou **Por meses** (só o que o dono ligou).
+- Por horas: o dia, quantas horas e a hora de início, **dentro do horário do negócio**, de meia em meia hora, acabando antes de fechar.
+- Por meses: o dia de início e **de 1 a 6 meses**. Um mês é um **mês de calendário** (de 10 de janeiro a 10 de fevereiro; quem começa a 31 acaba no último dia do mês). Para mais de 6 meses, fala com o negócio.
+
+### Regras
+- Uma unidade só se reserva se estiver livre durante **todo** o tempo pedido.
+- Entre um aluguer à hora e um por noites contam as horas: o quarto pode ser usado de manhã e receber o hóspede da noite à hora de entrada.
+- **Paga-se no início** (à chegada ou no levantamento) o período todo. Sem prestações.
+- Na devolução ou saída, o dono pode apontar um **extra** (atraso, combustível, danos, minibar). *(parte 3)*
+- Renovar: o dono carrega em **Prolongar** e o novo período paga-se por inteiro. *(parte 3)*
+- A caução fica para mais tarde.
 
 ---
 
