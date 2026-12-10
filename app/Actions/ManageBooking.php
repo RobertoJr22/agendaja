@@ -330,6 +330,13 @@ class ManageBooking
         ]);
 
         Notify::send($booking->business->owner, new BookingCancelled($booking));
+
+        // Quem marcou para o grupo cancela também as marcações dos acompanhantes.
+        if (! $booking->guest_name) {
+            $booking->groupMates()->where('status', BookingStatus::Confirmed)
+                ->each(fn (Booking $mate) => $mate->update(['status' => BookingStatus::Cancelled, 'cancelled_by' => Party::Customer, 'cancelled_at' => now()]));
+        }
+
         app(PublishDeal::class)->fromCancellation($booking);
 
         return $booking;

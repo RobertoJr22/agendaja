@@ -13,6 +13,7 @@ use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
+use Livewire\WithFileUploads;
 
 /**
  * O que o cliente pode fazer com uma marcação (REGRAS.md §7, §11 e §12):
@@ -25,6 +26,8 @@ use Livewire\Attributes\Computed;
  */
 trait ManagesBookingAsCustomer
 {
+    use WithFileUploads;
+
     public string $message = '';
 
     // Remarcar
@@ -76,6 +79,28 @@ trait ManagesBookingAsCustomer
     public function messages()
     {
         return $this->booking->messages()->get();
+    }
+
+    /** Nota de voz gravada no browser (componente x-voice-recorder). */
+    public $voice = null;
+
+    public function sendVoice(SendBookingMessage $send, int $seconds): void
+    {
+        $this->authorizeCustomer();
+        $key = 'msg:'.$this->booking->id;
+
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            $this->addError('message', 'Enviou muitas mensagens seguidas. Tente daqui a pouco.');
+
+            return;
+        }
+
+        $this->validate(['voice' => ['required', 'file', 'max:3072']], [], ['voice' => 'nota de voz']);
+        RateLimiter::hit($key, 3600);
+
+        $send->voice($this->booking, Party::Customer, $this->voice, $seconds);
+        $this->voice = null;
+        unset($this->messages);
     }
 
     public function sendMessage(SendBookingMessage $send, ?int $late = null): void

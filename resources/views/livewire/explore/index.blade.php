@@ -257,6 +257,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                                 @endif
                                 {{ $biz->categoryLabel() }}
                             </p>
+                            <x-badges :business="$biz" :limit="2" size="sm" class="mt-1" />
                         </div>
                         <span @class([
                             'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',

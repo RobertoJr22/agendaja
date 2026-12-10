@@ -101,6 +101,22 @@ new #[Layout('components.layouts.public')] class extends Component {
                 </div>
             @endif
 
+            {{-- Grupo --}}
+            @if ($booking->group_code && ($mates = $booking->groupMates())->isNotEmpty())
+                <div class="flex gap-3 text-sm">
+                    <flux:icon.user-group variant="mini" class="mt-0.5 shrink-0 text-zinc-400" />
+                    <div>
+                        <div class="font-semibold">Grupo de {{ $mates->count() + 1 }} pessoas</div>
+                        @foreach ($mates as $mate)
+                            <div wire:key="mate-{{ $mate->id }}" class="text-zinc-500">{{ $mate->guest_name ?? $booking->customer->name }}{{ $mate->staffMember ? ' com '.$mate->staffMember->name : '' }}{{ $mate->status !== BookingStatus::Confirmed ? ' · '.mb_strtolower($mate->status->label()) : '' }}</div>
+                        @endforeach
+                        @if (! $booking->guest_name && $status === BookingStatus::Confirmed)
+                            <div class="mt-1 text-xs text-zinc-400">Se cancelar, cancela a marcação de todo o grupo.</div>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             {{-- Onde --}}
             <div class="flex gap-3 text-sm">
                 <flux:icon.building-storefront variant="mini" class="mt-0.5 shrink-0 text-zinc-400" />

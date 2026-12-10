@@ -326,6 +326,7 @@ new #[Layout('components.layouts.public')] #[Title('Trabalhos')] class extends C
                                 @endif
                                 {{ $biz->neighborhood ?: $biz->municipality }} · {{ $post->created_at->diffForHumans(short: true) }}
                             </span>
+                            <x-badges :business="$biz" :limit="1" size="sm" class="mt-0.5" />
                         </span>
                     </a>
                     @unless (auth()->check() && ! auth()->user()->isClient())

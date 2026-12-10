@@ -1,11 +1,14 @@
 <?php
 
+use App\Models\BookingMessage;
 use App\Support\Qr;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 
+// A página de apresentação é só para quem não entrou; com sessão, o início é o feed «Trabalhos».
 Route::get('/', function () {
-    return view('welcome');
+    return auth()->check() ? redirect()->route('feed') : view('welcome');
 })->name('home');
 
 // Termos e privacidade (públicos)
@@ -78,6 +81,13 @@ require __DIR__.'/auth.php';
 Volt::route('marcacao/{token}', 'booking.show')
     ->where('token', '[A-Za-z0-9]{48}')
     ->name('booking.show');
+
+// Notas de voz das mensagens: só com o link assinado que a página da marcação mostra.
+Route::get('voz/{message}', function (BookingMessage $message) {
+    abort_unless($message->audio_path && Storage::disk('local')->exists($message->audio_path), 404);
+
+    return Storage::disk('local')->response($message->audio_path, null, ['Cache-Control' => 'private, max-age=86400']);
+})->middleware('signed')->name('voice.play');
 
 Volt::route('fila/{token}', 'queue.show')
     ->where('token', '[A-Za-z0-9]{32}')

@@ -26,6 +26,9 @@ use Illuminate\Validation\ValidationException;
  */
 class CreateBooking
 {
+    /** Máximo de pessoas numa marcação em grupo. */
+    public const MAX_PEOPLE = 4;
+
     /**
      * @param  array<int>  $serviceIds
      * @param  array{name: string, phone: string, email: string, notes?: ?string}  $customerData
@@ -33,7 +36,7 @@ class CreateBooking
      * @param  ?User  $user  conta Cliente que marca (a marcação online exige conta)
      * @param  ?array{municipality: string, neighborhood: string, address: string, landmark?: ?string}  $home  morada, se for ao domicílio
      */
-    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null, ?array $home = null, ?int $dealId = null): Booking
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null, ?array $home = null, ?int $dealId = null, int $people = 1, array $guestNames = []): Booking
     {
         if ($user && ! $user->isClient()) {
             throw ValidationException::withMessages(['account' => 'Está a usar uma conta Empresa. Para marcar, entre com uma conta Cliente.']);
@@ -41,6 +44,12 @@ class CreateBooking
 
         if (! $rulesAccepted) {
             throw ValidationException::withMessages(['rules' => 'Tem de aceitar as regras do negócio para marcar.']);
+        }
+
+        $people = max(1, min(self::MAX_PEOPLE, $people));
+
+        if ($people > 1 && ($home || $staffId !== null)) {
+            throw ValidationException::withMessages(['people' => 'Marcações em grupo são no local e com qualquer profissional disponível.']);
         }
 
         $services = $business->services()->active()->whereIn('id', $serviceIds)->get();
@@ -57,7 +66,7 @@ class CreateBooking
         $startsAt = $startsAt->second(0);
         $fee = $place === ServiceLocation::Home ? $business->homeFee() : 0.0;
 
-        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user, $place, $home, $fee, $dealId) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user, $place, $home, $fee, $dealId, $people, $guestNames) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -74,6 +83,7 @@ class CreateBooking
             $active = $customer->bookings()
                 ->where('status', BookingStatus::Confirmed)
                 ->where('starts_at', '>=', now())
+                ->whereNull('guest_name') // um grupo conta como uma marcação
                 ->count();
 
             if ($active >= $business->max_active_bookings_per_phone) {
@@ -86,11 +96,16 @@ class CreateBooking
             $availability = (new Availability($business))->withTravel($business->travelMinutesFor($place));
             $free = $availability->freeStaffAt($startsAt, $duration, $staff);
 
-            if ($free->isEmpty()) {
+            if ($free->count() < $people) {
                 throw ValidationException::withMessages([
-                    'slot' => 'Este horário acabou de ficar ocupado. Por favor escolha outro.',
+                    'slot' => $people > 1
+                        ? "Já não há {$people} profissionais livres a esta hora. Por favor escolha outra."
+                        : 'Este horário acabou de ficar ocupado. Por favor escolha outro.',
                 ]);
             }
+
+            $mainStaff = $availability->pickLeastBusy($free, $startsAt);
+            $groupCode = $people > 1 ? Str::upper(Str::random(8)) : null;
 
             // Vaga de última hora: desconto no serviço da vaga, e a vaga fica marcada (só uma pessoa a usa).
             $deal = $dealId ? $business->deals()->lockForUpdate()->find($dealId) : null;
@@ -103,7 +118,8 @@ class CreateBooking
                 'user_id' => $user?->id,
                 'deal_id' => $deal?->id,
                 'discount' => $discount,
-                'staff_member_id' => $availability->pickLeastBusy($free, $startsAt)->id,
+                'staff_member_id' => $mainStaff->id,
+                'group_code' => $groupCode,
                 'staff_requested' => $staffId !== null,
                 'code' => self::uniqueCode(),
                 'manage_token' => Str::random(48),
@@ -124,6 +140,35 @@ class CreateBooking
             ]);
 
             $booking->items()->createMany(self::snapshot($services));
+
+            // Grupo: uma marcação por acompanhante, cada uma com outro profissional livre.
+            $taken = [$mainStaff->id];
+
+            for ($i = 1; $i < $people; $i++) {
+                $member = $availability->pickLeastBusy($free->whereNotIn('id', $taken)->values(), $startsAt);
+                $taken[] = $member->id;
+                $guest = mb_substr(trim((string) ($guestNames[$i - 1] ?? '')), 0, 80) ?: 'Acompanhante '.$i;
+
+                $mate = $business->bookings()->create([
+                    'customer_id' => $customer->id,
+                    'staff_member_id' => $member->id,
+                    'group_code' => $groupCode,
+                    'guest_name' => $guest,
+                    'code' => self::uniqueCode(),
+                    'manage_token' => Str::random(48),
+                    'starts_at' => $startsAt,
+                    'ends_at' => $startsAt->addMinutes($duration),
+                    'occupied_until' => $availability->occupancy($startsAt, $duration)[1],
+                    'location' => $place,
+                    'travel_minutes' => 0,
+                    'travel_fee' => 0,
+                    'status' => BookingStatus::Confirmed,
+                    'notes' => 'Grupo de '.$people.' com '.$customerData['name'].'.',
+                    'rules_accepted_at' => now(),
+                    'total_price' => $services->sum('price'),
+                ]);
+                $mate->items()->createMany(self::snapshot($services));
+            }
 
             return $booking;
         });

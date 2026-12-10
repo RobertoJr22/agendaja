@@ -10,6 +10,12 @@
                 <span class="shrink-0 font-medium">{{ format_kz($service->price) }}</span>
             </li>
         @endforeach
+        @if (($people ?? 1) > 1)
+            <li class="flex justify-between gap-3 animate-fade-in">
+                <span class="inline-flex items-center gap-1"><flux:icon.user-group variant="micro" /> Para {{ $people }} pessoas</span>
+                <span class="shrink-0 font-medium">× {{ $people }}</span>
+            </li>
+        @endif
         @if (($travelFee ?? 0) > 0)
             <li class="flex justify-between gap-3 animate-fade-in">
                 <span>Deslocação</span>

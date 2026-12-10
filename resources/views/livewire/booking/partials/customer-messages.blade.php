@@ -16,7 +16,11 @@
                         'ml-auto rounded-br-md bg-brand-600 text-white' => $msg->sender === Party::Customer,
                         'rounded-bl-md bg-zinc-100 dark:bg-zinc-800' => $msg->sender === Party::Owner,
                     ])>
-                        <p>{{ $msg->body }}</p>
+                        @if ($msg->audio_path)
+                            <audio controls preload="none" src="{{ $msg->audioUrl() }}" class="h-9 max-w-full"></audio>
+                        @else
+                            <p>{{ $msg->body }}</p>
+                        @endif
                         <p @class(['mt-0.5 text-[11px]', 'text-white/70' => $msg->sender === Party::Customer, 'text-zinc-500' => $msg->sender === Party::Owner])>
                             {{ $msg->sender === Party::Owner ? $business->name.' · ' : '' }}{{ $msg->created_at->format('d/m H:i') }}
                         </p>
@@ -34,9 +38,11 @@
             </div>
             <form wire:submit="sendMessage" class="flex gap-2">
                 <div class="flex-1"><flux:input wire:model="message" placeholder="Escreva uma mensagem…" maxlength="500" /></div>
+                <x-voice-recorder method="sendVoice" />
                 <flux:button type="submit" variant="primary" icon="paper-airplane" aria-label="Enviar" />
             </form>
             <flux:error name="message" />
+            <flux:error name="voice" />
         @endif
     </section>
 @endif

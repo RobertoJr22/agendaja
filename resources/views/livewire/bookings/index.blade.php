@@ -14,8 +14,11 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
+use Livewire\WithFileUploads;
 
 new #[Title('Marcações')] class extends Component {
+    use WithFileUploads;
+
     #[Url(as: 'dia')]
     public string $date = '';
 
@@ -90,6 +93,16 @@ new #[Title('Marcações')] class extends Component {
         $this->resetValidation();
         unset($this->bookings);
         Flux::modal('chat')->show();
+    }
+
+    public $voice = null;
+
+    public function sendOwnerVoice(SendBookingMessage $send, int $seconds): void
+    {
+        $this->validate(['voice' => ['required', 'file', 'max:3072']], [], ['voice' => 'nota de voz']);
+        $send->voice($this->find($this->chatId), Party::Owner, $this->voice, $seconds);
+        $this->voice = null;
+        unset($this->bookings);
     }
 
     public function sendReply(SendBookingMessage $send): void
@@ -655,7 +668,11 @@ new #[Title('Marcações')] class extends Component {
                         'ml-auto rounded-br-md bg-brand-600 text-white' => $msg->sender === Party::Owner,
                         'rounded-bl-md bg-zinc-100 dark:bg-zinc-800' => $msg->sender === Party::Customer,
                     ])>
-                        <p>{{ $msg->body }}</p>
+                        @if ($msg->audio_path)
+                            <audio controls preload="none" src="{{ $msg->audioUrl() }}" class="h-9 max-w-full"></audio>
+                        @else
+                            <p>{{ $msg->body }}</p>
+                        @endif
                         <p @class(['mt-0.5 text-[11px]', 'text-white/70' => $msg->sender === Party::Owner, 'text-zinc-500' => $msg->sender === Party::Customer])>{{ $msg->created_at->format('d/m H:i') }}</p>
                     </div>
                 @empty
@@ -666,6 +683,7 @@ new #[Title('Marcações')] class extends Component {
             @if ($chat && $chat->status === BookingStatus::Confirmed)
                 <form wire:submit="sendReply" class="flex gap-2">
                     <div class="flex-1"><flux:input wire:model="reply" placeholder="Ex.: Vou atrasar 20 min, desculpe" maxlength="500" /></div>
+                    <x-voice-recorder method="sendOwnerVoice" />
                     <flux:button type="submit" variant="primary" icon="paper-airplane" aria-label="Enviar" />
                 </form>
                 <flux:error name="message" />

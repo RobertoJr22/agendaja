@@ -7,6 +7,7 @@ use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Enums\ServiceLocation;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,7 +23,7 @@ class Booking extends Model
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
-        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'discount',
+        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'discount', 'group_code', 'guest_name',
         'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
     ];
 
@@ -182,7 +183,7 @@ class Booking extends Model
         }
 
         if (! $this->isReservation()) {
-            return $this->items->pluck('name')->join(' + ');
+            return $this->items->pluck('name')->join(' + ').($this->guest_name ? ' · para '.$this->guest_name : '');
         }
 
         $people = $this->party_size === 1 ? '1 pessoa' : $this->party_size.' pessoas';
@@ -250,6 +251,14 @@ class Booking extends Model
     }
 
     /** Reclamação privada do cliente (no máximo uma). */
+    /** As outras marcações do mesmo grupo (marcar para várias pessoas). */
+    public function groupMates(): Collection
+    {
+        return $this->group_code
+            ? static::query()->where('business_id', $this->business_id)->where('group_code', $this->group_code)->whereKeyNot($this->id)->with('staffMember')->orderBy('id')->get()
+            : new Collection;
+    }
+
     public function deal(): BelongsTo
     {
         return $this->belongsTo(Deal::class);

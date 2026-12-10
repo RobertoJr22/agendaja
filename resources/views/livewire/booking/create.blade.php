@@ -57,6 +57,10 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $phone = '';
     public string $email = '';
     public string $notes = '';
+
+    /** Marcar em grupo: quantas pessoas (cada uma com um profissional, à mesma hora) e os nomes dos acompanhantes. */
+    public int $people = 1;
+    public array $guestNames = [];
     public bool $accept = false;
 
     // Conta Cliente (a marcação online exige conta): por defeito só com o telefone e um
@@ -581,7 +585,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     #[Computed]
     public function total(): float
     {
-        return (float) $this->chosen->sum('price') + $this->travelFee - $this->dealDiscount;
+        return (float) $this->chosen->sum('price') * max(1, $this->people) + $this->travelFee - $this->dealDiscount;
     }
 
     /** A vaga de última hora (se ainda está ativa). */
@@ -634,6 +638,12 @@ new #[Layout('components.layouts.public')] class extends Component {
     private function syncPlace(): void
     {
         unset($this->chosen, $this->placeOptions, $this->isHome, $this->travelFee, $this->dealDiscount, $this->total);
+        unset($this->maxPeople);
+
+        if ($this->people > $this->maxPeople) {
+            $this->people = 1;
+            $this->guestNames = [];
+        }
         $options = array_map(fn (ServiceLocation $p) => $p->value, $this->placeOptions);
 
         if (count($options) === 1) {
@@ -659,6 +669,34 @@ new #[Layout('components.layouts.public')] class extends Component {
     public function staffOptions()
     {
         return $this->business->eligibleStaff($this->selected);
+    }
+
+    /** Até quantas pessoas se pode marcar juntas (uma por profissional, máx. 4). */
+    #[Computed]
+    public function maxPeople(): int
+    {
+        if ($this->reserving || $this->staying || $this->isHome) {
+            return 1;
+        }
+
+        return min(\App\Actions\CreateBooking::MAX_PEOPLE, $this->staffOptions->count());
+    }
+
+    public function setPeople(int $n): void
+    {
+        $this->people = max(1, min($this->maxPeople, $n));
+        $this->guestNames = array_slice(array_pad($this->guestNames, $this->people - 1, ''), 0, $this->people - 1);
+
+        if ($this->people > 1) {
+            $this->staffId = null;
+        }
+
+        $this->time = null;
+        unset($this->chosenStaff, $this->availableTimes, $this->total);
+
+        if (empty($this->availableTimes)) {
+            $this->selectFirstAvailableDay();
+        }
     }
 
     #[Computed]
@@ -704,10 +742,13 @@ new #[Layout('components.layouts.public')] class extends Component {
         }
 
         $staff = $this->chosenStaff ? [$this->chosenStaff] : $this->staffOptions;
+        $availability = (new Availability($this->business))
+            ->withTravel($this->business->travelMinutesFor(ServiceLocation::from($this->place)));
 
-        return (new Availability($this->business))
-            ->withTravel($this->business->travelMinutesFor(ServiceLocation::from($this->place)))
+        return $availability
             ->slotsFor(CarbonImmutable::parse($this->date), $this->duration, staff: $staff)
+            // Em grupo: só as horas com um profissional livre para cada pessoa.
+            ->when($this->people > 1, fn ($slots) => $slots->filter(fn ($slot) => $availability->freeStaffAt($slot, $this->duration, $staff)->count() >= $this->people))
             ->groupBy(fn ($slot) => match (true) {
                 $slot->hour < 12 => 'Manhã',
                 $slot->hour < 18 => 'Tarde',
@@ -851,6 +892,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         }
 
         $this->validate([
+            'guestNames.*' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:500'],
             'accept' => ['accepted'],
         ], ['accept.accepted' => 'Tem de aceitar as regras para marcar.'], ['notes' => 'observações']);
@@ -938,6 +980,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                 $user,
                 $this->isHome ? $this->homeData() : null,
                 $this->dealId,
+                $this->people,
+                $this->guestNames,
             ));
         } catch (ValidationException $e) {
             if (isset($e->errors()['dates']) || isset($e->errors()['guests'])) {
@@ -1140,6 +1184,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                         <a href="tel:{{ preg_replace('/\s+/', '', $business->phone) }}" class="inline-flex items-center gap-1 hover:text-brand-600"><flux:icon.phone variant="micro" /> {{ $business->phone }}</a>
                     @endif
                 </div>
+                <x-badges :business="$business" class="mt-2" />
             </div>
         </div>
 
@@ -1278,7 +1323,26 @@ new #[Layout('components.layouts.public')] class extends Component {
             {{-- PASSO 2: data e hora --}}
             @if ($step === 2 && ! $this->staying)
                 <section wire:key="step-2" class="animate-scale-in">
-                    @if (! $this->reserving && $this->staffOptions->count() > 1)
+                    @if ($this->maxPeople > 1)
+                        <div class="mb-5 flex flex-wrap items-center gap-3">
+                            <h2 class="text-lg font-bold">Quantas pessoas?</h2>
+                            <div class="flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800" role="radiogroup" aria-label="Pessoas">
+                                @foreach (range(1, $this->maxPeople) as $n)
+                                    <button type="button" wire:key="people-{{ $n }}" wire:click="setPeople({{ $n }})" role="radio" aria-checked="{{ $people === $n ? 'true' : 'false' }}" @class([
+                                        'min-w-10 rounded-lg px-3 py-1.5 text-sm font-semibold transition',
+                                        'bg-white text-brand-700 shadow-sm dark:bg-zinc-900 dark:text-brand-300' => $people === $n,
+                                        'text-zinc-600 dark:text-zinc-400' => $people !== $n,
+                                    ])>{{ $n }}</button>
+                                @endforeach
+                            </div>
+                            @if ($people > 1)
+                                <p class="w-full text-sm text-zinc-500">Cada pessoa é atendida por um profissional diferente, à mesma hora. Só aparecem as horas com {{ $people }} profissionais livres.</p>
+                            @endif
+                        </div>
+                        <flux:error name="people" class="-mt-3 mb-3" />
+                    @endif
+
+                    @if (! $this->reserving && $this->staffOptions->count() > 1 && $people === 1)
                         <h2 class="mb-3 text-lg font-bold">Com quem?</h2>
                         <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="radiogroup" aria-label="Profissional">
                             <button type="button" wire:click="selectStaff(null)" role="radio" aria-checked="{{ $staffId === null ? 'true' : 'false' }}"
@@ -1446,6 +1510,15 @@ new #[Layout('components.layouts.public')] class extends Component {
                                 @endif
                             @endauth
 
+                            @if ($people > 1)
+                                <div class="space-y-2">
+                                    <flux:label>Quem vem consigo? (opcional)</flux:label>
+                                    @foreach (range(0, $people - 2) as $i)
+                                        <flux:input wire:model="guestNames.{{ $i }}" wire:key="guest-{{ $i }}" maxlength="80" :placeholder="'Acompanhante '.($i + 1)" />
+                                    @endforeach
+                                </div>
+                            @endif
+
                             <flux:textarea wire:model="notes" label="Observações" rows="2" :placeholder="match (true) { $this->staying => 'Ex.: Chego por volta das 20h (opcional)', $this->reserving => 'Ex.: Aniversário, cadeira de bebé (opcional)', default => 'Ex.: É a primeira vez, quero só aparar (opcional)' }" />
                         </div>
 
@@ -1487,7 +1560,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 @elseif ($this->reserving)
                     @include('livewire.booking.partials.reserve-summary')
                 @else
-                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee, 'dealDiscount' => $this->dealDiscount])
+                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee, 'dealDiscount' => $this->dealDiscount, 'people' => $people])
                 @endif
             </div>
         </aside>
