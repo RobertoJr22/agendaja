@@ -123,4 +123,30 @@ class AdminTest extends TestCase
         $this->assertSame(0, Review::count());
         $this->get('/admin/registo')->assertSee('apagou avaliação');
     }
+
+    public function test_bookings_by_status_and_complaints_by_business(): void
+    {
+        $other = Business::factory()->create(['name' => 'Barbearia Longe']);
+        $customer = $this->business->customers()->create(['name' => 'Maria Costa', 'phone' => '923000111']);
+        $make = fn (Business $b, string $status, string $code) => $b->bookings()->create(['customer_id' => $customer->id, 'code' => $code, 'manage_token' => str()->random(48),
+            'starts_at' => now()->subDay(), 'ends_at' => now()->subDay()->addHour(), 'occupied_until' => now()->subDay()->addHour(), 'total_price' => 1000, 'status' => $status]);
+        $done = $make($this->business, 'completed', 'AJ-100');
+        $make($this->business, 'cancelled', 'AJ-101');
+        $make($this->business, 'no_show', 'AJ-102');
+        $make($other, 'completed', 'AJ-200');
+        $done->complaint()->make(['about' => 'service', 'body' => 'Atendimento demorado'])->forceFill(['business_id' => $this->business->id])->save();
+
+        $this->actingAs($this->admin);
+
+        // Lista de negócios: marcações, canceladas/faltas e reclamações abertas.
+        $this->get('/admin/negocios?q=Rainha')->assertSee('1 canc. · 1 faltas')->assertSee('1 (1 abertas)');
+
+        $this->get('/admin/marcacoes?negocio='.$this->business->id.'&periodo=todos')->assertOk()->assertSee('Só de')->assertSee('AJ-100')->assertDontSee('AJ-200');
+
+        Volt::test('admin.bookings')->set('business', (string) $this->business->id)->set('period', 'todos')
+            ->assertSee('Só de')->assertSee('AJ-100')->assertDontSee('AJ-200')
+            ->assertSet('counts', ['confirmed' => 0, 'completed' => 1, 'cancelled' => 1, 'no_show' => 1])
+            ->set('status', 'cancelled')->assertSee('AJ-101')->assertDontSee('AJ-100')
+            ->set('tab', 'reclamacoes')->assertSee('Atendimento demorado');
+    }
 }

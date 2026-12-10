@@ -22,6 +22,7 @@
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
                         <flux:menu.item :href="route('client.favorites')" icon="heart" wire:navigate>Favoritos</flux:menu.item>
                         <flux:menu.item :href="route('client.profile')" icon="user-circle" wire:navigate>Perfil</flux:menu.item>
+                        <flux:menu.item :href="route('report')" icon="flag">Reportar um problema</flux:menu.item>
                         @if (auth()->user()->is_admin)
                             <flux:menu.item :href="route('admin.index')" icon="shield-check" wire:navigate>Administração</flux:menu.item>
                         @endif
@@ -69,6 +70,7 @@
         <footer class="relative pb-8 text-center text-xs text-zinc-400">
             <a href="{{ route('legal.terms') }}" class="hover:text-brand-600">Termos</a>
             <span class="mx-1.5">·</span><a href="{{ route('legal.privacy') }}" class="hover:text-brand-600">Privacidade</a>
+            <span class="mx-1.5">·</span><a href="{{ route('report') }}" class="hover:text-brand-600">Reportar um problema</a>
         </footer>
 
         <flux:toast />

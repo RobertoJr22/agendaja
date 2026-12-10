@@ -50,6 +50,8 @@ new #[Layout('components.layouts.admin')] #[Title('Administração')] class exte
             'queueToday' => QueueEntry::query()->where('created_at', '>=', today())->count(),
             'toModerate' => Post::query()->where('reports_count', '>', 0)->whereNull('moderated_at')->count(),
             'openComplaints' => Complaint::query()->open()->count(),
+            'newReports' => \App\Models\ProblemReport::query()->where('status', 'new')->count(),
+            'urgentReports' => \App\Models\ProblemReport::query()->whereIn('status', ['new', 'reviewing'])->whereIn('category', ['safety', 'fraud'])->count(),
         ];
     }
 
@@ -95,8 +97,18 @@ new #[Layout('components.layouts.admin')] #[Title('Administração')] class exte
     </div>
 
     {{-- Precisa de atenção --}}
-    @if ($s['toModerate'] || $s['openComplaints'])
+    @if ($s['toModerate'] || $s['openComplaints'] || $s['newReports'] || $s['urgentReports'])
         <div class="flex flex-wrap gap-3">
+            @if ($s['urgentReports'])
+                <a href="{{ route('admin.reports') }}" wire:navigate class="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white">
+                    <flux:icon.exclamation-triangle variant="mini" /> {{ $s['urgentReports'] }} {{ $s['urgentReports'] === 1 ? 'reporte grave' : 'reportes graves' }} (perigo ou burla)
+                </a>
+            @endif
+            @if ($s['newReports'])
+                <a href="{{ route('admin.reports') }}" wire:navigate class="flex items-center gap-2 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 ring-1 ring-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:ring-blue-900">
+                    <flux:icon.inbox variant="mini" /> {{ $s['newReports'] }} {{ $s['newReports'] === 1 ? 'reporte novo' : 'reportes novos' }}
+                </a>
+            @endif
             @if ($s['toModerate'])
                 <a href="{{ route('admin.moderation') }}" wire:navigate class="flex items-center gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
                     <flux:icon.flag variant="mini" /> {{ $s['toModerate'] }} {{ $s['toModerate'] === 1 ? 'publicação denunciada' : 'publicações denunciadas' }} para rever

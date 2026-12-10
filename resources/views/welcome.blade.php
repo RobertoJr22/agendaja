@@ -262,6 +262,7 @@
                 <x-app-logo />
                 <nav class="flex items-center gap-4">
                     <a href="{{ route('legal.terms') }}" class="hover:text-brand-600">Termos</a>
+                    <a href="{{ route('report') }}" class="hover:text-brand-600">Reportar um problema</a>
                     <a href="{{ route('legal.privacy') }}" class="hover:text-brand-600">Privacidade</a>
                     <span>© {{ date('Y') }} {{ config('agendaja.operator.name') }}</span>
                 </nav>

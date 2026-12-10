@@ -5,6 +5,7 @@
     </head>
     <body class="min-h-screen bg-zinc-50 antialiased dark:bg-zinc-950">
         @php($toModerate = \App\Models\Post::query()->where('reports_count', '>', 0)->whereNull('moderated_at')->count())
+        @php($newReports = \App\Models\ProblemReport::query()->where('status', 'new')->count())
 
         {{-- Cabeçalho da administração --}}
         <header class="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -33,6 +34,7 @@
             <nav class="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 [scrollbar-width:none]" aria-label="Administração">
                 @foreach ([
                     ['admin.index', 'Resumo', 'chart-bar', null],
+                    ['admin.reports', 'Reportes', 'inbox', $newReports ?: null],
                     ['admin.businesses', 'Negócios', 'building-storefront', null],
                     ['admin.users', 'Utilizadores', 'users', null],
                     ['admin.moderation', 'Moderação', 'flag', $toModerate ?: null],

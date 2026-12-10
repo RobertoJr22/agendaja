@@ -89,7 +89,7 @@
 
         @if ($business?->suspended_at)
             <div class="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 lg:px-8 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-                <strong>O seu negócio está suspenso</strong> e não aparece aos clientes{{ $business->suspended_reason ? ': '.$business->suspended_reason : '' }}. Para resolver, contacte o suporte do AgendaJá.
+                <strong>O seu negócio está suspenso</strong> e não aparece aos clientes{{ $business->suspended_reason ? ': '.$business->suspended_reason : '' }}. <a href="{{ route('report', ['assunto' => 'appeal']) }}" class="font-semibold underline">Pedir revisão</a>
             </div>
         @endif
 

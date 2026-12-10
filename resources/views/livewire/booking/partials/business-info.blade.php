@@ -116,3 +116,8 @@
         </ul>
     </section>
 @endif
+
+{{-- Reportar este negócio à equipa do AgendaJá --}}
+<div class="mt-6 text-center">
+    <a href="{{ route('report', ['negocio' => $business->slug]) }}" class="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-red-600"><flux:icon.flag variant="micro" /> Reportar este negócio</a>
+</div>

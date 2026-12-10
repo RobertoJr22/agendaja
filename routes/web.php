@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BookingMessage;
+use App\Models\ProblemReport;
 use App\Support\Qr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +16,7 @@ Route::get('/', function () {
 Route::view('termos', 'legal.terms')->name('legal.terms');
 Volt::route('explorar', 'explore.index')->name('explore');
 Volt::route('trabalhos', 'feed.index')->name('feed');
+Volt::route('reportar', 'report.create')->name('report');
 Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
 
 Route::middleware(['auth'])->group(function () {
@@ -72,6 +74,12 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('moderacao', 'admin.moderation')->name('moderation');
         Volt::route('marcacoes', 'admin.bookings')->name('bookings');
         Volt::route('registo', 'admin.log')->name('log');
+        Volt::route('reportes', 'admin.reports')->name('reports');
+        Route::get('reportes/{report}/imagem', function (ProblemReport $report) {
+            abort_unless($report->screenshot_path && Storage::disk('local')->exists($report->screenshot_path), 404);
+
+            return Storage::disk('local')->response($report->screenshot_path);
+        })->name('reports.image');
     });
 
     // Definições da conta Empresa (o cliente tem o seu perfil em /conta/perfil)

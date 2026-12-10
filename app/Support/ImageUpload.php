@@ -13,7 +13,7 @@ use RuntimeException;
  */
 class ImageUpload
 {
-    public static function store(UploadedFile $file, string $dir, int $maxSide = 1600, bool $square = false): string
+    public static function store(UploadedFile $file, string $dir, int $maxSide = 1600, bool $square = false, string $disk = 'public'): string
     {
         $src = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
 
@@ -49,7 +49,7 @@ class ImageUpload
         imagedestroy($out);
 
         $path = trim($dir, '/').'/'.Str::random(32).'.jpg';
-        Storage::disk('public')->put($path, $bytes);
+        Storage::disk($disk)->put($path, $bytes);
 
         return $path;
     }

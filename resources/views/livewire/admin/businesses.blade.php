@@ -38,7 +38,9 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
 
         return Business::query()
             ->with('owner')
-            ->withCount(['bookings', 'reviews', 'posts'])
+            ->withCount(['bookings', 'reviews', 'posts', 'complaints', 'complaints as open_complaints_count' => fn (Builder $q) => $q->where('status', 'open'),
+                'bookings as cancelled_count' => fn (Builder $q) => $q->where('status', 'cancelled'),
+                'bookings as no_show_count' => fn (Builder $q) => $q->where('status', 'no_show')])
             ->withAvg('reviews', 'rating')
             ->when($term !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('name', 'like', "%{$term}%")->orWhere('slug', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")
@@ -106,6 +108,7 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
                     <th class="px-4 py-3 font-medium">Tipo</th>
                     <th class="px-4 py-3 text-right font-medium">Marcações</th>
                     <th class="px-4 py-3 text-right font-medium">Avaliação</th>
+                    <th class="px-4 py-3 text-right font-medium">Reclamações</th>
                     <th class="px-4 py-3 font-medium">Entrou</th>
                     <th class="px-4 py-3"></th>
                 </tr>
@@ -128,8 +131,22 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
                             <div>{{ $b->categoryLabel() ?? '—' }}</div>
                             <div class="text-xs text-zinc-500">{{ $b->businessMode()->label() }}</div>
                         </td>
-                        <td class="px-4 py-3 text-right">{{ $b->bookings_count }}</td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="{{ route('admin.bookings', ['negocio' => $b->id, 'periodo' => 'todos']) }}" wire:navigate class="font-semibold hover:text-brand-600 hover:underline">{{ $b->bookings_count }}</a>
+                            @if ($b->cancelled_count || $b->no_show_count)
+                                <div class="text-xs text-zinc-500">{{ $b->cancelled_count }} canc. · {{ $b->no_show_count }} faltas</div>
+                            @endif
+                        </td>
                         <td class="px-4 py-3 text-right">{{ $b->reviews_count ? '★ '.number_format((float) $b->reviews_avg_rating, 1, ',', '').' ('.$b->reviews_count.')' : '—' }}</td>
+                        <td class="px-4 py-3 text-right">
+                            @if ($b->complaints_count)
+                                <a href="{{ route('admin.bookings', ['ver' => 'reclamacoes', 'negocio' => $b->id]) }}" wire:navigate @class(['font-semibold hover:underline', 'text-red-600' => $b->open_complaints_count])>
+                                    {{ $b->complaints_count }}{{ $b->open_complaints_count ? ' ('.$b->open_complaints_count.' abertas)' : '' }}
+                                </a>
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td class="px-4 py-3 text-zinc-500">{{ $b->created_at->format('d/m/Y') }}</td>
                         <td class="px-4 py-3 text-right">
                             @if ($b->suspended_at)
@@ -140,7 +157,7 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-10 text-center text-zinc-500">Nenhum negócio encontrado.</td></tr>
+                    <tr><td colspan="8" class="px-4 py-10 text-center text-zinc-500">Nenhum negócio encontrado.</td></tr>
                 @endforelse
             </tbody>
         </table>

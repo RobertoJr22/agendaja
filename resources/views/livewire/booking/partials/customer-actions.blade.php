@@ -22,3 +22,8 @@
         <flux:button variant="primary" :href="route('booking.public', $business)" icon="calendar-days">Fazer nova {{ $booking->word() }}</flux:button>
     </div>
 @endif
+
+{{-- Reportar à equipa do AgendaJá (com o código já escrito) --}}
+<div class="mt-4 text-center">
+    <a href="{{ route('report', ['marcacao' => $booking->code, 'negocio' => $business->slug]) }}" class="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-red-600"><flux:icon.flag variant="micro" /> Reportar um problema com esta {{ $booking->word() }}</a>
+</div>

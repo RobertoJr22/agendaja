@@ -14,6 +14,7 @@
     <flux:menu.separator />
 
     <flux:menu.item :href="route('settings.profile')" icon="cog" wire:navigate>Definições da conta</flux:menu.item>
+    <flux:menu.item :href="route('report')" icon="flag">Reportar um problema</flux:menu.item>
     @if (auth()->user()->is_admin)
         <flux:menu.item :href="route('admin.index')" icon="shield-check" wire:navigate>Administração</flux:menu.item>
     @endif
