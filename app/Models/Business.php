@@ -68,6 +68,7 @@ class Business extends Model
             'rebook_days' => 'integer',
             'weekly_summary' => 'boolean',
             'auto_deals' => 'boolean',
+            'queue_open' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -114,6 +115,11 @@ class Business extends Model
     public function eligibleStaff(array $serviceIds = []): Collection
     {
         return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
+    }
+
+    public function queueEntries(): HasMany
+    {
+        return $this->hasMany(QueueEntry::class);
     }
 
     public function deals(): HasMany
@@ -558,7 +564,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

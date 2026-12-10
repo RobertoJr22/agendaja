@@ -1,4 +1,5 @@
 @php($business = auth()->user()->business)
+@php($inQueue = $business && $business->queue_open ? ($business->queueEntries()->active()->where('status', 'waiting')->count() ?: null) : null)
 @php($openComplaints = $business?->complaints()->open()->count() ?: null)
 @php($newReviews = $business && ! $business->isContactOnly() ? ($business->reviews()->whereNull('reply')->where('created_at', '>=', now()->subDays(14))->count() ?: null) : null)
 <!DOCTYPE html>
@@ -39,6 +40,7 @@
                         <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
                     @else
                         <flux:navlist.item icon="calendar-days" :href="route('bookings.index')" :current="request()->routeIs('bookings.*')" wire:navigate>Marcações</flux:navlist.item>
+                        <flux:navlist.item icon="users" :href="route('queue.index')" :current="request()->routeIs('queue.*')" :badge="$inQueue" wire:navigate>Fila{{ $business?->queue_open ? ' · aberta' : '' }}</flux:navlist.item>
                         <flux:navlist.item icon="scissors" :href="route('services.index')" :current="request()->routeIs('services.*')" wire:navigate>Serviços</flux:navlist.item>
                         <flux:navlist.item icon="user-group" :href="route('team.index')" :current="request()->routeIs('team.*')" wire:navigate>Equipa</flux:navlist.item>
                         <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>

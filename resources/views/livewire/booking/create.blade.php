@@ -1174,6 +1174,10 @@ new #[Layout('components.layouts.public')] class extends Component {
             </div>
         @endif
 
+        @if (! $business->usesStays() && ! $business->usesTables() && ! $business->isContactOnly())
+            <livewire:queue.join :business="$business" />
+        @endif
+
         @include('livewire.booking.partials.deals-banner')
 
         @if ($business->notice)

@@ -85,6 +85,15 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
         </div>
     </div>
 
+    {{-- Senhas na fila virtual, hoje --}}
+    @foreach (\App\Models\QueueEntry::query()->active()->where('user_id', auth()->id())->with('business')->get() as $ticket)
+        <a href="{{ route('queue.show', $ticket->token) }}" wire:key="ticket-{{ $ticket->id }}" class="mb-4 flex items-center gap-3 rounded-2xl bg-brand-600 p-4 text-white">
+            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-lg font-extrabold">{{ $ticket->number }}</span>
+            <span class="flex-1 text-sm"><span class="block font-semibold">Na fila em {{ $ticket->business->name }}</span><span class="text-white/80">{{ $ticket->isCalled() ? 'É a sua vez!' : 'Toque para ver quantos faltam.' }}</span></span>
+            <flux:icon.chevron-right />
+        </a>
+    @endforeach
+
     <div class="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-zinc-200/60 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
         @foreach (['proximas' => ['Próximas', $this->upcoming->count()], 'historico' => ['Histórico', $this->history->count()]] as $key => [$label, $count])
             <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="setTab('{{ $key }}')" @class([

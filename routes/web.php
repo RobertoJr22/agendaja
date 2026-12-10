@@ -36,6 +36,7 @@ Route::middleware(['auth'])->group(function () {
             Volt::route('servicos', 'services.index')->name('services.index');
             Volt::route('equipa', 'team.index')->name('team.index');
             Volt::route('reclamacoes', 'complaints.index')->name('complaints.index');
+            Volt::route('fila', 'queue.index')->name('queue.index');
         });
 
         // Menu ou catálogo (modelo Contacto).
@@ -77,6 +78,10 @@ require __DIR__.'/auth.php';
 Volt::route('marcacao/{token}', 'booking.show')
     ->where('token', '[A-Za-z0-9]{48}')
     ->name('booking.show');
+
+Volt::route('fila/{token}', 'queue.show')
+    ->where('token', '[A-Za-z0-9]{32}')
+    ->name('queue.show');
 
 Volt::route('{business}', 'booking.create')
     ->where('business', '[a-z0-9][a-z0-9-]*')
