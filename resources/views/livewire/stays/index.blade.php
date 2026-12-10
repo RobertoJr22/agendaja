@@ -16,17 +16,29 @@ use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
 /**
- * Agenda do modelo Quarto (docs/PLANO-NEGOCIOS.md, Fase C): quem entra, quem sai
+ * Agenda do modelo Quarto (docs/PLANO-NEGOCIOS.md, Fases C e D): quem entra, quem sai
  * e quem está hospedado em cada dia, o calendário de ocupação e as ações do dono.
+ * Paga-se à chegada (o período todo); na saída aponta-se o que faltar e um extra.
  */
 new #[Title('Reservas')] class extends Component {
     #[Url(as: 'dia')]
     public string $date = '';
 
-    // Saída e pagamento
-    public ?int $payingId = null;
+    // Chegada / receber pagamento
+    public ?int $arrivingId = null;
+    public bool $onlyPayment = false;
     public string $method = 'cash';
     public int|string $amount = '';
+
+    // Saída: o que faltar do aluguer e um extra
+    public ?int $payingId = null;
+    public int|string $extra = '';
+    public string $extraNote = '';
+
+    // Prolongar
+    public ?int $extendingId = null;
+    public int|string $extQty = 1;
+    public int|string $extAmount = '';
 
     // Mudar de unidade
     public ?int $movingId = null;
@@ -39,8 +51,11 @@ new #[Title('Reservas')] class extends Component {
     public string $reply = '';
 
     // Reserva ao balcão
+    public string $wiPeriod = 'day';
     public string $wiIn = '';
     public string $wiOut = '';
+    public int|string $wiQty = 1;
+    public string $wiTime = '';
     public int|string $wiGuests = 2;
     public string $wiUnit = '';
     public string $wiName = '';
@@ -75,7 +90,7 @@ new #[Title('Reservas')] class extends Component {
 
         return $this->business->bookings()
             ->whereNotNull('stay_from')
-            ->with(['customer', 'messages', 'business', 'unit', 'unitType'])
+            ->with(['customer', 'messages', 'business', 'unit', 'unitType', 'payments'])
             ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender', Party::Customer)->whereNull('read_at')])
             ->where('stay_from', '<=', $day)
             ->where(fn ($q) => $q->where('stay_to', '>', $day)->orWhereDate('ends_at', $day))
@@ -174,23 +189,125 @@ new #[Title('Reservas')] class extends Component {
         $this->refreshLists();
     }
 
+    /** Chegou: regista a chegada e o pagamento do período (paga-se no início). */
+    public function openArrival(int $id): void
+    {
+        $this->openPaymentModal($id, onlyPayment: false);
+    }
+
+    /** Receber o que falta do aluguer, a qualquer altura. */
+    public function openPayment(int $id): void
+    {
+        $this->openPaymentModal($id, onlyPayment: true);
+    }
+
+    public function confirmArrival(ManageBooking $manage): void
+    {
+        $this->validate(['method' => ['required', 'in:cash,tpa,transfer'], 'amount' => ['required', 'numeric', 'min:0']], [], ['amount' => 'valor', 'method' => 'método']);
+        $booking = $this->find($this->arrivingId);
+
+        if ($this->onlyPayment && (float) $this->amount <= 0) {
+            $this->addError('amount', 'Indique o valor recebido.');
+
+            return;
+        }
+
+        if (! $this->onlyPayment && ! $booking->arrived_at) {
+            $manage->arrive($booking);
+        }
+
+        if ((float) $this->amount > 0) {
+            $manage->receive($booking, PaymentMethod::from($this->method), (float) $this->amount, 'rent');
+        }
+
+        Flux::modal('arrival')->close();
+        $this->arrivingId = null;
+        $this->refreshLists();
+    }
+
     public function openCheckout(int $id): void
     {
         $booking = $this->find($id);
         $this->payingId = $booking->id;
         $this->method = 'cash';
-        $this->amount = (int) round((float) $booking->total_price);
+        $this->extra = '';
+        $this->extraNote = '';
         $this->resetValidation();
         Flux::modal('checkout')->show();
     }
 
     public function checkOut(ManageBooking $manage): void
     {
-        $this->validate(['method' => ['required', 'in:cash,tpa,transfer'], 'amount' => ['required', 'numeric', 'min:0']], [], ['amount' => 'valor', 'method' => 'método']);
+        $this->validate([
+            'method' => ['required', 'in:cash,tpa,transfer'],
+            'extra' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'extraNote' => ['nullable', 'string', 'max:100'],
+        ], [], ['extra' => 'extra', 'method' => 'método', 'extraNote' => 'motivo']);
 
-        $manage->checkOut($this->find($this->payingId), PaymentMethod::from($this->method), (float) $this->amount);
+        $manage->checkOut($this->find($this->payingId), PaymentMethod::from($this->method), (float) ($this->extra ?: 0), $this->extraNote ?: null);
         Flux::modal('checkout')->close();
         $this->payingId = null;
+        $this->refreshLists();
+    }
+
+    // ── Prolongar ───────────────────────────────────────────────────
+
+    #[Computed]
+    public function extending(): ?Booking
+    {
+        return $this->extendingId ? $this->find($this->extendingId) : null;
+    }
+
+    /** O prolongamento pedido: novo fim, preço e se a unidade está livre a seguir. */
+    #[Computed]
+    public function extension(): ?array
+    {
+        $booking = $this->extending;
+        $qty = (int) $this->extQty;
+
+        if (! $booking || $qty < 1) {
+            return null;
+        }
+
+        $availability = new StayAvailability($this->business);
+        $quote = $availability->extension($booking, $qty);
+
+        return [
+            'endsAt' => $quote['endsAt'],
+            'price' => (float) ($booking->unitType?->priceFor($booking->rentPeriod()) ?? 0) * $qty,
+            'free' => $availability->freeUnitsAny($quote, ignoreBookingId: $booking->id)->contains('id', $booking->unit_id),
+        ];
+    }
+
+    public function openExtend(int $id): void
+    {
+        $this->extendingId = $this->find($id)->id;
+        $this->extQty = 1;
+        $this->method = 'cash';
+        unset($this->extending, $this->extension);
+        $this->extAmount = (int) round($this->extension['price'] ?? 0);
+        $this->resetValidation();
+        Flux::modal('extend')->show();
+    }
+
+    public function updatedExtQty(): void
+    {
+        $this->extQty = max(1, min(99, (int) $this->extQty));
+        unset($this->extension);
+        $this->extAmount = (int) round($this->extension['price'] ?? 0);
+    }
+
+    public function extend(ManageBooking $manage): void
+    {
+        $this->validate([
+            'extQty' => ['required', 'integer', 'min:1', 'max:99'],
+            'method' => ['required', 'in:cash,tpa,transfer'],
+            'extAmount' => ['required', 'numeric', 'min:0'],
+        ], [], ['extQty' => 'quanto', 'method' => 'método', 'extAmount' => 'valor recebido']);
+
+        $manage->extend($this->find($this->extendingId), (int) $this->extQty, PaymentMethod::from($this->method), (float) $this->extAmount);
+        Flux::modal('extend')->close();
+        $this->extendingId = null;
         $this->refreshLists();
     }
 
@@ -274,22 +391,48 @@ new #[Title('Reservas')] class extends Component {
 
     // ── Reserva ao balcão ───────────────────────────────────────────
 
+    /** O pedido do balcão (por horas, dias ou meses), ou null se ainda faltar alguma coisa. */
+    private function wiQuote(): ?array
+    {
+        if (! strtotime($this->wiIn) || ($this->wiPeriod === 'day' && ! strtotime($this->wiOut))
+            || ($this->wiPeriod === 'hour' && ! preg_match('/^\d{2}:\d{2}$/', $this->wiTime))) {
+            return null;
+        }
+
+        $quote = (new StayAvailability($this->business))->quote(
+            $this->wiPeriod, CarbonImmutable::parse($this->wiIn), strtotime($this->wiOut) ? CarbonImmutable::parse($this->wiOut) : null,
+            (int) $this->wiQty, $this->wiTime ?: null,
+        );
+
+        return $quote['qty'] >= 1 ? $quote : null;
+    }
+
     #[Computed]
     public function wiUnits()
     {
-        if (! strtotime($this->wiIn) || ! strtotime($this->wiOut)) {
-            return collect();
+        $quote = $this->wiQuote();
+
+        return $quote
+            ? (new StayAvailability($this->business))->freeUnitsAny($quote, max(1, (int) $this->wiGuests))
+                ->filter(fn ($unit) => $unit->type->priceFor($quote['period']) !== null)->values()
+            : collect();
+    }
+
+    public function setWiPeriod(string $period): void
+    {
+        if (! in_array($period, ['hour', 'day', 'month'], true)) {
+            return;
         }
 
-        $availability = new StayAvailability($this->business);
-        [$from, $to, $nights] = $availability->range(CarbonImmutable::parse($this->wiIn), CarbonImmutable::parse($this->wiOut));
-
-        return $nights < 1 ? collect() : $availability->freeUnitsAny($availability->quote('day', CarbonImmutable::parse($this->wiIn), CarbonImmutable::parse($this->wiOut)), max(1, (int) $this->wiGuests));
+        $this->wiPeriod = $period;
+        $this->wiQty = $period === 'hour' ? max(1, (int) $this->business->min_hours) : 1;
+        $this->wiUnit = '';
+        unset($this->wiUnits);
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['wiIn', 'wiOut', 'wiGuests'], true)) {
+        if (in_array($property, ['wiIn', 'wiOut', 'wiGuests', 'wiQty', 'wiTime'], true)) {
             unset($this->wiUnits);
 
             if ($this->wiUnit !== '' && ! $this->wiUnits->contains('id', (int) $this->wiUnit)) {
@@ -300,8 +443,10 @@ new #[Title('Reservas')] class extends Component {
 
     public function openWalkIn(): void
     {
-        $this->reset(['wiGuests', 'wiUnit', 'wiName', 'wiPhone', 'wiEmail', 'wiNotes']);
+        $this->reset(['wiGuests', 'wiUnit', 'wiName', 'wiPhone', 'wiEmail', 'wiNotes', 'wiTime']);
         $this->resetValidation();
+        $periods = $this->business->rentPeriods();
+        $this->setWiPeriod(in_array('day', $periods, true) ? 'day' : $periods[0]);
 
         $first = $this->day->lt(today()) ? today() : $this->day;
         $this->wiIn = $first->toDateString();
@@ -315,7 +460,9 @@ new #[Title('Reservas')] class extends Component {
     {
         $data = $this->validate([
             'wiIn' => ['required', 'date'],
-            'wiOut' => ['required', 'date'],
+            'wiOut' => [$this->wiPeriod === 'day' ? 'required' : 'nullable', 'date'],
+            'wiQty' => ['required', 'integer', 'min:1', 'max:'.($this->wiPeriod === 'hour' ? 24 : 60)],
+            'wiTime' => [$this->wiPeriod === 'hour' ? 'required' : 'nullable', 'date_format:H:i'],
             'wiGuests' => ['required', 'integer', 'min:1', 'max:500'],
             'wiName' => ['required', 'string', 'max:80'],
             'wiPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
@@ -323,17 +470,20 @@ new #[Title('Reservas')] class extends Component {
             'wiNotes' => ['nullable', 'string', 'max:500'],
             'wiUnit' => ['nullable'],
         ], [], [
-            'wiIn' => 'entrada', 'wiOut' => 'saída', 'wiGuests' => 'pessoas', 'wiName' => 'nome',
+            'wiIn' => 'entrada', 'wiOut' => 'saída', 'wiQty' => 'quanto', 'wiTime' => 'hora', 'wiGuests' => 'pessoas', 'wiName' => 'nome',
             'wiPhone' => 'telefone', 'wiEmail' => 'email', 'wiNotes' => 'observações',
         ]);
 
         $action->handle(
             $this->business,
             CarbonImmutable::parse($data['wiIn']),
-            CarbonImmutable::parse($data['wiOut']),
+            CarbonImmutable::parse($data['wiOut'] ?: $data['wiIn']),
             (int) $data['wiGuests'],
             ['name' => $data['wiName'], 'phone' => $data['wiPhone'], 'email' => $data['wiEmail'] ?: null, 'notes' => $data['wiNotes']],
             $data['wiUnit'] !== '' && $data['wiUnit'] !== null ? (int) $data['wiUnit'] : null,
+            $this->wiPeriod,
+            (int) $data['wiQty'],
+            $data['wiTime'] ?: null,
         );
 
         Flux::modal('walk-in')->close();
@@ -345,12 +495,23 @@ new #[Title('Reservas')] class extends Component {
     /** Só encontra estadias do próprio negócio. */
     private function find(?int $id): Booking
     {
-        return $this->business->bookings()->whereNotNull('stay_from')->with(['business', 'customer', 'unit', 'unitType'])->findOrFail($id);
+        return $this->business->bookings()->whereNotNull('stay_from')->with(['business', 'customer', 'unit', 'unitType', 'payments'])->findOrFail($id);
     }
 
     private function refreshLists(): void
     {
-        unset($this->bookings, $this->week, $this->stats, $this->day, $this->occupancy, $this->moving, $this->moveOptions);
+        unset($this->bookings, $this->week, $this->stats, $this->day, $this->occupancy, $this->moving, $this->moveOptions, $this->extending, $this->extension);
+    }
+
+    private function openPaymentModal(int $id, bool $onlyPayment): void
+    {
+        $booking = $this->find($id);
+        $this->arrivingId = $booking->id;
+        $this->onlyPayment = $onlyPayment;
+        $this->method = 'cash';
+        $this->amount = (int) round($booking->rentDue());
+        $this->resetValidation();
+        Flux::modal('arrival')->show();
     }
 }; ?>
 
@@ -493,8 +654,17 @@ new #[Title('Reservas')] class extends Component {
                         </div>
                     @endif
 
-                    @if ($status === BookingStatus::Completed && $booking->paid_at)
+                    @if ($booking->payments->isNotEmpty())
+                        <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-zinc-500">
+                            @foreach ($booking->payments as $payment)
+                                <span wire:key="pay-{{ $payment->id }}">{{ $payment->label() }}: {{ format_kz($payment->amount) }} · {{ $payment->method->label() }}</span>
+                            @endforeach
+                        </div>
+                    @elseif ($status === BookingStatus::Completed && $booking->paid_at)
                         <div class="mt-2 text-sm text-zinc-500">Pago {{ format_kz($booking->amount_paid) }} · {{ $booking->payment_method?->label() }}</div>
+                    @endif
+                    @if ($status === BookingStatus::Confirmed && $booking->arrived_at && ($due = $booking->rentDue()) > 0)
+                        <div class="mt-1 text-sm font-semibold text-highlight-600">Por receber: {{ format_kz($due) }}</div>
                     @endif
 
                     @if ($suggestNoShow)
@@ -517,7 +687,7 @@ new #[Title('Reservas')] class extends Component {
                 @if ($status === BookingStatus::Confirmed)
                     <div class="flex shrink-0 items-start gap-2 sm:flex-col sm:items-end">
                         @if (! $booking->arrived_at && $booking->stay_from->lte(today()))
-                            <flux:button size="sm" variant="primary" icon="check" wire:click="arrive({{ $booking->id }})">Chegou</flux:button>
+                            <flux:button size="sm" variant="primary" icon="check" wire:click="openArrival({{ $booking->id }})">{{ $w['unit'] === 'viatura' ? 'Levantou' : 'Chegou' }}</flux:button>
                         @elseif ($booking->arrived_at)
                             <flux:button size="sm" variant="primary" icon="banknotes" wire:click="openCheckout({{ $booking->id }})">{{ $w['unit'] === 'viatura' ? 'Devolveu' : 'Saiu' }}</flux:button>
                         @endif
@@ -525,6 +695,10 @@ new #[Title('Reservas')] class extends Component {
                         <flux:dropdown align="end">
                             <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" aria-label="Mais ações" />
                             <flux:menu>
+                                <flux:menu.item icon="plus-circle" wire:click="openExtend({{ $booking->id }})">Prolongar</flux:menu.item>
+                                @if ($booking->arrived_at && $booking->rentDue() > 0)
+                                    <flux:menu.item icon="banknotes" wire:click="openPayment({{ $booking->id }})">Receber pagamento</flux:menu.item>
+                                @endif
                                 <flux:menu.item icon="arrows-right-left" wire:click="openMove({{ $booking->id }})">Mudar de {{ $w['unit'] }}</flux:menu.item>
                                 <flux:menu.item icon="user-minus" wire:click="noShow({{ $booking->id }})" :disabled="! $suggestNoShow">Não compareceu</flux:menu.item>
                                 <flux:menu.separator />
@@ -601,22 +775,47 @@ new #[Title('Reservas')] class extends Component {
                 <flux:text class="mt-1">Para quem ligou, escreveu ou chegou sem reserva. Pode reservar fora das regras online.</flux:text>
             </div>
 
+            @if (count($this->business->rentPeriods()) > 1)
+                <div class="flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800">
+                    @foreach ($this->business->rentPeriods() as $period)
+                        <button type="button" wire:key="wip-{{ $period }}" wire:click="setWiPeriod('{{ $period }}')" @class([
+                            'flex-1 rounded-lg py-1.5 text-sm font-semibold transition',
+                            'bg-white text-brand-700 shadow-sm dark:bg-zinc-900 dark:text-brand-300' => $wiPeriod === $period,
+                            'text-zinc-600 dark:text-zinc-400' => $wiPeriod !== $period,
+                        ])>{{ ['hour' => 'Por horas', 'day' => $this->business->chargesPerDay() ? 'Por dias' : 'Por noites', 'month' => 'Por meses'][$period] }}</button>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="grid grid-cols-3 gap-3">
-                <flux:input wire:model.live="wiIn" type="date" :label="$w['in']" required />
-                <flux:input wire:model.live="wiOut" type="date" :label="$w['out']" required />
+                @if ($wiPeriod === 'day')
+                    <flux:input wire:model.live="wiIn" type="date" :label="$w['in']" required />
+                    <flux:input wire:model.live="wiOut" type="date" :label="$w['out']" required />
+                @elseif ($wiPeriod === 'hour')
+                    <flux:input wire:model.live="wiIn" type="date" label="Dia" required />
+                    <div class="grid grid-cols-2 gap-2">
+                        <flux:input wire:model.live.debounce.400ms="wiTime" type="time" label="Início" required />
+                        <flux:input wire:model.live.debounce.400ms="wiQty" type="number" min="1" max="24" label="Horas" required />
+                    </div>
+                @else
+                    <flux:input wire:model.live="wiIn" type="date" label="Começa a" required />
+                    <flux:input wire:model.live.debounce.400ms="wiQty" type="number" min="1" max="60" label="Meses" required />
+                @endif
                 <flux:input wire:model.live.debounce.400ms="wiGuests" type="number" min="1" label="Pessoas" required />
             </div>
             <flux:error name="wiOut" />
+            <flux:error name="wiTime" />
+            <flux:error name="wiQty" />
 
             <flux:select wire:model="wiUnit" :label="ucfirst($w['unit'])">
                 <flux:select.option value="">O primeiro livre onde cabem</flux:select.option>
                 @foreach ($this->wiUnits as $unit)
-                    <flux:select.option :value="$unit->id">{{ $unit->name }} · {{ $unit->type->name }} · {{ format_kz($unit->type->price) }}{{ $unit->type->max_guests < (int) $wiGuests ? ' (pequeno demais)' : '' }}</flux:select.option>
+                    <flux:select.option :value="$unit->id">{{ $unit->name }} · {{ $unit->type->name }} · {{ format_kz($unit->type->priceFor($wiPeriod)) }}/{{ $this->business->periodWord($wiPeriod) }}{{ $unit->type->max_guests < (int) $wiGuests ? ' (pequeno demais)' : '' }}</flux:select.option>
                 @endforeach
             </flux:select>
             <flux:error name="wiUnit" />
-            @if ($wiIn && $wiOut && $this->wiUnits->isEmpty())
-                <flux:text class="-mt-3 text-sm text-highlight-600">Não há {{ $w['units'] }} livres nessas datas.</flux:text>
+            @if ($wiIn && ($wiPeriod !== 'day' || $wiOut) && ($wiPeriod !== 'hour' || $wiTime) && $this->wiUnits->isEmpty())
+                <flux:text class="-mt-3 text-sm text-highlight-600">Não há {{ $w['units'] }} livres {{ $wiPeriod === 'hour' ? 'a essa hora' : 'nessas datas' }}.</flux:text>
             @endif
 
             <div class="grid gap-3 sm:grid-cols-2">
@@ -635,6 +834,84 @@ new #[Title('Reservas')] class extends Component {
         </form>
     </flux:modal>
 
+    {{-- Modal: chegada e pagamento (ou só receber) --}}
+    <flux:modal name="arrival" class="w-full max-w-md">
+        @php $arriving = $arrivingId ? $this->bookings->firstWhere('id', $arrivingId) : null; @endphp
+        <form wire:submit="confirmArrival" class="space-y-5">
+            <div>
+                <flux:heading size="lg">{{ $onlyPayment ? 'Receber pagamento' : ($w['unit'] === 'viatura' ? 'Levantamento e pagamento' : 'Chegada e pagamento') }}</flux:heading>
+                @if ($arriving)
+                    <flux:text class="mt-1">{{ $arriving->customer->name }} · {{ $arriving->summary() }}</flux:text>
+                @endif
+            </div>
+            @if ($arriving)
+                <div class="space-y-1.5 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/60">
+                    <div class="flex justify-between"><span>Total da reserva</span><span>{{ format_kz($arriving->total_price) }}</span></div>
+                    <div class="flex justify-between border-t border-zinc-200 pt-1.5 font-bold dark:border-zinc-700"><span>A receber</span><span>{{ format_kz($arriving->rentDue()) }}</span></div>
+                </div>
+            @endif
+            <flux:text class="text-sm">Paga-se o período todo no início. O dinheiro é recebido por si; aqui só fica apontado.</flux:text>
+
+            <flux:radio.group wire:model="method" label="Método de pagamento" variant="segmented">
+                @foreach (PaymentMethod::cases() as $m)
+                    <flux:radio :value="$m->value" :label="$m->label()" />
+                @endforeach
+            </flux:radio.group>
+
+            <flux:input wire:model="amount" type="number" min="0" step="50" label="Valor recebido (Kz)" :description:trailing="$onlyPayment ? null : '0 se ainda não pagou.'" />
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary" icon="check">Registar</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    {{-- Modal: prolongar --}}
+    <flux:modal name="extend" class="w-full max-w-md">
+        <form wire:submit="extend" class="space-y-5">
+            <div>
+                <flux:heading size="lg">Prolongar</flux:heading>
+                @if ($this->extending)
+                    <flux:text class="mt-1">{{ $this->extending->customer->name }} · {{ $this->extending->summary() }} · {{ $this->extending->timeLine() }}</flux:text>
+                @endif
+            </div>
+
+            @if ($this->extending)
+                @php
+                    $per = $this->extending->rentPeriod();
+                    $unitWord = ['hour' => 'Mais horas', 'month' => 'Mais meses', 'day' => 'Mais '.$w['pers']][$per];
+                @endphp
+                <flux:input wire:model.live.debounce.400ms="extQty" type="number" min="1" max="99" :label="$unitWord" />
+                <flux:error name="extQty" />
+
+                @if ($this->extension)
+                    <div class="space-y-1.5 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/60">
+                        <div class="flex justify-between"><span>Novo fim</span><span class="first-letter:uppercase">{{ $this->extension['endsAt']->translatedFormat('D, j M') }}, {{ $this->extension['endsAt']->format('H:i') }}</span></div>
+                        <div class="flex justify-between border-t border-zinc-200 pt-1.5 font-bold dark:border-zinc-700"><span>Preço a mais</span><span>{{ format_kz($this->extension['price']) }}</span></div>
+                    </div>
+                    @unless ($this->extension['free'])
+                        <flux:callout icon="exclamation-triangle" color="amber">
+                            <flux:callout.text>{{ $this->extending->unit?->name }} não está livre a seguir. Mude primeiro de {{ $w['unit'] }} ou prolongue menos.</flux:callout.text>
+                        </flux:callout>
+                    @endunless
+                @endif
+
+                <flux:radio.group wire:model="method" label="Método de pagamento" variant="segmented">
+                    @foreach (PaymentMethod::cases() as $m)
+                        <flux:radio :value="$m->value" :label="$m->label()" />
+                    @endforeach
+                </flux:radio.group>
+                <flux:input wire:model="extAmount" type="number" min="0" step="50" label="Valor recebido agora (Kz)" description:trailing="O período novo paga-se por inteiro. 0 se paga depois." />
+            @endif
+
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary" icon="plus-circle" :disabled="! ($this->extension['free'] ?? false)">Prolongar</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
     {{-- Modal: saída e pagamento --}}
     <flux:modal name="checkout" class="w-full max-w-md">
         @php $paying = $payingId ? $this->bookings->firstWhere('id', $payingId) : null; @endphp
@@ -646,21 +923,27 @@ new #[Title('Reservas')] class extends Component {
                 @endif
             </div>
             @if ($paying)
-                <div class="flex justify-between rounded-xl bg-zinc-50 p-4 text-sm font-bold dark:bg-zinc-800/60">
-                    <span>Total da reserva</span><span>{{ format_kz($paying->total_price) }}</span>
+                <div class="space-y-1.5 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-800/60">
+                    <div class="flex justify-between"><span>Total da reserva</span><span>{{ format_kz($paying->total_price) }}</span></div>
+                    <div class="flex justify-between"><span>Já recebido</span><span>{{ format_kz($paying->payments->where('kind', '!=', 'extra')->sum('amount')) }}</span></div>
+                    <div class="flex justify-between border-t border-zinc-200 pt-1.5 font-bold dark:border-zinc-700"><span>Falta receber</span><span>{{ format_kz($paying->rentDue()) }}</span></div>
                 </div>
-                @if ($paying->stay_to->gt(today()->addDay()))
-                    <flux:text class="text-sm">Se sair antes do previsto, as {{ $w['pers'] }} que faltam ficam livres.</flux:text>
+                @if ($paying->rentPeriod() !== 'hour' && $paying->stay_to->gt(today()->addDay()))
+                    <flux:text class="text-sm">Se sair antes do previsto, o tempo que falta fica livre.</flux:text>
                 @endif
             @endif
+
+            <div class="grid grid-cols-2 gap-3">
+                <flux:input wire:model="extra" type="number" min="0" step="50" label="Extra (Kz)" placeholder="0" />
+                <flux:input wire:model="extraNote" label="Motivo do extra" :placeholder="$w['unit'] === 'viatura' ? 'Ex.: Combustível' : 'Ex.: Minibar'" />
+            </div>
+            <flux:text class="-mt-3 text-xs">Opcional: atraso, combustível, danos, minibar…</flux:text>
 
             <flux:radio.group wire:model="method" label="Método de pagamento" variant="segmented">
                 @foreach (PaymentMethod::cases() as $m)
                     <flux:radio :value="$m->value" :label="$m->label()" />
                 @endforeach
             </flux:radio.group>
-
-            <flux:input wire:model="amount" type="number" min="0" step="50" label="Valor recebido (Kz)" />
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>

@@ -11,7 +11,7 @@ Cada fase é implementada, testada e publicada antes de começar a seguinte.
 | A | Modelo **Contacto** e as categorias novas | feita |
 | B | Modelo **Mesa/lugar** (restaurantes, campos, salas) | feita |
 | C | Modelo **Quarto** (residenciais, hotéis, rent-a-car) | feita |
-| D | No modelo Quarto, alugar **por horas, dias ou meses** | em curso |
+| D | No modelo Quarto, alugar **por horas, dias ou meses** | feita |
 
 Este plano vem antes das Fases 3 e 4 de [PLANO-EQUIPA.md](PLANO-EQUIPA.md) (profissionais com conta, vagas e feed).
 
@@ -165,9 +165,11 @@ Para o modelo Quarto servir também rent-a-car, salões e alugueres longos.
 ### Regras
 - Uma unidade só se reserva se estiver livre durante **todo** o tempo pedido.
 - Entre um aluguer à hora e um por noites contam as horas: o quarto pode ser usado de manhã e receber o hóspede da noite à hora de entrada.
-- **Paga-se no início** (à chegada ou no levantamento) o período todo. Sem prestações.
-- Na devolução ou saída, o dono pode apontar um **extra** (atraso, combustível, danos, minibar). *(parte 3)*
-- Renovar: o dono carrega em **Prolongar** e o novo período paga-se por inteiro. *(parte 3)*
+- **Paga-se no início** (à chegada ou no levantamento) o período todo. Sem prestações. O dono aponta o que recebeu em **Chegou/Levantou**; o que faltar cobra-se na saída.
+- Na devolução ou saída, o dono pode apontar um **extra** (atraso, combustível, danos, minibar), com o motivo.
+- Renovar: o dono carrega em **Prolongar** (mais horas, noites/dias ou meses na mesma unidade, se estiver livre a seguir) e o novo período paga-se por inteiro.
+- Quem devolve antes da hora liberta o resto do tempo (o que pagou não muda).
+- Ao balcão, o dono também reserva por horas, dias ou meses (sem o limite de 6 meses).
 - A caução fica para mais tarde.
 
 ---

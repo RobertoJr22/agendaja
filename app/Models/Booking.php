@@ -116,6 +116,22 @@ class Booking extends Model
         return $this->starts_at->format('H:i').' – '.$this->ends_at->format('H:i');
     }
 
+    /** Pagamentos apontados (modelo Quarto): aluguer, prolongamentos e extras. */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(BookingPayment::class)->orderBy('id');
+    }
+
+    /** Quanto do aluguer (com prolongamentos) ainda falta receber. Os extras não contam. */
+    public function rentDue(): float
+    {
+        $paid = $this->relationLoaded('payments')
+            ? $this->payments->where('kind', '!=', 'extra')->sum('amount')
+            : $this->payments()->where('kind', '!=', 'extra')->sum('amount');
+
+        return max(0, round((float) $this->total_price - (float) $paid, 2));
+    }
+
     /** Aluguer do modelo Quarto: 'hour', 'day' (dias ou noites) ou 'month'. */
     public function rentPeriod(): string
     {

@@ -103,7 +103,6 @@ class StayAgendaTest extends TestCase
         Volt::test('stays.index')
             ->call('arrive', $booking->id)
             ->call('openCheckout', $booking->id)
-            ->assertSet('amount', 50000)
             ->set('method', 'tpa')
             ->call('checkOut');
 
@@ -119,7 +118,7 @@ class StayAgendaTest extends TestCase
         $booking = $this->stay('2026-12-03', '2026-12-08');
         app(ManageBooking::class)->arrive($booking);
 
-        app(ManageBooking::class)->checkOut($booking->fresh(), PaymentMethod::Cash, 25000);
+        app(ManageBooking::class)->checkOut($booking->fresh(), PaymentMethod::Cash);
 
         $this->assertSame('2026-12-04', $booking->fresh()->stay_to->toDateString());
         $walkIn = app(CreateWalkInStay::class)->handle($this->business->fresh(), CarbonImmutable::parse('2026-12-04'), CarbonImmutable::parse('2026-12-08'), 2,

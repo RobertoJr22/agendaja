@@ -178,7 +178,7 @@ Os testes cobrem:
 - **Serviço** (já existe): serviço + hora;
 - **Contacto** (Fase A, feita): página, menu ou catálogo e WhatsApp, sem reserva;
 - **Mesa/lugar** (Fase B, feita): nº de pessoas + hora, com zonas (ex.: Sala VIP) e mesas, para restaurantes, bares e campos;
-- **Quarto** (Fase C): datas de entrada e saída, para residenciais, hotéis e rent-a-car.
+- **Quarto** (Fases C e D): residenciais, hotéis, apartamentos, salões e rent-a-car. Aluga-se por horas, dias (noites) ou meses; paga-se no início, com Prolongar e extra na devolução.
 
 Equipa e rede profissional ([docs/PLANO-EQUIPA.md](docs/PLANO-EQUIPA.md)):
 - **Fase 2** (feita): conta Cliente com área própria, zona Explorar com pesquisa e mapa, e serviços no local ou ao domicílio.

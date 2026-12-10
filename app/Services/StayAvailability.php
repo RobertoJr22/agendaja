@@ -92,6 +92,32 @@ class StayAvailability
         ];
     }
 
+    /**
+     * A reserva já prolongada: o mesmo início e mais $qty horas, noites/dias ou meses no fim.
+     * Para ver se a unidade está livre, compara-se este pedido todo (ignorando a própria reserva),
+     * assim também conta o tempo entre a saída antiga e a hora de entrada.
+     */
+    public function extension(Booking $booking, int $qty): array
+    {
+        $period = $booking->rentPeriod();
+        $from = CarbonImmutable::instance($booking->stay_from);
+
+        if ($period === 'hour') {
+            $end = CarbonImmutable::instance($booking->ends_at)->addHours($qty);
+
+            return ['period' => 'hour', 'from' => $from, 'to' => $end->startOfDay()->addDay(), 'qty' => (int) $booking->nights + $qty,
+                'startsAt' => CarbonImmutable::instance($booking->starts_at), 'endsAt' => $end,
+                'occupiedUntil' => $end->addMinutes((int) $this->business->prep_minutes)];
+        }
+
+        $oldTo = CarbonImmutable::instance($booking->stay_to);
+        $to = $period === 'month' ? $from->addMonthsNoOverflow((int) $booking->nights + $qty) : $oldTo->addDays($qty);
+        [, $endsAt] = $this->moments($from, $to, $period);
+
+        return ['period' => $period, 'from' => $from, 'to' => $to, 'qty' => (int) $booking->nights + $qty,
+            'startsAt' => CarbonImmutable::instance($booking->starts_at), 'endsAt' => $endsAt, 'occupiedUntil' => $endsAt];
+    }
+
     /** O pedido cumpre as regras online? Erros na chave 'dates'. */
     public function check(array $quote): void
     {

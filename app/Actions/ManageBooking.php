@@ -106,30 +106,115 @@ class ManageBooking
      * Estadia terminada: o hóspede saiu e pagou. Se saiu antes do previsto,
      * as noites que faltavam ficam livres (o valor recebido é o que o dono indica).
      */
-    public function checkOut(Booking $booking, PaymentMethod $method, float $amount): Booking
+    public function checkOut(Booking $booking, ?PaymentMethod $method = null, float $extra = 0, ?string $extraNote = null): Booking
     {
         $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem concluir reservas confirmadas.');
 
-        if ($amount < 0) {
-            throw ValidationException::withMessages(['amount' => 'O valor não pode ser negativo.']);
+        if ($extra < 0) {
+            throw ValidationException::withMessages(['extra' => 'O valor não pode ser negativo.']);
+        }
+
+        $due = $booking->rentDue();
+
+        if (($due > 0 || $extra > 0) && ! $method) {
+            throw ValidationException::withMessages(['method' => 'Escolha como pagou.']);
+        }
+
+        // O que faltava do aluguer e o extra (atraso, combustível, danos…) ficam apontados.
+        if ($due > 0) {
+            $this->receive($booking, $method, $due, 'rent');
+        }
+
+        if ($extra > 0) {
+            $this->receive($booking, $method, $extra, 'extra', $extraNote);
         }
 
         $values = [
             'status' => BookingStatus::Completed,
             'arrived_at' => $booking->arrived_at ?? $booking->starts_at,
             'late_minutes' => $booking->late_minutes ?? 0,
-            'paid_at' => now(),
-            'payment_method' => $method,
-            'amount_paid' => $amount,
         ];
 
-        $leftOn = max(today()->toDateString(), $booking->stay_from->addDay()->toDateString());
+        // Saiu antes do previsto: o resto fica livre (o que já pagou não muda).
+        if ($booking->rentPeriod() === 'hour') {
+            if (now()->lt($booking->ends_at)) {
+                $values += ['ends_at' => now()->second(0), 'occupied_until' => now()->second(0)->addMinutes((int) $booking->business->prep_minutes)];
+            }
+        } else {
+            $leftOn = max(today()->toDateString(), $booking->stay_from->addDay()->toDateString());
 
-        if ($leftOn < $booking->stay_to->toDateString()) {
-            $values += ['stay_to' => $leftOn, 'ends_at' => now()->second(0), 'occupied_until' => now()->second(0)];
+            if ($leftOn < $booking->stay_to->toDateString()) {
+                $values += ['stay_to' => $leftOn, 'ends_at' => now()->second(0), 'occupied_until' => now()->second(0)];
+            }
         }
 
         $booking->update($values);
+
+        return $booking;
+    }
+
+    /**
+     * Apontar um pagamento recebido no local (modelo Quarto). O valor total recebido
+     * fica também em amount_paid, para os relatórios de sempre.
+     */
+    public function receive(Booking $booking, PaymentMethod $method, float $amount, string $kind = 'rent', ?string $note = null): Booking
+    {
+        if (! $booking->isStay() || ! in_array($kind, ['rent', 'extension', 'extra'], true)) {
+            abort(404);
+        }
+
+        if ($amount <= 0) {
+            throw ValidationException::withMessages(['amount' => 'Indique o valor recebido.']);
+        }
+
+        $booking->payments()->create(['kind' => $kind, 'amount' => $amount, 'method' => $method, 'note' => $note ? mb_substr($note, 0, 100) : null]);
+        $booking->update([
+            'paid_at' => now(),
+            'payment_method' => $method,
+            'amount_paid' => (float) $booking->payments()->sum('amount'),
+        ]);
+        $booking->unsetRelation('payments');
+
+        return $booking;
+    }
+
+    /**
+     * Prolongar: mais $qty horas, noites/dias ou meses na mesma unidade, se estiver livre
+     * logo a seguir. O preço do período novo junta-se ao total; paga-se por inteiro
+     * (apontado aqui se $method vier).
+     */
+    public function extend(Booking $booking, int $qty, ?PaymentMethod $method = null, float $amount = 0): Booking
+    {
+        $this->ensureStatus($booking, BookingStatus::Confirmed, 'Só se podem prolongar reservas confirmadas.');
+
+        if (! $booking->isStay() || $qty < 1) {
+            throw ValidationException::withMessages(['extQty' => 'Indique quanto quer prolongar.']);
+        }
+
+        DB::transaction(function () use ($booking, $qty) {
+            $business = Business::query()->lockForUpdate()->findOrFail($booking->business_id);
+            $availability = new StayAvailability($business);
+            $quote = $availability->extension($booking, $qty);
+            $free = $availability->freeUnitsAny($quote, ignoreBookingId: $booking->id);
+
+            if (! $free->contains('id', $booking->unit_id)) {
+                throw ValidationException::withMessages(['extQty' => ($booking->unit?->name ?? 'A unidade').' não está livre a seguir. Mude primeiro de unidade ou prolongue menos.']);
+            }
+
+            $price = (float) ($booking->unitType?->priceFor($booking->rentPeriod()) ?? 0) * $qty;
+
+            $booking->update([
+                'stay_to' => $booking->rentPeriod() === 'hour' ? $booking->stay_to : $quote['to'],
+                'ends_at' => $quote['endsAt'],
+                'occupied_until' => $quote['occupiedUntil'],
+                'nights' => (int) $booking->nights + $qty,
+                'total_price' => (float) $booking->total_price + $price,
+            ]);
+        });
+
+        if ($method && $amount > 0) {
+            $this->receive($booking, $method, $amount, 'extension');
+        }
 
         return $booking;
     }
