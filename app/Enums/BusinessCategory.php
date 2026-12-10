@@ -381,6 +381,20 @@ enum BusinessCategory: string
         };
     }
 
+    /**
+     * Modelo Quarto: os períodos que já vêm ligados ao criar o negócio (o dono muda depois).
+     *
+     * @return array{rent_hours: bool, rent_days: bool, rent_months: bool}
+     */
+    public function defaultRentPeriods(): array
+    {
+        return match ($this) {
+            self::Apartment => ['rent_hours' => false, 'rent_days' => true, 'rent_months' => true],
+            self::EventHall => ['rent_hours' => true, 'rent_days' => true, 'rent_months' => false],
+            default => ['rent_hours' => false, 'rent_days' => true, 'rent_months' => false],
+        };
+    }
+
     /** "Menu" para quem serve comida; "Catálogo" para os outros. */
     public function catalogLabel(): string
     {

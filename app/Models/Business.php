@@ -25,7 +25,7 @@ class Business extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'checkin_time', 'checkout_time', 'min_nights', 'stay_cancel_days', 'address', 'description', 'notice', 'logo_path', 'cover_path',
+        'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'checkin_time', 'checkout_time', 'min_nights', 'stay_cancel_days', 'rent_hours', 'rent_days', 'rent_months', 'min_hours', 'prep_minutes', 'address', 'description', 'notice', 'logo_path', 'cover_path',
         'category', 'category_other', 'municipality', 'neighborhood', 'landmark', 'latitude', 'longitude',
         'home_zones', 'home_fee', 'home_travel_minutes',
         'buffer_minutes', 'min_notice_minutes', 'max_days_ahead',
@@ -58,6 +58,11 @@ class Business extends Model
             'accepts_reservations' => 'boolean',
             'min_nights' => 'integer',
             'stay_cancel_days' => 'integer',
+            'rent_hours' => 'boolean',
+            'rent_days' => 'boolean',
+            'rent_months' => 'boolean',
+            'min_hours' => 'integer',
+            'prep_minutes' => 'integer',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -67,6 +72,13 @@ class Business extends Model
 
     protected static function booted(): void
     {
+        // Modelo Quarto: os períodos de aluguer começam com os sugeridos para a categoria.
+        static::creating(function (Business $business) {
+            if ($business->category && ! $business->isDirty(['rent_hours', 'rent_days', 'rent_months'])) {
+                $business->fill($business->category->defaultRentPeriods());
+            }
+        });
+
         // Todo o negócio começa com um funcionário (com o nome do dono), para poder receber marcações.
         static::created(function (Business $business) {
             $business->staffMembers()->create(['name' => $business->owner?->name ?: $business->name]);
@@ -179,7 +191,32 @@ class Business extends Model
     /** Quarto com o interruptor "Aceitar reservas online" ligado. */
     public function takesStays(): bool
     {
-        return $this->usesStays() && $this->accepts_reservations;
+        // Por agora o cliente só reserva por dias/noites; horas e meses chegam na Fase D, parte 2.
+        return $this->usesStays() && $this->accepts_reservations && $this->rent_days !== false;
+    }
+
+    /**
+     * Os períodos de aluguer ligados pelo dono, por ordem: hour, day, month.
+     *
+     * @return list<string>
+     */
+    public function rentPeriods(): array
+    {
+        return array_keys(array_filter([
+            'hour' => (bool) $this->rent_hours,
+            'day' => $this->rent_days !== false,
+            'month' => (bool) $this->rent_months,
+        ]));
+    }
+
+    /** "hora", "noite"/"dia" ou "mês", para "Preço por …". */
+    public function periodWord(string $period): string
+    {
+        return match ($period) {
+            'hour' => 'hora',
+            'month' => 'mês',
+            default => $this->stayWords()['per'],
+        };
     }
 
     /** Rent-a-car e salões cobram por dia (o último dia conta); os outros por noite. */

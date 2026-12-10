@@ -41,7 +41,7 @@ class CreateStay
             throw ValidationException::withMessages(['rules' => 'Tem de aceitar as regras do negócio para reservar.']);
         }
 
-        $type = $business->unitTypes()->active()->find($typeId);
+        $type = $business->unitTypes()->active()->whereNotNull('price')->find($typeId);
 
         if (! $type) {
             throw ValidationException::withMessages(['unitType' => 'Escolha um tipo.']);

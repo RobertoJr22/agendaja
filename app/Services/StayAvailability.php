@@ -113,7 +113,7 @@ class StayAvailability
      */
     public function options(CarbonImmutable $from, CarbonImmutable $to, int $nights, int $guests): Collection
     {
-        return $this->business->unitTypes()->active()->where('max_guests', '>=', $guests)->get()
+        return $this->business->unitTypes()->active()->whereNotNull('price')->where('max_guests', '>=', $guests)->get()
             ->map(fn (UnitType $type) => [
                 'type' => $type,
                 'free' => $this->freeUnits($type, $from, $to)->count(),

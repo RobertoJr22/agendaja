@@ -26,6 +26,11 @@ new class extends Component {
     public string $checkout_time = '12:00';
     public int|string $min_nights = 1;
     public int|string $stay_cancel_days = 1;
+    public bool $rent_hours = false;
+    public bool $rent_days = true;
+    public bool $rent_months = false;
+    public int|string $min_hours = 1;
+    public int|string $prep_minutes = 0;
     public bool $savedRules = false;
 
     // Tipo
@@ -33,6 +38,8 @@ new class extends Component {
     public string $type_name = '';
     public string $type_description = '';
     public int|string $type_price = '';
+    public int|string $type_price_hour = '';
+    public int|string $type_price_month = '';
     public int|string $type_max_guests = 2;
     public array $type_amenities = [];
     public int|string $type_count = 1;
@@ -63,6 +70,11 @@ new class extends Component {
         $this->checkout_time = substr((string) $b->checkout_time, 0, 5) ?: '12:00';
         $this->min_nights = $b->min_nights ?? 1;
         $this->stay_cancel_days = $b->stay_cancel_days ?? 1;
+        $this->rent_hours = (bool) $b->rent_hours;
+        $this->rent_days = $b->rent_days !== false;
+        $this->rent_months = (bool) $b->rent_months;
+        $this->min_hours = $b->min_hours ?? 1;
+        $this->prep_minutes = $b->prep_minutes ?? 0;
     }
 
     #[Computed]
@@ -93,12 +105,25 @@ new class extends Component {
             'checkout_time' => ['required', 'date_format:H:i'],
             'min_nights' => ['required', 'integer', 'min:1', 'max:60'],
             'stay_cancel_days' => ['required', 'integer', 'min:0', 'max:60'],
+            'rent_hours' => ['boolean'],
+            'rent_days' => ['boolean'],
+            'rent_months' => ['boolean'],
+            'min_hours' => ['required', 'integer', 'min:1', 'max:24'],
+            'prep_minutes' => ['required', 'integer', 'min:0', 'max:240'],
         ], [], [
             'checkin_time' => 'hora de entrada', 'checkout_time' => 'hora de saída',
             'min_nights' => 'estadia mínima', 'stay_cancel_days' => 'prazo para cancelar',
+            'min_hours' => 'mínimo de horas', 'prep_minutes' => 'tempo de preparação',
         ]);
 
+        if (! $data['rent_hours'] && ! $data['rent_days'] && ! $data['rent_months']) {
+            $this->addError('rent_days', 'Escolha pelo menos uma forma de alugar.');
+
+            return;
+        }
+
         $this->business->update($data);
+        unset($this->business);
         $this->savedRules = true;
     }
 
@@ -124,7 +149,9 @@ new class extends Component {
         $this->typeId = $type->id;
         $this->type_name = $type->name;
         $this->type_description = (string) $type->description;
-        $this->type_price = (int) $type->price;
+        $this->type_price = $type->price === null ? '' : (int) $type->price;
+        $this->type_price_hour = $type->price_hour === null ? '' : (int) $type->price_hour;
+        $this->type_price_month = $type->price_month === null ? '' : (int) $type->price_month;
         $this->type_max_guests = $type->max_guests;
         $this->type_amenities = $type->amenities ?? [];
         $this->type_is_active = $type->is_active;
@@ -158,7 +185,9 @@ new class extends Component {
         $data = $this->validate([
             'type_name' => ['required', 'string', 'max:60'],
             'type_description' => ['nullable', 'string', 'max:500'],
-            'type_price' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'type_price' => [$this->business->rent_days !== false ? 'required' : 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'type_price_hour' => [$this->business->rent_hours ? 'required' : 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'type_price_month' => [$this->business->rent_months ? 'required' : 'nullable', 'numeric', 'min:0', 'max:1000000000'],
             'type_max_guests' => ['required', 'integer', 'min:1', 'max:500'],
             'type_amenities' => ['array'],
             'type_amenities.*' => [Rule::in($options)],
@@ -167,7 +196,8 @@ new class extends Component {
             'newPhotos' => ['array', 'max:'.UnitType::MAX_PHOTOS],
             'newPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ], [], [
-            'type_name' => 'nome', 'type_description' => 'descrição', 'type_price' => 'preço',
+            'type_name' => 'nome', 'type_description' => 'descrição', 'type_price' => 'preço por '.$this->business->periodWord('day'),
+            'type_price_hour' => 'preço por hora', 'type_price_month' => 'preço por mês',
             'type_max_guests' => 'pessoas', 'type_count' => 'quantas', 'newPhotos.*' => 'foto',
         ]);
 
@@ -197,7 +227,10 @@ new class extends Component {
         $values = [
             'name' => $data['type_name'],
             'description' => $data['type_description'] ?: null,
-            'price' => $data['type_price'],
+            // Um período desligado guarda o preço que tinha (volta se o dono o ligar outra vez).
+            'price' => $data['type_price'] === '' || $data['type_price'] === null ? $type?->price : $data['type_price'],
+            'price_hour' => $data['type_price_hour'] === '' || $data['type_price_hour'] === null ? $type?->price_hour : $data['type_price_hour'],
+            'price_month' => $data['type_price_month'] === '' || $data['type_price_month'] === null ? $type?->price_month : $data['type_price_month'],
             'max_guests' => $data['type_max_guests'],
             'amenities' => array_values(array_intersect($options, $data['type_amenities'])) ?: null,
             'photos' => $photos ?: null,
@@ -407,7 +440,7 @@ new class extends Component {
 
     private function resetTypeForm(): void
     {
-        $this->reset(['typeId', 'type_name', 'type_description', 'type_price', 'type_max_guests', 'type_amenities', 'type_count', 'type_is_active', 'newPhotos', 'keptPhotos']);
+        $this->reset(['typeId', 'type_name', 'type_description', 'type_price', 'type_price_hour', 'type_price_month', 'type_max_guests', 'type_amenities', 'type_count', 'type_is_active', 'newPhotos', 'keptPhotos']);
         $this->resetValidation();
     }
 
@@ -469,9 +502,16 @@ new class extends Component {
                                     <flux:badge size="sm" color="zinc">Escondido</flux:badge>
                                 @endunless
                             </div>
-                            <p class="text-sm">
-                                <strong class="text-brand-700 dark:text-brand-300">{{ format_kz($type->price) }}</strong>
-                                <span class="text-zinc-500">por {{ $w['per'] }} · {{ $type->guestsLabel() }}</span>
+                            <p class="flex flex-wrap items-center gap-x-1.5 text-sm">
+                                @foreach ($this->business->rentPeriods() as $period)
+                                    @if (($price = $type->priceFor($period)) !== null)
+                                        <span><strong class="text-brand-700 dark:text-brand-300">{{ format_kz($price) }}</strong><span class="text-zinc-500">/{{ $this->business->periodWord($period) }}</span></span>
+                                    @else
+                                        <span class="text-xs font-semibold text-amber-600">Falta o preço por {{ $this->business->periodWord($period) }}</span>
+                                    @endif
+                                    <span class="text-zinc-300 dark:text-zinc-600">·</span>
+                                @endforeach
+                                <span class="text-zinc-500">{{ $type->guestsLabel() }}</span>
                             </p>
                             @if ($type->amenities)
                                 <p class="mt-1 truncate text-xs text-zinc-500">{{ implode(' · ', $type->amenities) }}</p>
@@ -527,10 +567,39 @@ new class extends Component {
             <flux:heading>Regras das reservas</flux:heading>
             <flux:text class="mt-1">O cliente paga no local. Faltas e bloqueio seguem as regras de Negócio.</flux:text>
         </div>
+
+        <div class="space-y-3">
+            <flux:label>Como aluga</flux:label>
+            <flux:text class="text-sm">Ligue as formas que quer. Em cada tipo põe o preço de cada uma.</flux:text>
+
+            <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                <flux:switch wire:model.live="rent_hours" label="Por hora" description="Para umas horas, dentro do horário do negócio." align="left" />
+                @if ($rent_hours)
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <flux:input wire:model="min_hours" type="number" min="1" max="24" label="Mínimo de horas" />
+                        <flux:input wire:model="prep_minutes" type="number" min="0" max="240" step="15" label="Tempo de preparação (min)" :description:trailing="'Entre dois clientes, para '.($w['unit'] === 'viatura' ? 'limpar e abastecer' : 'arrumar').'. 0 = nenhum.'" />
+                    </div>
+                @endif
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                <flux:switch wire:model.live="rent_days" :label="'Por '.$w['per']" :description="$this->business->chargesPerDay() ? 'Dias inteiros: o último dia conta.' : 'Da entrada num dia à saída noutro.'" align="left" />
+                @if ($rent_days)
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <flux:input wire:model="checkin_time" type="time" :label="$w['inTime']" />
+                        <flux:input wire:model="checkout_time" type="time" :label="$w['outTime']" />
+                        <flux:input wire:model="min_nights" type="number" min="1" max="60" :label="'Mínimo de '.$w['pers']" />
+                    </div>
+                @endif
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                <flux:switch wire:model.live="rent_months" label="Por mês" description="De 1 a 6 meses, renovável. Para mais tempo, o cliente fala consigo." align="left" />
+            </div>
+            <flux:error name="rent_days" />
+        </div>
+
         <div class="grid gap-4 sm:grid-cols-2">
-            <flux:input wire:model="checkin_time" type="time" :label="$w['inTime']" />
-            <flux:input wire:model="checkout_time" type="time" :label="$w['outTime']" />
-            <flux:input wire:model="min_nights" type="number" min="1" max="60" :label="'Mínimo de '.$w['pers']" />
             <flux:input wire:model="stay_cancel_days" type="number" min="0" max="60" label="Cancelar online até (dias antes)" description:trailing="0 = até ao próprio dia." />
         </div>
         <div class="flex items-center gap-3">
@@ -549,7 +618,15 @@ new class extends Component {
             <flux:input wire:model="type_name" label="Nome" :placeholder="$w['unit'] === 'viatura' ? 'Ex.: Toyota Hilux' : ($w['unit'] === 'espaço' ? 'Ex.: Salão principal' : 'Ex.: Quarto duplo, Suite')" required />
             <flux:textarea wire:model="type_description" label="Descrição" rows="2" placeholder="Opcional." />
             <div class="grid grid-cols-2 gap-4">
-                <flux:input wire:model="type_price" type="number" min="0" step="500" :label="'Preço por '.$w['per'].' (Kz)'" required />
+                @if ($this->business->rent_hours)
+                    <flux:input wire:model="type_price_hour" type="number" min="0" step="500" label="Preço por hora (Kz)" required />
+                @endif
+                @if ($this->business->rent_days !== false)
+                    <flux:input wire:model="type_price" type="number" min="0" step="500" :label="'Preço por '.$w['per'].' (Kz)'" required />
+                @endif
+                @if ($this->business->rent_months)
+                    <flux:input wire:model="type_price_month" type="number" min="0" step="1000" label="Preço por mês (Kz)" required />
+                @endif
                 <flux:input wire:model="type_max_guests" type="number" min="1" :label="$w['unit'] === 'viatura' ? 'Lugares' : 'Até quantas pessoas'" required />
             </div>
 

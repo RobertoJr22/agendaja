@@ -17,7 +17,10 @@ class UnitType extends Model
     /** Máximo de fotos por tipo. */
     public const MAX_PHOTOS = 4;
 
-    protected $fillable = ['name', 'description', 'amenities', 'photos', 'max_guests', 'price', 'is_active', 'position'];
+    protected $fillable = ['name', 'description', 'amenities', 'photos', 'max_guests', 'price', 'price_hour', 'price_month', 'is_active', 'position'];
+
+    /** Coluna do preço de cada período. */
+    public const PRICE_COLUMNS = ['hour' => 'price_hour', 'day' => 'price', 'month' => 'price_month'];
 
     protected function casts(): array
     {
@@ -26,6 +29,8 @@ class UnitType extends Model
             'photos' => 'array',
             'max_guests' => 'integer',
             'price' => 'decimal:2',
+            'price_hour' => 'decimal:2',
+            'price_month' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
@@ -54,6 +59,14 @@ class UnitType extends Model
     public function photoUrls(): array
     {
         return array_map(fn (string $path) => Storage::disk('public')->url($path), $this->photos ?? []);
+    }
+
+    /** Preço deste tipo num período (hour, day, month); null = não aluga assim. */
+    public function priceFor(string $period): ?float
+    {
+        $value = $this->{self::PRICE_COLUMNS[$period]};
+
+        return $value === null ? null : (float) $value;
     }
 
     public function guestsLabel(): string
