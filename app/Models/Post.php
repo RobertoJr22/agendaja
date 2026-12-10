@@ -31,7 +31,7 @@ class Post extends Model
 
     protected function casts(): array
     {
-        return ['hidden_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer'];
+        return ['hidden_at' => 'datetime', 'moderated_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer'];
     }
 
     protected static function booted(): void

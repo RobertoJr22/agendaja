@@ -94,6 +94,7 @@ class PublishPost
 
         $post->reports()->create(['user_id' => $user->id, 'reason' => $reason]);
         $post->increment('reports_count');
+        $post->forceFill(['moderated_at' => null])->save(); // volta à fila de moderação
 
         if ($post->reports_count >= Post::REPORTS_TO_HIDE && ! $post->hidden_at) {
             $post->forceFill(['hidden_at' => now()])->save();

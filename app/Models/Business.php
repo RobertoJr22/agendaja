@@ -69,6 +69,7 @@ class Business extends Model
             'weekly_summary' => 'boolean',
             'auto_deals' => 'boolean',
             'queue_open' => 'boolean',
+            'suspended_at' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -358,7 +359,7 @@ class Business extends Model
      */
     public function scopeListed(Builder $query): void
     {
-        $query->whereNotNull('category')->whereNotNull('municipality')
+        $query->whereNull('suspended_at')->whereNotNull('category')->whereNotNull('municipality')
             ->where(fn (Builder $q) => $q->whereIn('mode', [BusinessMode::Contact, BusinessMode::Table, BusinessMode::Stay])
                 ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)));
     }
@@ -564,7 +565,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

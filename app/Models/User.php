@@ -60,6 +60,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'account_type' => AccountType::class,
+            'is_admin' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 

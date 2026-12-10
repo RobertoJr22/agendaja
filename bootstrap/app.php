@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountType;
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureBusinessIsSetUp;
 use App\Http\Middleware\EnsureBusinessMode;
+use App\Http\Middleware\LogoutBlockedUsers;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,7 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'business' => EnsureBusinessIsSetUp::class,
             'account' => EnsureAccountType::class,
             'mode' => EnsureBusinessMode::class,
+            'admin' => EnsureAdmin::class,
         ]);
+        $middleware->web(append: [LogoutBlockedUsers::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

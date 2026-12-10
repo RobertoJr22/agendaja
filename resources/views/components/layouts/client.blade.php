@@ -22,6 +22,9 @@
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
                         <flux:menu.item :href="route('client.favorites')" icon="heart" wire:navigate>Favoritos</flux:menu.item>
                         <flux:menu.item :href="route('client.profile')" icon="user-circle" wire:navigate>Perfil</flux:menu.item>
+                        @if (auth()->user()->is_admin)
+                            <flux:menu.item :href="route('admin.index')" icon="shield-check" wire:navigate>Administração</flux:menu.item>
+                        @endif
                         <flux:menu.separator />
                         <form method="POST" action="{{ route('logout') }}" class="w-full">
                             @csrf

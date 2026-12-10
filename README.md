@@ -45,6 +45,7 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - **Notas de voz** nas mensagens da marcação: o cliente e o dono gravam até 60 s no browser (botão do microfone). O ficheiro fica privado (`storage/app/private/voice`) e só se ouve pelo link assinado da página; o email/SMS diz «🎤 Nota de voz».
 - **Selos** (`App\Support\Badges`, cache de 1 h): «Nº 1/2/3 em <município>» (os 3 mais bem avaliados do mesmo tipo, mín. 5 avaliações e média 4,5), «Responde rápido» (resposta mediana < 1 h), «Muito procurado» (20 marcações em 30 dias), «Clientes voltam» (40% voltam, mín. 10 clientes) e «Novo» (30 dias). Aparecem na página do negócio, no Explorar e nos Trabalhos; o painel do dono mostra como ganhar os que faltam.
 - **Início:** quem tem sessão vai de `/` para o feed «Trabalhos»; a página de apresentação é só para visitantes.
+- **Painel de administração** (`/admin`, só para contas com `is_admin`; dar acesso: `php artisan app:admin email@exemplo.ao`, tirar com `--remove`). Resumo (contas, negócios, marcações, faturado, faltas, avaliações, envolvimento, gráfico de 14 dias), Negócios (procurar, suspender com motivo que o dono vê, reativar), Utilizadores (procurar, bloquear: a conta sai e não volta a entrar), Moderação (publicações denunciadas: manter ou apagar; avaliações ofensivas; terminar novidades), Marcações e reclamações (só consulta, para apoio) e Registo (tudo o que os administradores fazem). Para quem não é administrador, `/admin` dá 404.
 
 **Para o dono:**
 

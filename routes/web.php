@@ -64,6 +64,16 @@ Route::middleware(['auth'])->group(function () {
         })->name('business.qr');
     });
 
+    // Administração da plataforma (users.is_admin; dado por `php artisan app:admin email`)
+    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
+        Volt::route('/', 'admin.index')->name('index');
+        Volt::route('negocios', 'admin.businesses')->name('businesses');
+        Volt::route('utilizadores', 'admin.users')->name('users');
+        Volt::route('moderacao', 'admin.moderation')->name('moderation');
+        Volt::route('marcacoes', 'admin.bookings')->name('bookings');
+        Volt::route('registo', 'admin.log')->name('log');
+    });
+
     // Definições da conta Empresa (o cliente tem o seu perfil em /conta/perfil)
     Route::middleware('account:business')->group(function () {
         Route::redirect('settings', 'settings/profile');

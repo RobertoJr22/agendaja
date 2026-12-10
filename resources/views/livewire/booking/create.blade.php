@@ -83,6 +83,9 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function mount(Business $business): void
     {
+        // Negócio suspenso pelo administrador: a página não existe para o público.
+        abort_if($business->suspended_at && auth()->id() !== $business->user_id && ! auth()->user()?->is_admin, 404);
+
         $this->business = $business;
         $this->fillFromAccount();
         $this->addressId = auth()->user()?->isClient() ? auth()->user()->addresses()->value('id') : null;
