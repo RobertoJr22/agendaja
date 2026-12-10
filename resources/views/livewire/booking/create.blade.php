@@ -85,6 +85,11 @@ new #[Layout('components.layouts.public')] class extends Component {
         $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
         $this->syncPlace();
 
+        // «Quero este» no feed de trabalhos: o profissional que o fez (?com=3), se fizer esses serviços.
+        if ($this->selected !== [] && ($with = (int) request('com')) && $this->staffOptions->contains('id', $with)) {
+            $this->staffId = $with;
+        }
+
         if ($this->staying) {
             $this->stayIn = today()->toDateString();
             $this->stayOut = $this->defaultOut($this->stayIn);
@@ -1085,6 +1090,10 @@ new #[Layout('components.layouts.public')] class extends Component {
                     <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $business->description }}</p>
                 @endif
                 <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
+                    @php($headRating = $business->rating())
+                    @if ($headRating['count'] > 0)
+                        <span class="inline-flex items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-300"><flux:icon.star variant="micro" class="text-amber-400" /> {{ number_format($headRating['avg'], 1, ',', '') }} <span class="font-normal text-zinc-500">({{ $headRating['count'] }})</span></span>
+                    @endif
                     @if ($business->categoryLabel())
                         <span class="inline-flex items-center gap-1"><flux:icon :name="$business->category->icon()" variant="micro" /> {{ $business->categoryLabel() }}</span>
                     @endif

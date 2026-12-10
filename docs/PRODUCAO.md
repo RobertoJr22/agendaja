@@ -109,7 +109,7 @@ Os emails que falham as 3 tentativas ficam em `failed_jobs`. Para os ver e reenv
 
 ## 4. Agendador (lembretes)
 
-Os lembretes (véspera e umas horas antes) saem de 10 em 10 minutos, entre as 06:00 e as 21:00.
+Os lembretes (véspera e umas horas antes) saem de 10 em 10 minutos, entre as 06:00 e as 21:00. Os pedidos de avaliação saem de hora a hora (09:00–20:00), os lembretes para voltar às 10:00 e o resumo semanal do dono à segunda às 08:00 (`routes/console.php`).
 
 ```cron
 * * * * * cd /var/www/agendaja && php artisan schedule:run >> /dev/null 2>&1

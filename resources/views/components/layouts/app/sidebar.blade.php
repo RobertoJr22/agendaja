@@ -1,5 +1,6 @@
 @php($business = auth()->user()->business)
 @php($openComplaints = $business?->complaints()->open()->count() ?: null)
+@php($newReviews = $business && ! $business->isContactOnly() ? ($business->reviews()->whereNull('reply')->where('created_at', '>=', now()->subDays(14))->count() ?: null) : null)
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -42,6 +43,12 @@
                         <flux:navlist.item icon="user-group" :href="route('team.index')" :current="request()->routeIs('team.*')" wire:navigate>Equipa</flux:navlist.item>
                         <flux:navlist.item icon="users" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>Clientes</flux:navlist.item>
                         <flux:navlist.item icon="chat-bubble-left-ellipsis" :href="route('complaints.index')" :current="request()->routeIs('complaints.*')" :badge="$openComplaints" badge:color="amber" wire:navigate>Reclamações</flux:navlist.item>
+                    @endif
+                    @if ($business)
+                        <flux:navlist.item icon="photo" :href="route('posts.index')" :current="request()->routeIs('posts.*')" wire:navigate>Trabalhos</flux:navlist.item>
+                    @endif
+                    @if ($business && ! $business->isContactOnly())
+                        <flux:navlist.item icon="star" :href="route('reviews.index')" :current="request()->routeIs('reviews.*')" :badge="$newReviews" wire:navigate>Avaliações</flux:navlist.item>
                     @endif
                     <flux:navlist.item icon="clock" :href="route('schedule.index')" :current="request()->routeIs('schedule.*')" wire:navigate>Horários</flux:navlist.item>
                     <flux:navlist.item icon="building-storefront" :href="route('business.settings')" :current="request()->routeIs('business.settings')" wire:navigate>Negócio</flux:navlist.item>

@@ -1,32 +1,47 @@
 @php
-    $demo = \App\Models\Business::where('slug', 'demo')->exists();
+    $demos = \App\Models\Business::whereIn('slug', ['demo', 'demo-restaurante', 'demo-residencial', 'demo-rentacar', 'demo-farmacia'])->pluck('slug')->all();
+    $demo = in_array('demo', $demos, true);
+
+    // Os quatro modelos (docs/PLANO-NEGOCIOS.md), cada um com um exemplo para experimentar.
+    $kinds = [
+        ['icon' => 'scissors', 'title' => 'Serviços com hora marcada', 'who' => 'Barbearias, salões, clínicas, oficinas, explicações',
+            'text' => 'O cliente escolhe o serviço, o profissional e a hora livre.', 'demo' => 'demo'],
+        ['icon' => 'cake', 'title' => 'Reservas de mesa e espaço', 'who' => 'Restaurantes, lounges, campos de padel, salas',
+            'text' => 'O cliente diz quantas pessoas são e a hora. Você vê as mesas ocupadas.', 'demo' => 'demo-restaurante'],
+        ['icon' => 'key', 'title' => 'Quartos, casas e viaturas', 'who' => 'Residenciais, hotéis, apartamentos, rent-a-car, salões de festas',
+            'text' => 'Aluga-se por horas, dias ou meses. Nunca duas reservas para o mesmo quarto ou carro.', 'demo' => in_array('demo-rentacar', $demos, true) ? 'demo-rentacar' : 'demo-residencial'],
+        ['icon' => 'building-storefront', 'title' => 'Montra com contacto', 'who' => 'Farmácias, lojas, cafés, roulotes',
+            'text' => 'Uma página com fotos, horário, menu ou produtos e o botão de WhatsApp.', 'demo' => 'demo-farmacia'],
+    ];
 
     $features = [
         ['icon' => 'link', 'title' => 'Um link só seu', 'text' => 'Partilhe o link do seu negócio no WhatsApp, Instagram ou no balcão. O cliente marca sozinho, sem criar conta.'],
-        ['icon' => 'clock', 'title' => 'Horários sem conflitos', 'text' => 'Cada serviço tem a sua duração. O sistema só mostra horas livres, respeita pausas, folgas e o intervalo entre clientes.'],
+        ['icon' => 'clock', 'title' => 'Sem marcações em duplicado', 'text' => 'O cliente só vê o que está livre: horas, mesas, quartos ou viaturas. Respeita o horário, as folgas e o tempo entre clientes.'],
         ['icon' => 'shield-check', 'title' => 'Regras claras', 'text' => 'Tolerância de atraso, multa opcional e prazo de cancelamento. O cliente vê e aceita tudo antes de confirmar.'],
-        ['icon' => 'user-minus', 'title' => 'Menos faltas', 'text' => 'Lembrete por email na véspera. Quem falta muitas vezes deixa de poder marcar online até o dono desbloquear.'],
+        ['icon' => 'user-minus', 'title' => 'Menos faltas', 'text' => 'Lembrete na véspera por SMS, WhatsApp ou email. Quem falta muitas vezes deixa de poder marcar online até o dono desbloquear.'],
+        ['icon' => 'star', 'title' => 'Avaliações reais', 'text' => 'Só quem foi atendido pode avaliar. As estrelas aparecem na sua página e no Explorar, e ajudam novos clientes a escolher.'],
+        ['icon' => 'gift', 'title' => 'Clientes que voltam', 'text' => 'Cartão de fidelidade opcional e um lembrete para voltar a marcar quando chega a altura.'],
         ['icon' => 'chat-bubble-left-right', 'title' => 'Avisos rápidos', 'text' => '"Vou atrasar 10 minutos" com um toque. Dono e cliente trocam mensagens curtas ligadas à marcação.'],
-        ['icon' => 'banknotes', 'title' => 'Pagamento no local', 'text' => 'Paga-se em mãos depois do atendimento. O dono regista dinheiro, TPA ou transferência e vê o que faturou.'],
+        ['icon' => 'banknotes', 'title' => 'Pagamento no local', 'text' => 'Paga-se em mãos, como sempre. Você aponta dinheiro, TPA ou transferência e recebe um resumo da semana.'],
     ];
 
     $steps = [
-        ['title' => 'Crie o seu negócio', 'text' => 'Nome, link, serviços com preço e duração, e o horário da semana. Leva 5 minutos.'],
-        ['title' => 'Partilhe o link', 'text' => 'O cliente escolhe o serviço, o dia e a hora livre, aceita as regras e recebe um código.'],
-        ['title' => 'Atenda e registe', 'text' => 'Marque a chegada, conclua com o pagamento e acompanhe o dia num só ecrã.'],
+        ['title' => 'Crie o seu negócio', 'text' => 'Nome, fotos, horário e o que oferece: serviços, mesas, quartos ou viaturas. Leva 5 minutos.'],
+        ['title' => 'Partilhe o link', 'text' => 'No WhatsApp, no Instagram ou com o cartaz QR no balcão. O cliente marca sozinho e recebe um código.'],
+        ['title' => 'Atenda e registe', 'text' => 'Marque a chegada e o pagamento, e acompanhe o dia num só ecrã.'],
     ];
 
     $problems = [
-        ['O telefone não para', 'Atender chamadas e responder mensagens a meio de um corte atrasa toda a gente.'],
-        ['Dois clientes, a mesma hora', 'Marcações no caderno e no WhatsApp acabam em conflitos e clientes à espera.'],
-        ['Faltas sem aviso', 'Cada falta é uma hora vazia que podia ter sido de outro cliente.'],
+        ['O telefone não para', 'Atender chamadas e responder mensagens a meio do trabalho atrasa toda a gente.'],
+        ['Duas reservas, o mesmo lugar', 'O caderno e o WhatsApp acabam em duas pessoas para a mesma hora, mesa, quarto ou carro.'],
+        ['Faltas sem aviso', 'Cada falta é uma hora, uma mesa ou um quarto vazio que podia ter sido de outro cliente.'],
     ];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
     <head>
-        @include('partials.head', ['title' => 'Marcações online para pequenos negócios'])
-        <meta name="description" content="AgendaJá: marcações online para barbearias, salões e clínicas em Angola. Sem chamadas, sem conflitos de horário, menos faltas." />
+        @include('partials.head', ['title' => 'Marcações e reservas online para negócios em Angola'])
+        <meta name="description" content="AgendaJá: marcações e reservas online para barbearias, clínicas, restaurantes, residenciais, rent-a-car e lojas em Angola. Sem chamadas, sem reservas em duplicado, menos faltas." />
     </head>
     <body class="min-h-screen bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100">
         {{-- Cabeçalho --}}
@@ -35,7 +50,9 @@
                 <a href="{{ route('home') }}"><x-app-logo /></a>
 
                 <nav class="ml-6 hidden gap-6 text-sm font-medium text-zinc-600 md:flex dark:text-zinc-400">
+                    <a href="{{ route('feed') }}" class="transition hover:text-brand-600">Trabalhos</a>
                     <a href="{{ route('explore') }}" class="transition hover:text-brand-600">Explorar</a>
+                    <a href="#negocios" class="transition hover:text-brand-600">Para quem é</a>
                     <a href="#funcionalidades" class="transition hover:text-brand-600">Funcionalidades</a>
                     <a href="#como-funciona" class="transition hover:text-brand-600">Como funciona</a>
                     @if ($demo)
@@ -72,8 +89,14 @@
                         </h1>
 
                         <p class="mt-5 max-w-lg text-lg text-zinc-600 dark:text-zinc-400">
-                            Marcações online para barbearias, salões e clínicas. Sem chamadas a meio do trabalho, sem duas pessoas à mesma hora e com menos faltas.
+                            Marcações e reservas online para todo o tipo de negócio: da barbearia ao restaurante, da residencial ao rent-a-car. Sem chamadas a meio do trabalho, sem reservas em duplicado e com menos faltas.
                         </p>
+
+                        <div class="mt-5 flex flex-wrap gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                            @foreach (['Barbearias', 'Salões', 'Clínicas', 'Restaurantes', 'Residenciais', 'Rent-a-car', 'Salões de festas', 'Farmácias'] as $tag)
+                                <span class="rounded-full bg-white px-2.5 py-1 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">{{ $tag }}</span>
+                            @endforeach
+                        </div>
 
                         <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                             <flux:button variant="primary" :href="route('register', ['tipo' => 'business'])" icon-trailing="arrow-right" class="!h-12 !px-6">Começar grátis</flux:button>
@@ -148,6 +171,36 @@
                 </div>
             </section>
 
+            {{-- Para quem é: os quatro modelos --}}
+            <section id="negocios" class="mx-auto max-w-6xl scroll-mt-20 px-4 pt-20 sm:px-6">
+                <div class="max-w-2xl">
+                    <h2 class="text-3xl font-extrabold tracking-tight">Feito à medida do seu negócio</h2>
+                    <p class="mt-3 text-zinc-600 dark:text-zinc-400">Escolhe a categoria e o AgendaJá adapta-se: marcações, mesas, quartos ou só uma montra.</p>
+                </div>
+
+                <div class="mt-10 grid gap-4 sm:grid-cols-2">
+                    @foreach ($kinds as $kind)
+                        <div class="card card-interactive flex flex-col p-6">
+                            <div class="flex items-center gap-3">
+                                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+                                    <flux:icon :name="$kind['icon']" class="size-5" />
+                                </span>
+                                <div>
+                                    <h3 class="font-bold">{{ $kind['title'] }}</h3>
+                                    <div class="text-xs text-zinc-500">{{ $kind['who'] }}</div>
+                                </div>
+                            </div>
+                            <p class="mt-3 flex-1 text-sm text-zinc-600 dark:text-zinc-400">{{ $kind['text'] }}</p>
+                            @if (in_array($kind['demo'], $demos, true))
+                                <a href="{{ url($kind['demo']) }}" class="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                                    Ver um exemplo <flux:icon.arrow-right variant="micro" />
+                                </a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+
             {{-- Funcionalidades --}}
             <section id="funcionalidades" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6">
                 <div class="max-w-2xl">
@@ -193,7 +246,7 @@
                 <div class="relative overflow-hidden rounded-[2rem] bg-brand-600 px-6 py-14 text-center text-white sm:px-12">
                     <div class="pointer-events-none absolute -left-20 -top-20 size-72 rounded-full bg-white/10 blur-2xl"></div>
                     <h2 class="relative text-3xl font-extrabold tracking-tight">Pronto para deixar o caderno?</h2>
-                    <p class="relative mx-auto mt-3 max-w-xl text-brand-50">Crie a conta, configure os serviços e partilhe o link hoje mesmo.</p>
+                    <p class="relative mx-auto mt-3 max-w-xl text-brand-50">Crie a conta, configure o seu negócio e partilhe o link hoje mesmo.</p>
                     <div class="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                         <a href="{{ route('register', ['tipo' => 'business']) }}" class="inline-flex h-12 items-center justify-center rounded-xl bg-white px-6 font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">Criar conta grátis</a>
                         @if ($demo)

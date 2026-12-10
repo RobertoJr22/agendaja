@@ -32,6 +32,7 @@ class Business extends Model
         'cancel_deadline_minutes', 'tolerance_minutes',
         'max_active_bookings_per_phone', 'no_show_block_threshold',
         'late_fee_enabled', 'late_fee_type', 'late_fee_value',
+        'loyalty_visits', 'loyalty_reward', 'rebook_days', 'weekly_summary',
     ];
 
     /** Valores por defeito (iguais aos da base de dados), disponíveis logo após create(). */
@@ -63,6 +64,9 @@ class Business extends Model
             'rent_months' => 'boolean',
             'min_hours' => 'integer',
             'prep_minutes' => 'integer',
+            'loyalty_visits' => 'integer',
+            'rebook_days' => 'integer',
+            'weekly_summary' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -109,6 +113,28 @@ class Business extends Model
     public function eligibleStaff(array $serviceIds = []): Collection
     {
         return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
+    }
+
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Média e número de avaliações: ['avg' => 4.7, 'count' => 12]. Usa reviews_avg_rating/reviews_count
+     * se a consulta já os trouxe (Explorar).
+     */
+    public function rating(): array
+    {
+        $count = (int) ($this->reviews_count ?? $this->reviews()->count());
+        $avg = $this->reviews_avg_rating ?? ($count ? $this->reviews()->avg('rating') : null);
+
+        return ['avg' => $count ? round((float) $avg, 1) : null, 'count' => $count];
     }
 
     public function complaints(): HasMany
@@ -526,7 +552,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

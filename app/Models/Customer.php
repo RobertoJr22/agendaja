@@ -12,7 +12,7 @@ class Customer extends Model
 {
     use HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'phone', 'email', 'no_show_count', 'is_blocked'];
+    protected $fillable = ['name', 'phone', 'email', 'no_show_count', 'is_blocked', 'loyalty_redeemed'];
 
     protected function casts(): array
     {

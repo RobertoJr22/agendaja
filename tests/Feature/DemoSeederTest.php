@@ -32,6 +32,7 @@ class DemoSeederTest extends TestCase
         $this->assertSame(10, $restaurant->spots()->count());
         $this->get('/demo-restaurante')->assertOk()->assertSee('Muamba de galinha')->assertSee('Esplanada')->assertSee('Quantas pessoas?');
         $this->get('/demo-residencial')->assertOk()->assertSee('Quando?')->assertSee('Quantas pessoas?');
+        $this->get('/demo-rentacar')->assertOk()->assertSee('Por horas')->assertSee('Por meses');
         $this->get('/')->assertOk()->assertSee('Ver como o cliente marca');
     }
 }

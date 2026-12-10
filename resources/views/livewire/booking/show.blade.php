@@ -19,7 +19,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     public function mount(string $token): void
     {
         $this->booking = Booking::where('manage_token', $token)
-            ->with(['business.owner', 'customer', 'items', 'staffMember', 'complaint'])
+            ->with(['business.owner', 'customer', 'items', 'staffMember', 'complaint', 'review'])
             ->firstOrFail();
     }
 
@@ -174,6 +174,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     </details>
 
     @include('livewire.booking.partials.customer-messages')
+    @include('livewire.booking.partials.customer-review')
     @include('livewire.booking.partials.customer-complaint')
     @include('livewire.booking.partials.customer-reschedule')
     @include('livewire.booking.partials.customer-actions')

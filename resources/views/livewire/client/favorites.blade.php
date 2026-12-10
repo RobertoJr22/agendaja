@@ -12,6 +12,17 @@ new #[Layout('components.layouts.client'), Title('Favoritos')] class extends Com
         return auth()->user()->favorites()->whereNull('service_id')->with('business')->latest()->get()->pluck('business')->filter();
     }
 
+    /** Trabalhos guardados no feed («As minhas ideias»). */
+    #[Computed]
+    public function ideas()
+    {
+        return \App\Models\Post::query()->visible()
+            ->whereIn('id', auth()->user()->postSaves()->select('post_id'))
+            ->with(['photos', 'business'])
+            ->latest()
+            ->get();
+    }
+
     #[Computed]
     public function services()
     {
@@ -31,9 +42,23 @@ new #[Layout('components.layouts.client'), Title('Favoritos')] class extends Com
 
 <div>
     <h1 class="mb-1 text-2xl font-extrabold tracking-tight">Favoritos</h1>
-    <p class="mb-6 text-sm text-zinc-500">Toque no ❤️ na página de um negócio ou num serviço para o guardar aqui.</p>
+    <p class="mb-6 text-sm text-zinc-500">Os negócios que segue, os serviços e os trabalhos que guardou.</p>
 
-    @if ($this->businesses->isEmpty() && $this->services->isEmpty())
+    @if ($this->ideas->isNotEmpty())
+        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">As minhas ideias</h2>
+        <div class="mb-8 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            @foreach ($this->ideas as $idea)
+                @if ($photo = $idea->photos->first())
+                    <a href="{{ route('feed', ['trabalho' => $idea->id]) }}" wire:key="idea-{{ $idea->id }}" class="group relative aspect-square overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
+                        <img src="{{ $photo->url() }}" alt="" loading="lazy" class="size-full object-cover transition group-hover:scale-105">
+                        <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 px-2 pb-1.5 pt-4 text-xs font-semibold text-white">{{ $idea->business->name }}</span>
+                    </a>
+                @endif
+            @endforeach
+        </div>
+    @endif
+
+    @if ($this->businesses->isEmpty() && $this->services->isEmpty() && $this->ideas->isEmpty())
         <div class="card flex flex-col items-center px-6 py-14 text-center animate-fade-up">
             <div class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/40">
                 <flux:icon.heart class="size-7" />
@@ -45,7 +70,7 @@ new #[Layout('components.layouts.client'), Title('Favoritos')] class extends Com
     @endif
 
     @if ($this->businesses->isNotEmpty())
-        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Negócios</h2>
+        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Negócios que segue</h2>
         <div class="mb-8 grid gap-3 sm:grid-cols-2">
             @foreach ($this->businesses as $business)
                 <div wire:key="fb-{{ $business->id }}" class="card flex items-center gap-3 p-4">

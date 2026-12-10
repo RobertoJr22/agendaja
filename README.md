@@ -36,6 +36,9 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - Marcações antigas passam para a conta quando o telefone ou o email é confirmado, ou com o código e o telefone da marcação.
 - Link privado da marcação (continua nos emails): ver os detalhes, **remarcar** (mantém o mesmo código), **cancelar**, e avisar **"Vou atrasar"** (5/10/15/30 min) ou mandar uma mensagem curta.
 - **Reclamação privada** até 7 dias depois de uma marcação concluída, sobre o serviço e/ou o profissional. Só o dono a vê.
+- **Avaliações públicas** (1 a 5 estrelas): só quem foi atendido, uma por marcação, até 30 dias depois. Aparecem na página do negócio e no Explorar; o dono responde em «Avaliações».
+- **Cartão de fidelidade** (opcional): a cada N visitas, um prémio. O cliente vê o cartão na marcação; o dono marca «Prémio oferecido» em Clientes.
+- **Feed «Trabalhos»** (`/trabalhos`): os negócios publicam fotos do que fazem (até 5 por publicação), ligadas a um serviço, prato ou tipo e a quem fez. Separadores «Perto de si» e «A seguir», filtros por tipo e município, «Quero este» abre a marcação com o serviço e o profissional escolhidos. Ver é livre; guardar («As minhas ideias»), seguir e denunciar pedem conta. Com 3 denúncias a publicação fica escondida. O número de guardados só aparece a partir de 5.
 
 **Para o dono:**
 
@@ -61,6 +64,8 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 
 - Avisos por **email e por SMS ou WhatsApp** (Twilio; em desenvolvimento ficam no log): confirmação, cancelamento, remarcação, troca de profissional, mensagens novas, aviso de falta e reclamações, enviados pela fila.
 - Lembretes na véspera e **umas horas antes** (comando agendado).
+- «Como correu?» umas horas depois do atendimento, **lembrete para voltar** X dias depois da última visita (se o dono ligar) e **resumo da semana** para o dono à segunda (`bookings:send-follow-ups`).
+- No Explorar, os negócios com fotos aparecem primeiro.
 - Bloqueio de marcações online à 3.ª falta (o limite é configurável).
 
 As regras de negócio completas estão em **[REGRAS.md](REGRAS.md)**.

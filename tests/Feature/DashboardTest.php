@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Business;
 use App\Models\User;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,8 +36,9 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_shows_upcoming_bookings_and_unread_messages(): void
     {
-        $this->seed(\Database\Seeders\DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
         $business = Business::where('slug', 'demo')->sole();
+        $business->update(['logo_path' => 'businesses/logo.jpg']); // o passo «Pôr fotos» fica feito
         $this->actingAs($business->owner);
 
         $this->get('/dashboard')

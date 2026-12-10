@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Actions\HandleComplaint;
+use App\Actions\HandleReview;
 use App\Actions\ManageBooking;
 use App\Actions\RescheduleBooking;
 use App\Actions\SendBookingMessage;
@@ -34,6 +35,11 @@ trait ManagesBookingAsCustomer
     public ?string $newTime = null;
 
     public bool $justRescheduled = false;
+
+    // Avaliação pública
+    public int $reviewRating = 0;
+
+    public string $reviewComment = '';
 
     // Reclamação privada
     public bool $complaining = false;
@@ -167,6 +173,20 @@ trait ManagesBookingAsCustomer
     }
 
     // ── Reclamação privada (REGRAS.md §12) ──────────────────────────
+
+    public function canReview(): bool
+    {
+        return HandleReview::canReview($this->booking);
+    }
+
+    public function submitReview(HandleReview $action): void
+    {
+        $this->authorizeCustomer();
+        $action->submit($this->booking, $this->reviewRating, $this->reviewComment);
+
+        $this->booking->load('review');
+        $this->reviewComment = '';
+    }
 
     public function canComplain(): bool
     {

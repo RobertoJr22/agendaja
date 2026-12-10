@@ -22,7 +22,7 @@ new class extends Component {
 
     public function mount(Booking $booking, bool $open = false, bool $isNew = false): void
     {
-        $this->booking = $booking->loadMissing(['business', 'customer', 'items', 'staffMember', 'complaint']);
+        $this->booking = $booking->loadMissing(['business', 'customer', 'items', 'staffMember', 'complaint', 'review']);
         $this->open = $open;
         $this->isNew = $isNew;
         $this->authorizeCustomer();
@@ -37,7 +37,7 @@ new class extends Component {
     protected function afterCustomerChange(): void
     {
         $this->isNew = false;
-        $this->booking->refresh()->load(['business', 'customer', 'items', 'staffMember', 'complaint']);
+        $this->booking->refresh()->load(['business', 'customer', 'items', 'staffMember', 'complaint', 'review']);
 
         // Cancelada: sai das próximas e passa para o histórico.
         if ($this->booking->status !== BookingStatus::Confirmed) {
@@ -147,6 +147,7 @@ new class extends Component {
             @endif
 
             @include('livewire.booking.partials.customer-messages', ['embedded' => true])
+            @include('livewire.booking.partials.customer-review', ['embedded' => true])
             @include('livewire.booking.partials.customer-complaint', ['embedded' => true])
             @include('livewire.booking.partials.customer-reschedule', ['embedded' => true])
 

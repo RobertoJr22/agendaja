@@ -231,6 +231,10 @@ new #[Title('Negócio')] class extends Component {
 
         <livewire:business.photos />
 
+        @unless (auth()->user()->business->isContactOnly())
+            <livewire:business.retention />
+        @endunless
+
         {{-- Categoria e localização --}}
         <form wire:submit="saveLocation" id="localizacao" class="card scroll-mt-6 space-y-6 p-5 sm:p-6 animate-fade-up [animation-delay:40ms]">
             <div>

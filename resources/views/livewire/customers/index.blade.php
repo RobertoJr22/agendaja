@@ -2,6 +2,7 @@
 
 use App\Enums\BookingStatus;
 use App\Models\Customer;
+use App\Support\Loyalty;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -105,6 +106,13 @@ new #[Title('Clientes')] class extends Component {
         $this->refresh();
     }
 
+    /** Cartão de fidelidade: o dono deu o prémio e o cartão recomeça. */
+    public function redeem(int $id): void
+    {
+        Loyalty::redeem($this->business, $this->findCustomer($id));
+        $this->refresh();
+    }
+
     private function refresh(): void
     {
         unset($this->customers, $this->counts, $this->selected);
@@ -183,6 +191,9 @@ new #[Title('Clientes')] class extends Component {
                                     @if ($customer->is_blocked)
                                         <span class="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600 dark:bg-red-950/50 dark:text-red-300">Bloqueado online</span>
                                     @endif
+                                    @if (Loyalty::card($this->business, $customer)['ready'] ?? false)
+                                        <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">🎁 Tem direito ao prémio</span>
+                                    @endif
                                 </span>
                                 <span class="block truncate text-sm text-zinc-500">{{ $customer->phone }}@if ($customer->email) · {{ $customer->email }}@endif</span>
                             </span>
@@ -245,6 +256,18 @@ new #[Title('Clientes')] class extends Component {
                         <div class="text-xs text-zinc-500">faltas</div>
                     </div>
                 </div>
+
+                @if ($card = Loyalty::card($this->business, $customer))
+                    <div class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+                        <div>
+                            <div class="font-semibold">🎁 Cartão de fidelidade: {{ $card['stamps'] }}/{{ $card['every'] }}</div>
+                            <div class="text-xs text-zinc-500">{{ $card['ready'] ? 'Tem direito a: '.$card['reward'] : 'Prémio: '.$card['reward'] }}</div>
+                        </div>
+                        @if ($card['ready'])
+                            <flux:button size="sm" variant="primary" wire:click="redeem({{ $customer->id }})" wire:confirm="Confirma que deu o prémio? O cartão recomeça.">Prémio oferecido</flux:button>
+                        @endif
+                    </div>
+                @endif
 
                 @if ($customer->is_blocked)
                     <flux:callout icon="lock-closed" color="red">

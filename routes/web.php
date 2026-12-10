@@ -11,6 +11,7 @@ Route::get('/', function () {
 // Termos e privacidade (públicos)
 Route::view('termos', 'legal.terms')->name('legal.terms');
 Volt::route('explorar', 'explore.index')->name('explore');
+Volt::route('trabalhos', 'feed.index')->name('feed');
 Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
 
 Route::middleware(['auth'])->group(function () {
@@ -43,6 +44,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reservas', 'reservations.index')->middleware('mode:mesa')->name('reservations.index');
         Volt::route('quartos', 'units.index')->middleware('mode:quarto')->name('units.index');
         Volt::route('estadias', 'stays.index')->middleware('mode:quarto')->name('stays.index');
+        Volt::route('publicacoes', 'posts.index')->name('posts.index');
+        Volt::route('avaliacoes', 'reviews.index')->middleware('mode:servico,mesa,quarto')->name('reviews.index');
         Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
         Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');

@@ -5,3 +5,9 @@ use Illuminate\Support\Facades\Schedule;
 // Lembretes (véspera e umas horas antes): corre de 10 em 10 minutos e cada marcação
 // recebe cada lembrete uma só vez. Em produção basta um cron: * * * * * php artisan schedule:run
 Schedule::command('bookings:send-reminders')->everyTenMinutes()->between('06:00', '21:00');
+
+// Clientes que voltam (app/Console/Commands/SendFollowUps.php): pedir avaliação umas horas
+// depois do atendimento, lembrar de voltar a marcar e o resumo da semana para o dono.
+Schedule::command('bookings:send-follow-ups reviews')->hourly()->between('09:00', '20:00');
+Schedule::command('bookings:send-follow-ups rebook')->dailyAt('10:00');
+Schedule::command('bookings:send-follow-ups weekly')->weeklyOn(1, '08:00');

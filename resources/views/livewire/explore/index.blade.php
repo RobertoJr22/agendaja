@@ -121,7 +121,11 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
             ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews')
             ->with('workingHours')
+            // Negócios com fotos primeiro: é o que os clientes procuram (e incentiva os donos).
+            ->orderByRaw('case when logo_path is null and cover_path is null then 1 else 0 end')
             ->orderBy('name')
             ->paginate(self::PER_PAGE);
     }
@@ -247,7 +251,12 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate font-bold text-zinc-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">{{ $biz->name }}</h2>
-                            <p class="truncate text-sm text-zinc-500">{{ $biz->categoryLabel() }}</p>
+                            <p class="truncate text-sm text-zinc-500">
+                                @if ($biz->reviews_count > 0)
+                                    <span class="font-semibold text-zinc-700 dark:text-zinc-300"><flux:icon.star variant="micro" class="-mt-0.5 inline size-3.5 text-amber-400" /> {{ number_format((float) $biz->reviews_avg_rating, 1, ',', '') }}</span> ({{ $biz->reviews_count }}) ·
+                                @endif
+                                {{ $biz->categoryLabel() }}
+                            </p>
                         </div>
                         <span @class([
                             'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',

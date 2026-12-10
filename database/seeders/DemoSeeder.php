@@ -120,6 +120,7 @@ class DemoSeeder extends Seeder
         $this->seedExploreBusinesses();
         $this->seedContactBusinesses();
         $this->seedStayBusiness();
+        $this->seedCarRental();
 
         // Paulo faltou 3 vezes: fica bloqueado para marcar online.
         $this->customers[6]->update(['no_show_count' => 3, 'is_blocked' => true]);
@@ -424,6 +425,52 @@ class DemoSeeder extends Seeder
                     'name' => ($guests === 4 ? 'Suite ' : 'Quarto ').($business->units()->count() + 1),
                     'position' => $business->units()->count() + 1,
                 ]);
+            }
+        }
+    }
+
+    /** Um rent-a-car que aluga por horas, dias e meses (Fase D). */
+    private function seedCarRental(): void
+    {
+        $owner = User::create(['name' => 'Kianda Rent-a-Car', 'email' => 'demo-rentacar@agendaja.test', 'password' => Hash::make(Str::random(32))]);
+        $owner->forceFill(['email_verified_at' => now()])->save();
+        $phone = '92'.random_int(1000000, 9999999);
+
+        $business = $owner->business()->create([
+            'name' => 'Kianda Rent-a-Car',
+            'slug' => 'demo-rentacar',
+            'phone' => $phone,
+            'whatsapp' => $phone,
+            'category' => 'rent-a-car',
+            'mode' => 'quarto',
+            'municipality' => 'Talatona',
+            'neighborhood' => 'Talatona',
+            'address' => 'Via S8, junto ao Belas Shopping',
+            'latitude' => -8.9200,
+            'longitude' => 13.1850,
+            'rent_hours' => true,
+            'rent_days' => true,
+            'rent_months' => true,
+            'min_hours' => 2,
+            'prep_minutes' => 30,
+            'notice' => 'Negócio de exemplo da demonstração.',
+        ]);
+        $business->createDefaultSchedule();
+
+        $types = [
+            ['Económico', 'Pequeno e poupado, ideal para a cidade.', ['Ar condicionado', 'Bluetooth'], 4, 4000, 25000, 550000, ['LD-11-22-AA', 'LD-33-44-AB']],
+            ['SUV', 'Espaçoso, para estrada e família.', ['Ar condicionado', '4x4', 'GPS'], 5, 7000, 45000, 950000, ['LD-55-66-AC', 'LD-77-88-AD']],
+            ['Carrinha 9 lugares', 'Para grupos e eventos.', ['Ar condicionado'], 9, 9000, 60000, 1200000, ['LD-99-00-AE']],
+        ];
+
+        foreach ($types as $position => [$name, $description, $amenities, $seats, $hour, $day, $month, $plates]) {
+            $type = $business->unitTypes()->create([
+                'name' => $name, 'description' => $description, 'amenities' => $amenities, 'max_guests' => $seats,
+                'price_hour' => $hour, 'price' => $day, 'price_month' => $month, 'position' => $position + 1,
+            ]);
+
+            foreach ($plates as $plate) {
+                $business->units()->create(['unit_type_id' => $type->id, 'name' => $plate, 'position' => $business->units()->count() + 1]);
             }
         }
     }

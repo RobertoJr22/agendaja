@@ -108,7 +108,7 @@ new class extends Component {
 <section id="fotos" class="card scroll-mt-6 space-y-6 p-5 sm:p-6 animate-fade-up [animation-delay:20ms]">
     <div>
         <flux:heading size="lg" class="!font-bold">Fotos</flux:heading>
-        <flux:text class="mt-1">Os clientes escolhem pelas fotos. Mostre o espaço e os trabalhos que faz. As fotos são reduzidas para abrirem rápido com dados móveis.</flux:text>
+        <flux:text class="mt-1">Os clientes escolhem pelas fotos. Mostre o espaço e os trabalhos que faz. Negócios com logótipo ou capa aparecem primeiro no Explorar. As fotos são reduzidas para abrirem rápido com dados móveis.</flux:text>
     </div>
 
     <div class="grid gap-6 sm:grid-cols-[auto_1fr]">

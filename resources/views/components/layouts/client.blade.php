@@ -34,6 +34,7 @@
             {{-- Separadores --}}
             <nav class="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4" aria-label="Área do cliente">
                 @foreach ([
+                    ['feed', 'Trabalhos', 'photo'],
                     ['explore', 'Explorar', 'magnifying-glass'],
                     ['client.home', 'Marcações', 'calendar-days'],
                     ['client.favorites', 'Favoritos', 'heart'],
