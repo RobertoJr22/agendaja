@@ -46,6 +46,7 @@
                     @endif
                     @if ($business)
                         <flux:navlist.item icon="photo" :href="route('posts.index')" :current="request()->routeIs('posts.*')" wire:navigate>Trabalhos</flux:navlist.item>
+                        <flux:navlist.item icon="bolt" :href="route('deals.index')" :current="request()->routeIs('deals.*')" wire:navigate>Novidades</flux:navlist.item>
                     @endif
                     @if ($business && ! $business->isContactOnly())
                         <flux:navlist.item icon="star" :href="route('reviews.index')" :current="request()->routeIs('reviews.*')" :badge="$newReviews" wire:navigate>Avaliações</flux:navlist.item>

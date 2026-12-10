@@ -330,6 +330,7 @@ class ManageBooking
         ]);
 
         Notify::send($booking->business->owner, new BookingCancelled($booking));
+        app(PublishDeal::class)->fromCancellation($booking);
 
         return $booking;
     }
@@ -346,6 +347,7 @@ class ManageBooking
         ]);
 
         Notify::send($booking->customer, new BookingCancelled($booking));
+        app(PublishDeal::class)->fromCancellation($booking);
 
         return $booking;
     }

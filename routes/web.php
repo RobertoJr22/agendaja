@@ -45,6 +45,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('quartos', 'units.index')->middleware('mode:quarto')->name('units.index');
         Volt::route('estadias', 'stays.index')->middleware('mode:quarto')->name('stays.index');
         Volt::route('publicacoes', 'posts.index')->name('posts.index');
+        Volt::route('novidades', 'deals.index')->name('deals.index');
         Volt::route('avaliacoes', 'reviews.index')->middleware('mode:servico,mesa,quarto')->name('reviews.index');
         Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');

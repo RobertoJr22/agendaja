@@ -32,7 +32,7 @@ class Business extends Model
         'cancel_deadline_minutes', 'tolerance_minutes',
         'max_active_bookings_per_phone', 'no_show_block_threshold',
         'late_fee_enabled', 'late_fee_type', 'late_fee_value',
-        'loyalty_visits', 'loyalty_reward', 'rebook_days', 'weekly_summary',
+        'loyalty_visits', 'loyalty_reward', 'rebook_days', 'weekly_summary', 'auto_deals',
     ];
 
     /** Valores por defeito (iguais aos da base de dados), disponíveis logo após create(). */
@@ -67,6 +67,7 @@ class Business extends Model
             'loyalty_visits' => 'integer',
             'rebook_days' => 'integer',
             'weekly_summary' => 'boolean',
+            'auto_deals' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
             'home_zones' => 'array',
@@ -113,6 +114,11 @@ class Business extends Model
     public function eligibleStaff(array $serviceIds = []): Collection
     {
         return $this->staffMembers()->active()->doingAll($serviceIds)->ordered()->get();
+    }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
     }
 
     public function posts(): HasMany
@@ -552,7 +558,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

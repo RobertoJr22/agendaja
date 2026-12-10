@@ -70,6 +70,24 @@ new #[Layout('components.layouts.public')] #[Title('Trabalhos')] class extends C
         return $this->isClient() ? auth()->user()->postSaves()->pluck('post_id')->all() : [];
     }
 
+    /** Novidades de 24 h no topo («stories»): primeiro quem segue, depois quem está perto. */
+    #[Computed]
+    public function deals()
+    {
+        $followed = array_flip($this->followedIds);
+
+        return \App\Models\Deal::query()->active()
+            ->whereHas('business', fn (Builder $b) => $b->listed())
+            ->when($this->tab === 'seguir', fn (Builder $q) => $q->whereIn('business_id', $this->followedIds ?: [0]))
+            ->with(['business', 'service'])
+            ->orderBy('expires_at')
+            ->limit(60)
+            ->get()
+            ->sortByDesc(fn ($d) => (isset($followed[$d->business_id]) ? 2 : 0) + ($this->municipality !== '' && $d->business->municipality === $this->municipality ? 1 : 0))
+            ->take(15)
+            ->values();
+    }
+
     /** Os trabalhos, já ordenados; $more diz se há mais para carregar. */
     #[Computed]
     public function feed(): array
@@ -218,6 +236,29 @@ new #[Layout('components.layouts.public')] #[Title('Trabalhos')] class extends C
         <h1 class="text-3xl font-extrabold tracking-tight">Trabalhos</h1>
         <p class="mt-1 text-zinc-600 dark:text-zinc-400">Inspire-se no que se faz perto de si e marque com quem fez.</p>
     </div>
+
+    {{-- Novidades de 24 h --}}
+    @if ($this->deals->isNotEmpty())
+        <div class="-mx-4 mt-5 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label="Novidades de hoje">
+            @foreach ($this->deals as $deal)
+                <a href="{{ $deal->url() }}" wire:key="story-{{ $deal->id }}" class="flex w-20 shrink-0 flex-col items-center gap-1 text-center">
+                    <span class="rounded-full bg-gradient-to-tr from-amber-400 to-brand-500 p-0.5">
+                        <span class="flex size-16 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-zinc-100 text-lg font-bold text-zinc-600 dark:border-zinc-950 dark:bg-zinc-800 dark:text-zinc-300">
+                            @if ($deal->photoUrl() ?? $deal->business->logoUrl())
+                                <img src="{{ $deal->photoUrl() ?? $deal->business->logoUrl() }}" alt="" class="size-full object-cover">
+                            @else
+                                {{ mb_strtoupper(mb_substr($deal->business->name, 0, 1)) }}
+                            @endif
+                        </span>
+                    </span>
+                    <span class="w-full truncate text-xs font-semibold">{{ $deal->business->name }}</span>
+                    <span class="-mt-1 w-full truncate text-[11px] {{ $deal->isSlot() ? 'font-semibold text-amber-600 dark:text-amber-400' : 'text-zinc-500' }}">
+                        {{ $deal->isSlot() ? ($deal->discount_percent ? '−'.$deal->discount_percent.'% · ' : '').$deal->starts_at->format('H:i') : $deal->text }}
+                    </span>
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     {{-- Separadores --}}
     <div class="mt-5 flex gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800">

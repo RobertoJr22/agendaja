@@ -37,6 +37,9 @@ new #[Layout('components.layouts.public')] class extends Component {
     public ?string $date = null;
     public ?string $time = null;
 
+    /** Vaga de última hora vinda das novidades (?novidade=ID). */
+    public ?int $dealId = null;
+
     // Reserva de mesa/lugar (modelo Mesa/lugar)
     public int $party = 2;
     public ?int $zoneId = null;
@@ -84,6 +87,17 @@ new #[Layout('components.layouts.public')] class extends Component {
         $ids = collect(explode(',', (string) request('servicos')))->map(fn ($id) => (int) $id)->filter()->all();
         $this->selected = $this->services->whereIn('id', $ids)->pluck('id')->values()->all();
         $this->syncPlace();
+
+        // Vaga de última hora (?novidade=ID): o serviço, o profissional, o dia e a hora já escolhidos.
+        if (($dealId = (int) request('novidade')) && ($deal = $this->business->deals()->active()->where('kind', 'slot')->find($dealId))
+            && $this->services->contains('id', $deal->service_id)) {
+            $this->dealId = $deal->id;
+            $this->selected = [$deal->service_id];
+            $this->staffId = $deal->staff_member_id;
+            $this->date = $deal->starts_at->toDateString();
+            $this->time = $deal->starts_at->format('H:i');
+            $this->syncPlace();
+        }
 
         // «Quero este» no feed de trabalhos: o profissional que o fez (?com=3), se fizer esses serviços.
         if ($this->selected !== [] && ($with = (int) request('com')) && $this->staffOptions->contains('id', $with)) {
@@ -567,7 +581,28 @@ new #[Layout('components.layouts.public')] class extends Component {
     #[Computed]
     public function total(): float
     {
-        return (float) $this->chosen->sum('price') + $this->travelFee;
+        return (float) $this->chosen->sum('price') + $this->travelFee - $this->dealDiscount;
+    }
+
+    /** A vaga de última hora (se ainda está ativa). */
+    #[Computed]
+    public function deal(): ?\App\Models\Deal
+    {
+        return $this->dealId ? $this->business->deals()->active()->with(['service', 'staffMember'])->find($this->dealId) : null;
+    }
+
+    /** Desconto da vaga, se a escolha for a da vaga (o serviço, o dia e a hora). */
+    #[Computed]
+    public function dealDiscount(): float
+    {
+        $deal = $this->deal;
+
+        if (! $deal || ! $this->date || ! $this->time
+            || ! \App\Actions\PublishDeal::appliesTo($deal, $this->business, $this->selected, CarbonImmutable::parse("{$this->date} {$this->time}"))) {
+            return 0.0;
+        }
+
+        return round((float) $deal->service->price * (int) $deal->discount_percent / 100, 2);
     }
 
     /** Onde se podem fazer os serviços escolhidos, juntos. */
@@ -598,7 +633,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     /** Com os serviços escolhidos, fica o único sítio possível, ou mantém-se a escolha. */
     private function syncPlace(): void
     {
-        unset($this->chosen, $this->placeOptions, $this->isHome, $this->travelFee, $this->total);
+        unset($this->chosen, $this->placeOptions, $this->isHome, $this->travelFee, $this->dealDiscount, $this->total);
         $options = array_map(fn (ServiceLocation $p) => $p->value, $this->placeOptions);
 
         if (count($options) === 1) {
@@ -902,6 +937,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 $this->staffId,
                 $user,
                 $this->isHome ? $this->homeData() : null,
+                $this->dealId,
             ));
         } catch (ValidationException $e) {
             if (isset($e->errors()['dates']) || isset($e->errors()['guests'])) {
@@ -1137,6 +1173,8 @@ new #[Layout('components.layouts.public')] class extends Component {
                 </template>
             </div>
         @endif
+
+        @include('livewire.booking.partials.deals-banner')
 
         @if ($business->notice)
             <div class="mt-6 flex gap-3 rounded-2xl border border-highlight-400/40 bg-highlight-400/10 p-4 text-sm text-zinc-800 animate-fade-in dark:text-zinc-200">
@@ -1445,7 +1483,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 @elseif ($this->reserving)
                     @include('livewire.booking.partials.reserve-summary')
                 @else
-                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee])
+                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee, 'dealDiscount' => $this->dealDiscount])
                 @endif
             </div>
         </aside>

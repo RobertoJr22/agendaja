@@ -16,6 +16,12 @@
                 <span class="shrink-0 font-medium">{{ format_kz($travelFee) }}</span>
             </li>
         @endif
+        @if (($dealDiscount ?? 0) > 0)
+            <li class="flex justify-between gap-3 text-amber-600 animate-fade-in dark:text-amber-400">
+                <span class="inline-flex items-center gap-1"><flux:icon.bolt variant="micro" /> Desconto da vaga</span>
+                <span class="shrink-0 font-medium">−{{ format_kz($dealDiscount) }}</span>
+            </li>
+        @endif
     </ul>
 
     @if ($isHome ?? false)

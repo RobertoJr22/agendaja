@@ -39,6 +39,7 @@ O AgendaJá resolve isto com um link público, horários calculados automaticame
 - **Avaliações públicas** (1 a 5 estrelas): só quem foi atendido, uma por marcação, até 30 dias depois. Aparecem na página do negócio e no Explorar; o dono responde em «Avaliações».
 - **Cartão de fidelidade** (opcional): a cada N visitas, um prémio. O cliente vê o cartão na marcação; o dono marca «Prémio oferecido» em Clientes.
 - **Feed «Trabalhos»** (`/trabalhos`): os negócios publicam fotos do que fazem (até 5 por publicação), ligadas a um serviço, prato ou tipo e a quem fez. Separadores «Perto de si» e «A seguir», filtros por tipo e município, «Quero este» abre a marcação com o serviço e o profissional escolhidos. Ver é livre; guardar («As minhas ideias»), seguir e denunciar pedem conta. Com 3 denúncias a publicação fica escondida. O número de guardados só aparece a partir de 5.
+- **Novidades de 24 h** (painel «Novidades», `/novidades`): o dono publica uma vaga de última hora (hoje ou amanhã, com desconto opcional de 10–50%) ou uma novidade curta com foto. Aparecem em círculos no topo do feed e na página do negócio; quem segue recebe um email das vagas. A vaga abre a marcação já escolhida, o desconto só vale para aquela hora e só uma pessoa a usa. Se uma marcação das próximas 24 h for cancelada, a vaga publica-se sozinha (pode desligar-se). Máximo 5 ativas.
 
 **Para o dono:**
 

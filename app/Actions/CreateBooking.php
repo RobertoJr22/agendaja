@@ -33,7 +33,7 @@ class CreateBooking
      * @param  ?User  $user  conta Cliente que marca (a marcação online exige conta)
      * @param  ?array{municipality: string, neighborhood: string, address: string, landmark?: ?string}  $home  morada, se for ao domicílio
      */
-    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null, ?array $home = null): Booking
+    public function handle(Business $business, array $serviceIds, CarbonImmutable $startsAt, array $customerData, bool $rulesAccepted, ?int $staffId = null, ?User $user = null, ?array $home = null, ?int $dealId = null): Booking
     {
         if ($user && ! $user->isClient()) {
             throw ValidationException::withMessages(['account' => 'Está a usar uma conta Empresa. Para marcar, entre com uma conta Cliente.']);
@@ -57,7 +57,7 @@ class CreateBooking
         $startsAt = $startsAt->second(0);
         $fee = $place === ServiceLocation::Home ? $business->homeFee() : 0.0;
 
-        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user, $place, $home, $fee) {
+        $booking = DB::transaction(function () use ($business, $services, $startsAt, $customerData, $phone, $duration, $staffId, $user, $place, $home, $fee, $dealId) {
             // Bloqueia o negócio até ao fim da transação (MySQL); serializa marcações concorrentes.
             $business = Business::query()->lockForUpdate()->findOrFail($business->id);
 
@@ -92,9 +92,17 @@ class CreateBooking
                 ]);
             }
 
+            // Vaga de última hora: desconto no serviço da vaga, e a vaga fica marcada (só uma pessoa a usa).
+            $deal = $dealId ? $business->deals()->lockForUpdate()->find($dealId) : null;
+            $deal = PublishDeal::appliesTo($deal, $business, $services->pluck('id')->all(), $startsAt) ? $deal : null;
+            $discount = $deal ? round((float) $services->firstWhere('id', $deal->service_id)->price * (int) $deal->discount_percent / 100, 2) : 0.0;
+            $deal?->forceFill(['taken_at' => now()])->save();
+
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
+                'deal_id' => $deal?->id,
+                'discount' => $discount,
                 'staff_member_id' => $availability->pickLeastBusy($free, $startsAt)->id,
                 'staff_requested' => $staffId !== null,
                 'code' => self::uniqueCode(),
@@ -112,7 +120,7 @@ class CreateBooking
                 'status' => BookingStatus::Confirmed,
                 'notes' => ($customerData['notes'] ?? null) ?: null,
                 'rules_accepted_at' => now(),
-                'total_price' => $services->sum('price') + $fee, // inclui a taxa de deslocação
+                'total_price' => $services->sum('price') + $fee - $discount, // inclui a deslocação e tira o desconto da vaga
             ]);
 
             $booking->items()->createMany(self::snapshot($services));

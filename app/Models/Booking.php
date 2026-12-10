@@ -22,7 +22,7 @@ class Booking extends Model
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
-        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at',
+        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'discount',
         'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
     ];
 
@@ -47,6 +47,7 @@ class Booking extends Model
             'reminder_soon_sent_at' => 'datetime',
             'review_requested_at' => 'datetime',
             'rebook_nudged_at' => 'datetime',
+            'discount' => 'decimal:2',
             'status' => BookingStatus::class,
             'cancelled_by' => Party::class,
             'payment_method' => PaymentMethod::class,
@@ -249,6 +250,11 @@ class Booking extends Model
     }
 
     /** Reclamação privada do cliente (no máximo uma). */
+    public function deal(): BelongsTo
+    {
+        return $this->belongsTo(Deal::class);
+    }
+
     public function review(): HasOne
     {
         return $this->hasOne(Review::class);
