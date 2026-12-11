@@ -8,12 +8,13 @@
         @php($newReports = \App\Models\ProblemReport::query()->where('status', 'new')->count())
 
         {{-- Cabeçalho da administração --}}
-        <header class="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <header class="relative z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
             <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
                 <a href="{{ route('admin.index') }}" wire:navigate><x-app-logo /></a>
                 <flux:badge color="red" size="sm">Administração</flux:badge>
                 <flux:spacer />
                 <a href="{{ route('home') }}" class="text-sm text-zinc-500 hover:text-brand-600">Ver o site</a>
+                <livewire:notifications.bell />
                 <flux:dropdown position="bottom" align="end">
                     <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
                     <flux:menu class="w-[220px]">

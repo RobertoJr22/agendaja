@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\Business;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Alerts;
 use App\Support\ImageUpload;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class PublishPost
 
         $paths = array_map(fn (UploadedFile $file) => ImageUpload::store($file, 'posts/'.$business->id, 1600), $photos);
 
-        return DB::transaction(function () use ($business, $paths, $caption, $links) {
+        $post = DB::transaction(function () use ($business, $paths, $caption, $links) {
             $post = $business->posts()->create($links + ['caption' => trim((string) $caption) ?: null]);
 
             foreach ($paths as $i => $path) {
@@ -45,6 +46,10 @@ class PublishPost
 
             return $post;
         });
+
+        DB::afterCommit(fn () => Alerts::postPublished($post));
+
+        return $post;
     }
 
     /** Guardar ou deixar de guardar. Devolve se ficou guardado. */
@@ -61,6 +66,7 @@ class PublishPost
 
         $user->postSaves()->create(['post_id' => $post->id]);
         $post->increment('saves_count');
+        Alerts::postSaved($post);
 
         return true;
     }
@@ -77,6 +83,7 @@ class PublishPost
         }
 
         $user->favorites()->create(['business_id' => $business->id, 'service_id' => null]);
+        Alerts::followed($user, $business);
 
         return true;
     }
@@ -98,6 +105,7 @@ class PublishPost
 
         if ($post->reports_count >= Post::REPORTS_TO_HIDE && ! $post->hidden_at) {
             $post->forceFill(['hidden_at' => now()])->save();
+            Alerts::postHidden($post);
         }
     }
 

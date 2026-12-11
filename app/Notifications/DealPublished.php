@@ -3,13 +3,14 @@
 namespace App\Notifications;
 
 use App\Models\Deal;
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** Para quem segue o negócio: saiu uma vaga de última hora. Só por email (o SMS custa dinheiro). */
-class DealPublished extends Notification implements ShouldQueue
+class DealPublished extends Notification implements ShouldQueue, ShowsInApp
 {
     use Queueable;
 
@@ -23,6 +24,25 @@ class DealPublished extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return filled($notifiable->email ?? null) ? ['mail'] : [];
+    }
+
+    public function inAppUser(object $notifiable): ?User
+    {
+        return $notifiable instanceof User ? $notifiable : null;
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        $deal = $this->deal->loadMissing(['business', 'service']);
+
+        return [
+            'category' => 'promos',
+            'icon' => 'bolt',
+            'title' => $deal->headline().' · '.$deal->business->name,
+            'body' => trim(($deal->service?->name ? $deal->service->name.', ' : '').mb_strtolower((string) $deal->whenLine())
+                .($deal->discount_percent ? ' · '.$deal->discount_percent.'% de desconto' : '').'. Só uma pessoa a pode marcar.'),
+            'url' => $deal->url(),
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

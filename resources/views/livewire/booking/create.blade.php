@@ -303,7 +303,15 @@ new #[Layout('components.layouts.public')] class extends Component {
         }
 
         $favorite = $user->favorites()->where('business_id', $this->business->id)->where('service_id', $serviceId)->first();
-        $favorite ? $favorite->delete() : $user->favorites()->create(['business_id' => $this->business->id, 'service_id' => $serviceId]);
+        if ($favorite) {
+            $favorite->delete();
+        } else {
+            $user->favorites()->create(['business_id' => $this->business->id, 'service_id' => $serviceId]);
+
+            if (! $serviceId) {
+                \App\Support\Alerts::followed($user, $this->business);
+            }
+        }
 
         unset($this->favoriteIds);
     }

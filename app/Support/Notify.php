@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Notifications\ShowsInApp;
 use Illuminate\Notifications\Notification;
 use Throwable;
 
@@ -21,6 +22,17 @@ class Notify
             $notifiable->notify($notification);
         } catch (Throwable $e) {
             report($e);
+        }
+
+        // Sininho do app (e push no telemóvel).
+        if ($notification instanceof ShowsInApp) {
+            try {
+                if ($entry = $notification->inApp($notifiable)) {
+                    Inbox::add($notification->inAppUser($notifiable), $entry);
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
     }
 }

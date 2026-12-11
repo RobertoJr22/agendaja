@@ -7,6 +7,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: aviso de falta (e de bloqueio, se atingiu o limite). */
 class NoShowRecorded extends BookingNotification
 {
+    protected string $icon = 'exclamation-circle';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Falta registada';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $b = $this->booking;

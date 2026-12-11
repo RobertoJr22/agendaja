@@ -52,14 +52,16 @@ new #[Layout('components.layouts.admin')] #[Title('Moderação · Administraçã
     {
         $post = Post::query()->with('business')->findOrFail($id);
         AdminLog::record('apagou publicação', $post->business->name.' #'.$post->id, $post->caption);
+        \App\Support\Alerts::postRemoved($post);
         $post->delete();
         unset($this->reported);
     }
 
     public function deleteReview(int $id): void
     {
-        $review = Review::query()->with('business')->findOrFail($id);
+        $review = Review::query()->with(['business', 'booking.user'])->findOrFail($id);
         AdminLog::record('apagou avaliação', $review->business->name.' ★'.$review->rating, $review->comment);
+        \App\Support\Alerts::reviewRemoved($review);
         $review->delete();
         \Illuminate\Support\Facades\Cache::forget('badges:'.$review->business_id);
         unset($this->reviews);

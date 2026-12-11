@@ -150,6 +150,18 @@ class Business extends Model
         return ['avg' => $count ? round((float) $avg, 1) : null, 'count' => $count];
     }
 
+    /** Quem segue o negócio (favorito sem serviço) e serviços favoritos. */
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    /** Avisos da equipa do AgendaJá (mais recentes primeiro). */
+    public function notices(): HasMany
+    {
+        return $this->hasMany(BusinessNotice::class)->latest();
+    }
+
     public function complaints(): HasMany
     {
         return $this->hasMany(Complaint::class);
@@ -565,7 +577,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'avisos', 'notificacoes', 'push', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

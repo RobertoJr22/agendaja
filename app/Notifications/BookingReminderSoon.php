@@ -8,6 +8,15 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: lembrete curto umas horas antes, só por SMS/WhatsApp. */
 class BookingReminderSoon extends BookingNotification
 {
+    protected bool $textEvenWithPush = true;
+
+    protected string $icon = 'bell-alert';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'É daqui a pouco';
+    }
+
     /** Quantas horas antes. */
     public const HOURS_BEFORE = 2;
 

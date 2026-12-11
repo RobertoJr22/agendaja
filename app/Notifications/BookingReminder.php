@@ -7,6 +7,15 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: lembrete na véspera. */
 class BookingReminder extends BookingNotification
 {
+    protected bool $textEvenWithPush = true;
+
+    protected string $icon = 'bell-alert';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Lembrete: é amanhã';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $b = $this->booking;

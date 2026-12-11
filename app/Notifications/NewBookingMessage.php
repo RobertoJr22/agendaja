@@ -9,6 +9,31 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Mensagem nova numa marcação, para a outra parte. */
 class NewBookingMessage extends BookingNotification
 {
+    protected string $category = 'messages';
+
+    protected string $icon = 'chat-bubble-left-right';
+
+    protected function inAppCategory(object $notifiable): string
+    {
+        return 'messages';
+    }
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return $this->message->sender === Party::Customer ? 'Mensagem de '.$this->booking->customer->name : 'Mensagem de '.$this->booking->business->name;
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        $entry = parent::inApp($notifiable);
+
+        if ($entry) {
+            $entry['body'] = filled($this->message->body) ? $this->message->body : '🎤 Nota de voz';
+        }
+
+        return $entry;
+    }
+
     public function __construct(public BookingMessage $message)
     {
         parent::__construct($message->booking);

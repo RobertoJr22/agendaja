@@ -16,6 +16,7 @@ use App\Notifications\NoShowRecorded;
 use App\Services\Availability;
 use App\Services\StayAvailability;
 use App\Services\TableAvailability;
+use App\Support\Alerts;
 use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -83,6 +84,8 @@ class ManageBooking
             'amount_paid' => $amount ?? $booking->amountDue(),
         ]);
 
+        Alerts::loyalty($booking->loadMissing(['business', 'customer', 'user']));
+
         return $booking;
     }
 
@@ -127,6 +130,7 @@ class ManageBooking
 
         if ($extra > 0) {
             $this->receive($booking, $method, $extra, 'extra', $extraNote);
+            Alerts::extraCharged($booking->loadMissing(['business', 'user']), $extra, $extraNote);
         }
 
         $values = [
@@ -216,6 +220,8 @@ class ManageBooking
             $this->receive($booking, $method, $amount, 'extension');
         }
 
+        Alerts::stayExtended($booking->loadMissing(['business', 'user']));
+
         return $booking;
     }
 
@@ -240,7 +246,9 @@ class ManageBooking
             $booking->update(['unit_id' => $unit->id, 'unit_type_id' => $unit->unit_type_id]);
         });
 
-        return $booking->load(['unit', 'unitType']);
+        Alerts::unitChanged($booking->load(['unit', 'unitType', 'business', 'user']));
+
+        return $booking;
     }
 
     /** Passar a reserva para outra mesa, livre a essa hora (o grupo não é avisado: é a mesma reserva). */

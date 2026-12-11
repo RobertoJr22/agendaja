@@ -7,6 +7,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: o negócio passou a marcação para outro profissional. */
 class BookingStaffChanged extends BookingNotification
 {
+    protected string $icon = 'user';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Mudança de profissional';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         return $this->details((new MailMessage)

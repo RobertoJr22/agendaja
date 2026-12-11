@@ -17,6 +17,7 @@
                     <span class="max-sm:sr-only">Explorar</span>
                 </flux:button>
                 @auth
+                    <livewire:notifications.bell />
                     <flux:button size="sm" variant="ghost" icon="{{ auth()->user()->isClient() ? 'calendar-days' : 'home' }}" :href="route(auth()->user()->homeRoute())">
                         {{ auth()->user()->isClient() ? 'As minhas marcações' : 'Painel' }}
                     </flux:button>

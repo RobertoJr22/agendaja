@@ -40,6 +40,12 @@ new #[Layout('components.layouts.admin')] #[Title('Reportes · Administração')
             ->paginate(20);
     }
 
+    #[\Livewire\Attributes\On('notice-sent')]
+    public function refreshAfterNotice(): void
+    {
+        unset($this->reports);
+    }
+
     public function setStatus(int $id, string $status): void
     {
         abort_unless(array_key_exists($status, ProblemReport::STATUSES), 404);
@@ -47,6 +53,14 @@ new #[Layout('components.layouts.admin')] #[Title('Reportes · Administração')
         $report = ProblemReport::query()->findOrFail($id);
         $report->forceFill(['status' => $status, 'handled_by' => auth()->id(), 'handled_at' => now()])->save();
         AdminLog::record('reporte: '.mb_strtolower(ProblemReport::STATUSES[$status]), '#'.$report->id.' · '.$report->categoryLabel());
+
+        \App\Support\Inbox::add($report->user, [
+            'category' => 'agendaja',
+            'icon' => 'flag',
+            'title' => 'O seu reporte: '.ProblemReport::STATUSES[$status],
+            'body' => $report->categoryLabel().' · enviado a '.$report->created_at->format('d/m/Y').'. Obrigado por nos ajudar.',
+            'url' => route('report'),
+        ]);
         unset($this->reports);
     }
 }; ?>
@@ -107,6 +121,9 @@ new #[Layout('components.layouts.admin')] #[Title('Reportes · Administração')
                 </div>
 
                 <div class="mt-3 flex flex-wrap gap-2">
+                    @if ($r->business)
+                        <flux:button size="sm" icon="megaphone" wire:click="$dispatch('notice-business', { businessId: {{ $r->business_id }}, reportId: {{ $r->id }} })">Avisar o negócio</flux:button>
+                    @endif
                     @if ($r->status !== 'reviewing')
                         <flux:button size="sm" wire:click="setStatus({{ $r->id }}, 'reviewing')">Em análise</flux:button>
                     @endif
@@ -124,4 +141,6 @@ new #[Layout('components.layouts.admin')] #[Title('Reportes · Administração')
     </div>
 
     {{ $this->reports->links() }}
+
+    <livewire:admin.notice-business />
 </div>

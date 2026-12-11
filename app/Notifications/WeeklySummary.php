@@ -2,7 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
 use App\Notifications\Channels\TextChannel;
+use App\Support\Inbox;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +16,7 @@ use Illuminate\Notifications\Notification;
  *
  * @phpstan-type Stats array{business: string, bookings: int, completed: int, no_shows: int, received: float, reviews: int, rating: ?float, link: string}
  */
-class WeeklySummary extends Notification implements ShouldQueue
+class WeeklySummary extends Notification implements ShouldQueue, ShowsInApp
 {
     use Queueable;
 
@@ -27,7 +29,7 @@ class WeeklySummary extends Notification implements ShouldQueue
     {
         $channels = filled($notifiable->email ?? null) ? ['mail'] : [];
 
-        if (config('messaging.notifications') && config('messaging.notify_owner') && filled($notifiable->routeNotificationFor('text', $this))) {
+        if (config('messaging.notifications') && config('messaging.notify_owner') && filled($notifiable->routeNotificationFor('text', $this)) && ! Inbox::reachesPhone($this->inAppUser($notifiable), 'summary')) {
             $channels[] = TextChannel::class;
         }
 
@@ -52,6 +54,16 @@ class WeeklySummary extends Notification implements ShouldQueue
 
         return $mail->action('Abrir o painel', $s['link'])
             ->line('Para não receber este resumo, desligue-o em Negócio → Clientes que voltam.');
+    }
+
+    public function inAppUser(object $notifiable): ?User
+    {
+        return $notifiable instanceof User ? $notifiable : null;
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        return ['category' => 'summary', 'icon' => 'chart-bar', 'title' => 'A sua semana', 'body' => (string) $this->toText($notifiable), 'url' => route('dashboard')];
     }
 
     public function toText(object $notifiable): ?string

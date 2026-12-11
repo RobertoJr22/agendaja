@@ -1,6 +1,8 @@
 @php($business = auth()->user()->business)
 @php($inQueue = $business && $business->queue_open ? ($business->queueEntries()->active()->where('status', 'waiting')->count() ?: null) : null)
 @php($openComplaints = $business?->complaints()->open()->count() ?: null)
+@php($unreadNotice = $business?->notices()->unread()->first())
+@php($unreadNotices = $unreadNotice ? $business->notices()->unread()->count() : null)
 @php($newReviews = $business && ! $business->isContactOnly() ? ($business->reviews()->whereNull('reply')->where('created_at', '>=', now()->subDays(14))->count() ?: null) : null)
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -54,11 +56,18 @@
                         <flux:navlist.item icon="star" :href="route('reviews.index')" :current="request()->routeIs('reviews.*')" :badge="$newReviews" wire:navigate>Avaliações</flux:navlist.item>
                     @endif
                     <flux:navlist.item icon="clock" :href="route('schedule.index')" :current="request()->routeIs('schedule.*')" wire:navigate>Horários</flux:navlist.item>
+                    <flux:navlist.item icon="megaphone" :href="route('notices.index')" :current="request()->routeIs('notices.*')" :badge="$unreadNotices" badge:color="red" wire:navigate>Avisos do AgendaJá</flux:navlist.item>
                     <flux:navlist.item icon="building-storefront" :href="route('business.settings')" :current="request()->routeIs('business.settings')" wire:navigate>Negócio</flux:navlist.item>
                 </flux:navlist.group>
             </flux:navlist>
 
             <flux:spacer />
+
+            <!-- Notificações (computador) -->
+            <div class="hidden items-center gap-2 lg:flex">
+                <livewire:notifications.bell place="sidebar" />
+                <a href="{{ route('notifications.index') }}" wire:navigate class="text-sm text-zinc-600 hover:text-brand-600 dark:text-zinc-300">Notificações</a>
+            </div>
 
             <!-- Menu do utilizador (computador) -->
             <flux:dropdown position="bottom" align="start">
@@ -81,6 +90,8 @@
 
             <flux:spacer />
 
+            <livewire:notifications.bell />
+
             <flux:dropdown position="top" align="end">
                 <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
                 <x-user-menu />
@@ -91,6 +102,19 @@
             <div class="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 lg:px-8 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
                 <strong>O seu negócio está suspenso</strong> e não aparece aos clientes{{ $business->suspended_reason ? ': '.$business->suspended_reason : '' }}. <a href="{{ route('report', ['assunto' => 'appeal']) }}" class="font-semibold underline">Pedir revisão</a>
             </div>
+        @endif
+
+        @if ($unreadNotice && ! request()->routeIs('notices.*'))
+            <a href="{{ route('notices.index') }}" wire:navigate @class([
+                'flex items-center gap-2 border-b px-4 py-3 text-sm lg:px-8',
+                'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200' => $unreadNotice->level === 'final',
+                'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200' => $unreadNotice->level === 'warning',
+                'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200' => $unreadNotice->level === 'info',
+            ])>
+                <flux:icon.megaphone variant="mini" class="shrink-0" />
+                <span><strong>{{ $unreadNotice->levelLabel() }} da equipa do AgendaJá.</strong> {{ \Illuminate\Support\Str::limit($unreadNotice->body, 90) }}</span>
+                <span class="ml-auto shrink-0 font-semibold underline">Ler</span>
+            </a>
         @endif
 
         {{ $slot }}

@@ -79,6 +79,7 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
 
         $business = auth()->user()->business()->create(array_map(fn ($v) => $v === '' ? null : $v, $validated));
         $business->createDefaultSchedule();
+        \App\Support\Alerts::newBusiness($business);
 
         if ($business->isContactOnly()) {
             session()->flash('status', 'Negócio criado! Junte o que '.($business->catalogLabel() === 'Menu' ? 'serve' : 'vende').' e as fotos para a sua página ficar completa.');

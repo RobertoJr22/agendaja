@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 use App\Models\User;
 use App\Notifications\Channels\TextChannel;
+use App\Support\Inbox;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -17,9 +18,20 @@ use Illuminate\Notifications\Notification;
  * Vão para a fila, para que um servidor de email lento não atrase a página,
  * e só saem depois de a transação da marcação ficar gravada.
  */
-abstract class BookingNotification extends Notification implements ShouldQueue
+abstract class BookingNotification extends Notification implements ShouldQueue, ShowsInApp
 {
     use Queueable;
+
+    /** Categoria no sininho (para o cliente; o dono recebe em «business»). */
+    protected string $category = 'bookings';
+
+    protected string $icon = 'calendar-days';
+
+    /**
+     * SMS/WhatsApp custam dinheiro: só se mandam se a pessoa não recebe no telemóvel (push),
+     * exceto as essenciais (confirmação, lembretes, cancelamento, alteração).
+     */
+    protected bool $textEvenWithPush = false;
 
     /** Tentativas, se o servidor de email falhar. */
     public int $tries = 3;
@@ -49,8 +61,55 @@ abstract class BookingNotification extends Notification implements ShouldQueue
             return false;
         }
 
+        // Já recebe no telemóvel pelo app: poupa-se o SMS (menos nas essenciais).
+        if (! $this->textEvenWithPush && Inbox::reachesPhone($this->inAppUser($notifiable), $this->inAppCategory($notifiable))) {
+            return false;
+        }
+
         // Dono do negócio: só se os avisos ao dono estiverem ligados.
         return ! ($notifiable instanceof User && ! $notifiable->isClient()) || config('messaging.notify_owner');
+    }
+
+    /** O dono (User) ou a conta do cliente desta marcação (se marcou com conta). */
+    public function inAppUser(object $notifiable): ?User
+    {
+        return $notifiable instanceof User ? $notifiable : $this->booking->user;
+    }
+
+    protected function forOwner(object $notifiable): bool
+    {
+        return $notifiable instanceof User && ! $notifiable->isClient();
+    }
+
+    protected function inAppCategory(object $notifiable): string
+    {
+        return $this->forOwner($notifiable) ? 'business' : $this->category;
+    }
+
+    /** Título no sininho. */
+    protected function inAppTitle(object $notifiable): string
+    {
+        return $this->booking->business->name;
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        $text = $this->toText($notifiable);
+
+        if (! $text) {
+            return null;
+        }
+
+        // O texto do SMS sem os links (no app basta tocar).
+        $body = trim(preg_replace(['~\s*[^.:!?]*:\s*https?://\S+~u', '~\s*https?://\S+~u'], '', $text));
+
+        return [
+            'category' => $this->inAppCategory($notifiable),
+            'icon' => $this->icon,
+            'title' => $this->inAppTitle($notifiable),
+            'body' => $body,
+            'url' => $this->forOwner($notifiable) ? $this->ownerLink() : $this->customerLink(),
+        ];
     }
 
     /** Texto curto para SMS/WhatsApp; null = não envia por texto. */

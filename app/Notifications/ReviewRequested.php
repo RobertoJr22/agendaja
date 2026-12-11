@@ -7,6 +7,22 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente, depois de ser atendido: "Como correu?" com o link para avaliar. */
 class ReviewRequested extends BookingNotification
 {
+    protected string $category = 'promos';
+
+    protected string $icon = 'star';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Como correu?';
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        $entry = parent::inApp($notifiable);
+
+        return $entry ? ['body' => 'Avalie a sua visita a '.$this->booking->business->name.' em 10 segundos.'] + $entry : null;
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $business = $this->booking->business;

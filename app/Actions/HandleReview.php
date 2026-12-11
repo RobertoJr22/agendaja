@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Review;
+use App\Support\Alerts;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -56,12 +57,16 @@ class HandleReview
             throw ValidationException::withMessages(['reviewComment' => 'O comentário pode ter até '.self::MAX_LENGTH.' caracteres.']);
         }
 
-        return $booking->review()->create([
+        $review = $booking->review()->create([
             'business_id' => $booking->business_id,
             'customer_id' => $booking->customer_id,
             'rating' => $rating,
             'comment' => $comment,
         ]);
+
+        Alerts::reviewReceived($review->load(['business.owner', 'customer']));
+
+        return $review;
     }
 
     /** Resposta pública do dono (pode corrigi-la; vazia apaga a resposta). */
@@ -73,7 +78,13 @@ class HandleReview
             throw ValidationException::withMessages(['reply' => 'A resposta pode ter até '.self::MAX_LENGTH.' caracteres.']);
         }
 
+        $hadReply = filled($review->reply);
         $review->update(['reply' => $reply, 'replied_at' => $reply ? now() : null]);
+
+        // Só na primeira resposta (corrigir o texto não volta a avisar).
+        if ($reply && ! $hadReply) {
+            Alerts::reviewReplied($review->load(['business', 'booking.user']));
+        }
 
         return $review;
     }

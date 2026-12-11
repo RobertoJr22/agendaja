@@ -18,6 +18,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Windows (desenvolvimento): o OpenSSL do PHP precisa do openssl.cnf para criar chaves EC (notificações push).
+        if (PHP_OS_FAMILY === 'Windows' && ! getenv('OPENSSL_CONF') && is_file($cnf = dirname(PHP_BINARY).'/extras/ssl/openssl.cnf')) {
+            putenv('OPENSSL_CONF='.$cnf);
+        }
+
         // SMS/WhatsApp: o driver vem de config/messaging.php.
         $this->app->singleton(Messenger::class, fn () => match (config('messaging.driver')) {
             'twilio' => new TwilioMessenger(config('messaging.twilio'), config('messaging.channel'), config('messaging.sms_plain_text')),

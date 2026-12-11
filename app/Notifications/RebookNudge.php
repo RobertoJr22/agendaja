@@ -11,6 +11,22 @@ use Illuminate\Notifications\Messages\MailMessage;
  */
 class RebookNudge extends BookingNotification
 {
+    protected string $category = 'promos';
+
+    protected string $icon = 'arrow-path';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Está na altura de voltar?';
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        $entry = parent::inApp($notifiable);
+
+        return $entry ? ['url' => url($this->booking->business->slug)] + $entry : null;
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $business = $this->booking->business;

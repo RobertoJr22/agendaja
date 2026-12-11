@@ -40,7 +40,8 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
             ->with('owner')
             ->withCount(['bookings', 'reviews', 'posts', 'complaints', 'complaints as open_complaints_count' => fn (Builder $q) => $q->where('status', 'open'),
                 'bookings as cancelled_count' => fn (Builder $q) => $q->where('status', 'cancelled'),
-                'bookings as no_show_count' => fn (Builder $q) => $q->where('status', 'no_show')])
+                'bookings as no_show_count' => fn (Builder $q) => $q->where('status', 'no_show'),
+                'notices', 'notices as unread_notices_count' => fn (Builder $q) => $q->whereNull('read_at')])
             ->withAvg('reviews', 'rating')
             ->when($term !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('name', 'like', "%{$term}%")->orWhere('slug', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")
@@ -67,7 +68,14 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
         $business = Business::query()->findOrFail($this->suspendingId);
         $business->forceFill(['suspended_at' => now(), 'suspended_reason' => $this->reason])->save();
         AdminLog::record('suspendeu negócio', $business->name.' (/'.$business->slug.')', $this->reason);
+        \App\Support\Alerts::businessSuspended($business);
         Flux::modal('suspend')->close();
+        unset($this->businesses);
+    }
+
+    #[\Livewire\Attributes\On('notice-sent')]
+    public function refreshAfterNotice(): void
+    {
         unset($this->businesses);
     }
 
@@ -76,6 +84,7 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
         $business = Business::query()->findOrFail($id);
         $business->forceFill(['suspended_at' => null, 'suspended_reason' => null])->save();
         AdminLog::record('reativou negócio', $business->name.' (/'.$business->slug.')');
+        \App\Support\Alerts::businessRestored($business);
         unset($this->businesses);
     }
 }; ?>
@@ -122,6 +131,9 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
                             @if ($b->suspended_at)
                                 <div class="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">Suspenso: {{ $b->suspended_reason }}</div>
                             @endif
+                            @if ($b->notices_count)
+                                <div class="mt-1 text-xs text-amber-700 dark:text-amber-300">{{ $b->notices_count }} {{ $b->notices_count === 1 ? 'aviso' : 'avisos' }}{{ $b->unread_notices_count ? ' ('.$b->unread_notices_count.' por ler)' : '' }}</div>
+                            @endif
                         </td>
                         <td class="px-4 py-3">
                             <div>{{ $b->owner?->name }}</div>
@@ -148,7 +160,8 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
                             @endif
                         </td>
                         <td class="px-4 py-3 text-zinc-500">{{ $b->created_at->format('d/m/Y') }}</td>
-                        <td class="px-4 py-3 text-right">
+                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                            <flux:button size="sm" variant="ghost" icon="megaphone" wire:click="$dispatch('notice-business', { businessId: {{ $b->id }} })">Avisar</flux:button>
                             @if ($b->suspended_at)
                                 <flux:button size="sm" wire:click="restore({{ $b->id }})" wire:confirm="Reativar {{ $b->name }}?">Reativar</flux:button>
                             @else
@@ -164,6 +177,8 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
     </div>
 
     {{ $this->businesses->links() }}
+
+    <livewire:admin.notice-business />
 
     <flux:modal name="suspend" class="w-full max-w-md">
         <form wire:submit="suspend" class="space-y-5">

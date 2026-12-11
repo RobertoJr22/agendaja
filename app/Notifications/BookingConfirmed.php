@@ -7,6 +7,15 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: confirmação da marcação. */
 class BookingConfirmed extends BookingNotification
 {
+    protected bool $textEvenWithPush = true;
+
+    protected string $icon = 'check-circle';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return ucfirst($this->booking->word()).' confirmada';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $word = $this->booking->word();

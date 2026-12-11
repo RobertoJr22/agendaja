@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\PushSubscriptionController;
+use App\Models\AppNotification;
 use App\Models\BookingMessage;
 use App\Models\ProblemReport;
 use App\Support\Qr;
@@ -34,6 +36,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['verified', 'business'])->group(function () {
         Route::view('dashboard', 'dashboard')->name('dashboard');
         Volt::route('horarios', 'schedule.index')->name('schedule.index');
+        Volt::route('avisos', 'notices.index')->name('notices.index');
 
         // Só para quem aceita marcações (modelo Serviço).
         Route::middleware('mode:servico')->group(function () {
@@ -67,6 +70,18 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Administração da plataforma (users.is_admin; dado por `php artisan app:admin email`)
+    // Notificações (sininho, push no telemóvel e preferências) — para todos com conta.
+    Volt::route('notificacoes', 'notifications.index')->name('notifications.index');
+    Route::get('notificacoes/{item}/abrir', function (AppNotification $item) {
+        abort_unless($item->user_id === auth()->id(), 404);
+        $item->read_at ??= now();
+        $item->save();
+
+        return redirect($item->url ?: route('notifications.index'));
+    })->name('notifications.open');
+    Route::post('push/subscribe', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1')->name('push.subscribe');
+    Route::post('push/unsubscribe', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
+
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         Volt::route('/', 'admin.index')->name('index');
         Volt::route('negocios', 'admin.businesses')->name('businesses');

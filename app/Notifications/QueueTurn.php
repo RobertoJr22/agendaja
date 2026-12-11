@@ -4,14 +4,16 @@ namespace App\Notifications;
 
 use App\Actions\HandleQueue;
 use App\Models\QueueEntry;
+use App\Models\User;
 use App\Notifications\Channels\TextChannel;
+use App\Support\Inbox;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** Fila virtual: «Está quase» (2 pessoas à frente) ou «É a sua vez». Email e SMS/WhatsApp. */
-class QueueTurn extends Notification implements ShouldQueue
+class QueueTurn extends Notification implements ShouldQueue, ShowsInApp
 {
     use Queueable;
 
@@ -27,11 +29,30 @@ class QueueTurn extends Notification implements ShouldQueue
     {
         $channels = filled($notifiable->email ?? null) ? ['mail'] : [];
 
-        if (config('messaging.notifications') && filled($notifiable->routeNotificationFor('text', $this))) {
+        // Se já recebe no telemóvel pelo app, poupa-se o SMS.
+        if (config('messaging.notifications') && filled($notifiable->routeNotificationFor('text', $this)) && ! Inbox::reachesPhone($this->inAppUser($notifiable), 'queue')) {
             $channels[] = TextChannel::class;
         }
 
         return $channels;
+    }
+
+    public function inAppUser(object $notifiable): ?User
+    {
+        return $notifiable instanceof User ? $notifiable : null;
+    }
+
+    public function inApp(object $notifiable): ?array
+    {
+        return [
+            'category' => 'queue',
+            'icon' => 'users',
+            'title' => $this->kind === 'now' ? 'É a sua vez!' : 'Está quase a sua vez',
+            'body' => $this->kind === 'now'
+                ? 'Senha '.$this->entry->number.' em '.$this->entry->business->name.'. Dirija-se ao balcão.'
+                : 'Senha '.$this->entry->number.' em '.$this->entry->business->name.'. Venha a caminho.',
+            'url' => route('queue.show', $this->entry->token),
+        ];
     }
 
     public function toText(object $notifiable): string

@@ -7,6 +7,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o dono: chegou uma marcação nova pela página pública. */
 class NewBookingForOwner extends BookingNotification
 {
+    protected string $icon = 'calendar-days';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Nova '.$this->booking->word();
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         return $this->details((new MailMessage)

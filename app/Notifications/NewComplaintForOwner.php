@@ -8,6 +8,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o dono: um cliente fez uma reclamação privada. */
 class NewComplaintForOwner extends BookingNotification
 {
+    protected string $icon = 'exclamation-triangle';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Nova reclamação';
+    }
+
     public function __construct(public Complaint $complaint)
     {
         parent::__construct($complaint->booking);

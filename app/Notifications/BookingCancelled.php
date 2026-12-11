@@ -8,6 +8,15 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Cancelamento: vai para a outra parte (cliente se foi o dono, dono se foi o cliente). */
 class BookingCancelled extends BookingNotification
 {
+    protected bool $textEvenWithPush = true;
+
+    protected string $icon = 'x-circle';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return ucfirst($this->booking->word()).' cancelada';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $b = $this->booking;

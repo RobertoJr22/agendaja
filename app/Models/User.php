@@ -13,11 +13,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasPushSubscriptions, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -62,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'account_type' => AccountType::class,
             'is_admin' => 'boolean',
             'blocked_at' => 'datetime',
+            'push_muted' => 'array',
         ];
     }
 
@@ -109,6 +111,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function homeRoute(): string
     {
         return $this->isClient() ? 'client.home' : 'dashboard';
+    }
+
+    /** O sininho: notificações dentro do app. */
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class);
     }
 
     /** Marcações feitas (ou recuperadas) com esta conta Cliente. */

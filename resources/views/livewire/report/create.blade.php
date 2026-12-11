@@ -90,7 +90,7 @@ new #[Layout('components.layouts.public')] #[Title('Reportar um problema')] clas
         RateLimiter::hit($key, 3600);
         $user = auth()->user();
 
-        ProblemReport::create([
+        $report = ProblemReport::create([
             'user_id' => $user?->id,
             'role' => $user ? ($user->isClient() ? 'client' : 'business') : 'guest',
             'category' => $this->category,
@@ -100,6 +100,11 @@ new #[Layout('components.layouts.public')] #[Title('Reportar um problema')] clas
             'screenshot_path' => $this->screenshot ? ImageUpload::store($this->screenshot, 'reports', 1600, disk: 'local') : null,
             'page_url' => mb_substr((string) url()->previous(), 0, 300),
         ]);
+
+        // Perigo ou burla: os administradores sabem logo.
+        if ($report->isUrgent()) {
+            \App\Support\Alerts::admins('exclamation-triangle', 'Reporte grave: '.$report->categoryLabel(), $report->body, route('admin.reports'));
+        }
 
         $this->reset(['body', 'screenshot', 'bookingCode']);
         $this->sent = true;

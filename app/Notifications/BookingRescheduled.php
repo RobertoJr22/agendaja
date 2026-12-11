@@ -8,6 +8,15 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Remarcação feita pelo cliente: confirmação para o cliente e aviso para o dono. */
 class BookingRescheduled extends BookingNotification
 {
+    protected bool $textEvenWithPush = true;
+
+    protected string $icon = 'arrow-path';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return ucfirst($this->booking->word()).' alterada';
+    }
+
     public function __construct(Booking $booking, public string $previous, public bool $forOwner = false)
     {
         parent::__construct($booking);

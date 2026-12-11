@@ -8,6 +8,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Para o cliente: o negócio respondeu à reclamação. */
 class ComplaintReplied extends BookingNotification
 {
+    protected string $icon = 'chat-bubble-left-ellipsis';
+
+    protected function inAppTitle(object $notifiable): string
+    {
+        return 'Responderam à sua reclamação';
+    }
+
     public function __construct(public Complaint $complaint)
     {
         parent::__construct($complaint->booking);

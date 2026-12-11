@@ -1,3 +1,5 @@
+import './push';
+
 /**
  * Mapa (OpenStreetMap via Leaflet), usado na página do negócio e para o dono
  * marcar o sítio do negócio. O Leaflet só é carregado nas páginas com mapa.

@@ -7,10 +7,11 @@
         <div class="pointer-events-none fixed inset-x-0 top-0 h-80 bg-gradient-to-b from-brand-100/70 via-brand-50/20 to-transparent dark:from-brand-950/60 dark:via-brand-950/10"></div>
 
         {{-- Cabeçalho da área do cliente --}}
-        <header class="relative border-b border-zinc-200/70 bg-white/70 backdrop-blur-lg dark:border-zinc-800/70 dark:bg-zinc-900/70">
+        <header class="relative z-40 border-b border-zinc-200/70 bg-white/70 backdrop-blur-lg dark:border-zinc-800/70 dark:bg-zinc-900/70">
             <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
                 <a href="{{ route('home') }}" wire:navigate><x-app-logo /></a>
                 <flux:spacer />
+                <livewire:notifications.bell />
                 <flux:dropdown position="bottom" align="end">
                     <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
                     <flux:menu class="w-[220px]">
@@ -22,6 +23,7 @@
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
                         <flux:menu.item :href="route('client.favorites')" icon="heart" wire:navigate>Favoritos</flux:menu.item>
                         <flux:menu.item :href="route('client.profile')" icon="user-circle" wire:navigate>Perfil</flux:menu.item>
+                        <flux:menu.item :href="route('notifications.index')" icon="bell" wire:navigate>Notificações</flux:menu.item>
                         <flux:menu.item :href="route('report')" icon="flag">Reportar um problema</flux:menu.item>
                         @if (auth()->user()->is_admin)
                             <flux:menu.item :href="route('admin.index')" icon="shield-check" wire:navigate>Administração</flux:menu.item>
