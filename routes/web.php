@@ -90,6 +90,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('marcacoes', 'admin.bookings')->name('bookings');
         Volt::route('registo', 'admin.log')->name('log');
         Volt::route('reportes', 'admin.reports')->name('reports');
+        Volt::route('funil', 'admin.funnel')->name('funnel');
         Route::get('reportes/{report}/imagem', function (ProblemReport $report) {
             abort_unless($report->screenshot_path && Storage::disk('local')->exists($report->screenshot_path), 404);
 

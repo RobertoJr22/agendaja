@@ -40,6 +40,7 @@
                     ['admin.users', 'Utilizadores', 'users', null],
                     ['admin.moderation', 'Moderação', 'flag', $toModerate ?: null],
                     ['admin.bookings', 'Marcações', 'calendar-days', null],
+                    ['admin.funnel', 'Funil', 'funnel', null],
                     ['admin.log', 'Registo', 'clipboard-document-list', null],
                 ] as [$route, $label, $icon, $badge])
                     <a href="{{ route($route) }}" wire:navigate @class([

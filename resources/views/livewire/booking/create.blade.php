@@ -21,12 +21,18 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use App\Support\Funnel;
 use Livewire\Volt\Component;
 
 new #[Layout('components.layouts.public')] class extends Component {
     public Business $business;
 
     public int $step = 1;
+
+    /** Até que passo esta visita já chegou (para o funil do admin; cada passo conta uma vez). */
+    #[Locked]
+    public int $funnelReached = 0;
 
     /** @var array<int> */
     public array $selected = [];
@@ -248,6 +254,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         $this->resetErrorBag(['phone', 'phoneCode']);
         $signIn->sendCode($this->phone, 'phone');
         $this->codeSent = true;
+        $this->track('code_sent');
         $this->phoneCode = '';
     }
 
@@ -273,6 +280,7 @@ new #[Layout('components.layouts.public')] class extends Component {
 
         Auth::login($user, remember: true);
         session()->regenerate();
+        $this->track('code_ok');
     }
 
     // ── Favoritos (só contas Cliente) ───────────────────────────────
@@ -318,11 +326,40 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     public function rendering($view): void
     {
+        // Funil: conta cada passo a que a visita chega (uma vez só).
+        if ($this->step > $this->funnelReached && $this->funnelModel()) {
+            foreach (range($this->funnelReached + 1, $this->step) as $n) {
+                $this->track([1 => 'opened', 2 => 'step2', 3 => 'step3'][$n]);
+            }
+            $this->funnelReached = $this->step;
+        }
+
         $view->title($this->business->name.match (true) {
             $this->reserving, $this->staying => ' · Reservar',
             $this->business->isContactOnly() || $this->business->usesTables() || $this->business->usesStays() => '',
             default => ' · Marcar',
         });
+    }
+
+    // ── Funil (onde as pessoas desistem; sem dados pessoais) ────────
+
+    /** O modelo da marcação nesta página, ou null se a página só mostra o contacto. */
+    private function funnelModel(): ?string
+    {
+        $b = $this->business;
+
+        if ($b->isContactOnly() || ($b->usesTables() && ! $this->reserving) || ($b->usesStays() && ! $this->staying)) {
+            return null;
+        }
+
+        return $this->staying ? 'stay' : ($this->reserving ? 'table' : 'service');
+    }
+
+    private function track(string $step): void
+    {
+        if ($model = $this->funnelModel()) {
+            Funnel::hit($step, $this->business, $model);
+        }
     }
 
     // ── Reserva de mesa/lugar ───────────────────────────────────────
@@ -902,6 +939,8 @@ new #[Layout('components.layouts.public')] class extends Component {
             return;
         }
 
+        $this->track('confirm');
+
         $this->validate([
             'guestNames.*' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -1029,6 +1068,8 @@ new #[Layout('components.layouts.public')] class extends Component {
         if ($newAddress && $this->saveAddress) {
             $this->rememberAddress($user);
         }
+
+        $this->track('booked');
 
         $this->redirectRoute('client.home', ['nova' => $booking->id]);
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\FunnelEvent;
 use Illuminate\Support\Facades\Schedule;
 
 // Lembretes (véspera e umas horas antes): corre de 10 em 10 minutos e cada marcação
@@ -11,3 +12,6 @@ Schedule::command('bookings:send-reminders')->everyTenMinutes()->between('06:00'
 Schedule::command('bookings:send-follow-ups reviews')->hourly()->between('09:00', '20:00');
 Schedule::command('bookings:send-follow-ups rebook')->dailyAt('10:00');
 Schedule::command('bookings:send-follow-ups weekly')->weeklyOn(1, '08:00');
+
+// Funil da marcação: apaga os passos com mais de 180 dias (App\Models\FunnelEvent).
+Schedule::command('model:prune', ['--model' => [FunnelEvent::class]])->dailyAt('03:30');
