@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Jobs\NotifyPostFollowers;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Post;
@@ -142,9 +143,18 @@ class Alerts
             return;
         }
 
+        // Na fila: com muitos seguidores, o dono não fica à espera ao publicar.
+        NotifyPostFollowers::dispatch($post)->afterCommit();
+    }
+
+    /** Corre na fila (App\Jobs\NotifyPostFollowers). */
+    public static function sendPostToFollowers(Post $post): void
+    {
+        $business = $post->business;
+
         User::query()
             ->whereIn('id', $business->favorites()->whereNull('service_id')->select('user_id'))
-            ->get()
+            ->lazyById(200)
             ->each(fn (User $user) => self::to($user, 'promos', 'photo', $business->name.' publicou um trabalho novo',
                 $post->caption ? str($post->caption)->limit(120)->toString() : 'Veja as fotos novas nos Trabalhos.', route('feed')));
     }

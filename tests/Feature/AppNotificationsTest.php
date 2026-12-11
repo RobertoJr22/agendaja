@@ -6,6 +6,7 @@ use App\Actions\HandleReview;
 use App\Actions\ManageBooking;
 use App\Actions\PublishPost;
 use App\Enums\PaymentMethod;
+use App\Jobs\NotifyPostFollowers;
 use App\Models\AppNotification;
 use App\Models\Booking;
 use App\Models\Business;
@@ -20,6 +21,7 @@ use App\Support\Inbox;
 use App\Support\Notify;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -143,6 +145,21 @@ class AppNotificationsTest extends TestCase
         $this->assertSame(1, $this->business->owner->appNotifications()->where('title', 'like', '%sucesso')->count());
 
         Alerts::postPublished($post);
+        $this->assertSame(1, $this->client->appNotifications()->where('title', 'like', '%publicou um trabalho novo')->count());
+    }
+
+    public function test_follower_fan_out_runs_on_the_queue(): void
+    {
+        Queue::fake();
+        app(PublishPost::class)->toggleFollow($this->client, $this->business);
+
+        $post = $this->business->posts()->create(['caption' => 'Corte novo']);
+        Alerts::postPublished($post);
+
+        Queue::assertPushed(NotifyPostFollowers::class);
+        $this->assertSame(0, $this->client->appNotifications()->where('title', 'like', '%publicou um trabalho novo')->count());
+
+        (new NotifyPostFollowers($post))->handle();
         $this->assertSame(1, $this->client->appNotifications()->where('title', 'like', '%publicou um trabalho novo')->count());
     }
 

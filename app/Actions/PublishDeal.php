@@ -2,14 +2,12 @@
 
 namespace App\Actions;
 
+use App\Jobs\NotifyDealFollowers;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Deal;
-use App\Models\User;
-use App\Notifications\DealPublished;
 use App\Services\Availability;
 use App\Support\ImageUpload;
-use App\Support\Notify;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  * - vaga: uma hora livre hoje ou amanhã, com desconto opcional; só uma pessoa a marca;
  * - novidade: texto e foto opcional, dura 24 h;
  * - quando uma marcação das próximas 24 h é cancelada, a vaga publica-se sozinha (se o dono deixar).
- * Quem segue o negócio recebe um email quando sai uma vaga.
+ * Quem segue o negócio recebe um aviso (na fila) quando sai uma vaga.
  */
 class PublishDeal
 {
@@ -122,9 +120,7 @@ class PublishDeal
 
     private function notifyFollowers(Deal $deal): void
     {
-        User::query()
-            ->whereHas('favorites', fn ($q) => $q->where('business_id', $deal->business_id)->whereNull('service_id'))
-            ->whereNotNull('email')
-            ->each(fn (User $user) => Notify::send($user, new DealPublished($deal)));
+        // Na fila: com muitos seguidores, o dono não fica à espera ao publicar.
+        NotifyDealFollowers::dispatch($deal)->afterCommit();
     }
 }
