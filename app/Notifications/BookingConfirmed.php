@@ -39,7 +39,7 @@ class BookingConfirmed extends BookingNotification
                 ->action('Pagar o sinal e enviar o comprovativo', $this->customerLink());
         }
 
-        return $this->details((new MailMessage)
+        return $this->withCalendar($this->details((new MailMessage)
             ->subject(ucfirst($word).' confirmada · '.$this->booking->business->name)
             ->greeting('Olá, '.str($notifiable->name)->before(' ').'!')
             ->line("A sua {$word} está confirmada."))
@@ -48,7 +48,7 @@ class BookingConfirmed extends BookingNotification
                 $this->booking->isStay() => 'Paga no local, '.($this->booking->business->stayWords()['unit'] === 'viatura' ? 'no levantamento' : 'à chegada').': '.format_kz($this->booking->total_price).'.',
                 $this->booking->isReservation() => 'Paga o que consumir, no local.',
                 default => 'O pagamento é feito no local, depois do atendimento.',
-            });
+            }));
     }
 
     public function toText(object $notifiable): ?string

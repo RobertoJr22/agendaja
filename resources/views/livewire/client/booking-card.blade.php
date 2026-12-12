@@ -157,6 +157,9 @@ new class extends Component {
             @include('livewire.booking.partials.customer-reschedule', ['embedded' => true])
 
             @if ($status === BookingStatus::Confirmed && ! $isPast)
+                <div class="mt-4 flex justify-center">
+                    @include('livewire.booking.partials.add-to-calendar')
+                </div>
                 @include('livewire.booking.partials.customer-actions', ['embedded' => true])
             @else
                 <div class="mt-5 flex justify-center">

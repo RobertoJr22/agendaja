@@ -5,6 +5,7 @@ use App\Models\AppNotification;
 use App\Models\Booking;
 use App\Models\BookingMessage;
 use App\Models\ProblemReport;
+use App\Support\CalendarEvent;
 use App\Support\PersonalData;
 use App\Support\Qr;
 use Illuminate\Support\Facades\Route;
@@ -136,6 +137,16 @@ Volt::route('marcacao/{token}', 'booking.show')
     ->where('token', '[A-Za-z0-9]{48}')
     ->middleware('offline')
     ->name('booking.show');
+
+// «Adicionar ao calendário»: o ficheiro .ics da marcação (iPhone, Outlook e outros).
+Route::get('marcacao/{token}/calendario.ics', function (string $token) {
+    $booking = Booking::where('manage_token', $token)->with('business')->firstOrFail();
+
+    return response(CalendarEvent::ics($booking), 200, [
+        'Content-Type' => 'text/calendar; charset=utf-8',
+        'Content-Disposition' => 'inline; filename="'.CalendarEvent::filename($booking).'"',
+    ]);
+})->where('token', '[A-Za-z0-9]{48}')->name('booking.calendar');
 
 // Notas de voz das mensagens: só com o link assinado que a página da marcação mostra.
 Route::get('voz/{message}', function (BookingMessage $message) {

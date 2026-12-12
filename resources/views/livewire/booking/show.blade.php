@@ -177,6 +177,12 @@ new #[Layout('components.layouts.public')] class extends Component {
 
     @include('livewire.booking.partials.customer-deposit')
 
+    @if (\App\Support\CalendarEvent::available($booking))
+        <div class="mt-4 flex justify-center animate-fade-up [animation-delay:300ms]">
+            @include('livewire.booking.partials.add-to-calendar')
+        </div>
+    @endif
+
     {{-- Guardar o link --}}
     @if ($status === BookingStatus::Confirmed)
         <div class="mt-4 flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm animate-fade-up [animation-delay:340ms] dark:border-brand-900 dark:bg-brand-950/50"

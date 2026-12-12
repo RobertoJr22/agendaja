@@ -29,8 +29,10 @@ class BookingRescheduled extends BookingNotification
             ->greeting($this->forOwner ? 'Marcação remarcada' : 'Olá, '.str($this->booking->customer->name)->before(' ').'!')
             ->line('Antes: '.$this->previous.'. Novo horário:');
 
-        return $this->details($mail)
+        $mail = $this->details($mail)
             ->action($this->forOwner ? 'Abrir agenda' : 'Ver a marcação', $this->forOwner ? $this->ownerLink() : $this->customerLink());
+
+        return $this->forOwner ? $mail : $this->withCalendar($mail);
     }
 
     public function toText(object $notifiable): ?string

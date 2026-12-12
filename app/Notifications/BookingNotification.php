@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 use App\Models\User;
 use App\Notifications\Channels\TextChannel;
+use App\Support\CalendarEvent;
 use App\Support\Inbox;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -173,6 +174,16 @@ abstract class BookingNotification extends Notification implements ShouldQueue, 
 
         return $mail
             ->line('**Onde:** '.$b->business->name.($b->business->address ? ' — '.$b->business->address : ''));
+    }
+
+    /** Anexa a marcação em .ics: o Gmail e o iPhone mostram logo «Adicionar ao calendário». */
+    protected function withCalendar(MailMessage $mail): MailMessage
+    {
+        $booking = $this->booking->fresh() ?? $this->booking;
+
+        return CalendarEvent::available($booking)
+            ? $mail->attachData(CalendarEvent::ics($booking), CalendarEvent::filename($booking), ['mime' => 'text/calendar; charset=utf-8'])
+            : $mail;
     }
 
     protected function customerLink(): string
