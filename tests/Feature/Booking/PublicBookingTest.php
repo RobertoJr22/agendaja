@@ -117,6 +117,7 @@ class PublicBookingTest extends TestCase
         $this->assertSame($bruno->id, $booking->staff_member_id);
         $this->assertTrue($booking->staff_requested);
 
+        auth()->logout(); // com sessão, o cliente vai para «Marcações»; aqui vê-se a página pelo link
         $this->get(route('booking.show', $booking->manage_token))->assertSee('Vai ser atendido por')->assertSee('Bruno Lopes');
 
         // Depois de concluída, o texto passa para o passado.

@@ -165,6 +165,7 @@ class StayTest extends TestCase
         $this->assertSame(3, $booking->guests);
         $this->assertSame($client->id, $booking->user_id);
 
+        auth()->logout(); // com sessão, o cliente vai para «Marcações»; aqui vê-se a página pelo link
         $this->get(route('booking.show', $booking->manage_token))
             ->assertOk()
             ->assertSee('Suite · 2 noites · 3 pessoas')

@@ -170,6 +170,7 @@ class ReservationTest extends TestCase
         $this->assertSame(BookingStatus::Confirmed, $booking->status);
 
         // Na área do cliente e no link privado: a reserva, sem "Remarcar".
+        auth()->logout(); // com sessão, o cliente vai para «Marcações»; aqui vê-se a página pelo link
         $this->get(route('booking.show', $booking->manage_token))->assertOk()
             ->assertSee('Mesa para 4 pessoas · Sala VIP')
             ->assertSee('Cancelar reserva')

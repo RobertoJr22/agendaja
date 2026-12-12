@@ -161,4 +161,27 @@ class ExploreTest extends TestCase
     {
         $this->actingAs(User::factory()->client()->create())->get(route('client.home'))->assertSee(route('explore'));
     }
+
+    public function test_map_shows_the_filtered_businesses_with_a_pin(): void
+    {
+        $this->listed('Barbearia Kilamba', ['latitude' => -8.99, 'longitude' => 13.27]);
+        $this->listed('Barbearia Sem Pino');
+        $this->listed('Farmácia Viva', ['category' => 'farmacia', 'latitude' => -8.83, 'longitude' => 13.24]);
+
+        // Na lista não se calcula o mapa.
+        $this->assertSame([], Volt::test('explore.index')->instance()->mapPoints);
+
+        $page = Volt::test('explore.index')->call('setView', 'mapa');
+        $points = collect($page->instance()->mapPoints);
+        $this->assertEqualsCanonicalizing(['Barbearia Kilamba', 'Farmácia Viva'], $points->pluck('name')->all());
+        $this->assertSame(1, $page->instance()->withoutPin);
+        $this->assertSame('Ver e marcar', $points->firstWhere('name', 'Barbearia Kilamba')['action']);
+        $page->assertSee('1 negócio ainda não marcou');
+
+        // Os filtros também valem para o mapa.
+        $page->set('q', 'farmácia');
+        $this->assertSame(['Farmácia Viva'], collect($page->instance()->mapPoints)->pluck('name')->all());
+
+        $this->get(route('explore', ['ver' => 'mapa']))->assertOk()->assertSee('Perto de mim');
+    }
 }

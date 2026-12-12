@@ -181,6 +181,7 @@ class RentPeriodsBookingTest extends TestCase
         $this->assertSame('hour', $booking->rentPeriod());
         $this->assertSame('2026-12-10 09:00', $booking->starts_at->format('Y-m-d H:i'));
 
+        auth()->logout(); // com sessão, o cliente vai para «Marcações»; aqui vê-se a página pelo link
         $this->get(route('booking.show', $booking->manage_token))->assertOk()->assertSee('Toyota Hilux · 3 horas · 2 pessoas');
     }
 

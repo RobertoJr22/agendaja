@@ -152,6 +152,24 @@ class ClientAccountTest extends TestCase
             ->assertDontSee('wire:key="bc-'.$upcoming->id.'"', false);
     }
 
+    public function test_booking_links_open_inside_the_client_area(): void
+    {
+        $booking = $this->bookFor($this->client);
+        $guest = $this->bookFor(null, '2026-12-07 11:00', '924000000', 'outra@exemplo.ao');
+
+        // Sem sessão: a página da marcação abre e convida a criar conta.
+        $this->get(route('booking.show', $booking->manage_token))->assertOk()->assertSee('Abrir as minhas marcações')->assertDontSee('Guarde este link');
+        $this->get(route('booking.show', $guest->manage_token))->assertOk()->assertSee('Criar conta');
+
+        // Com sessão: vai direto para «Marcações», com a marcação aberta.
+        $this->actingAs($this->client)->get(route('booking.show', $booking->manage_token))
+            ->assertRedirect(route('client.home', ['ver' => $booking->id]));
+        $this->get(route('client.home', ['ver' => $booking->id]))->assertOk()->assertSee('aria-expanded="true"', false);
+
+        // A marcação de outra pessoa não é desviada.
+        $this->get(route('booking.show', $guest->manage_token))->assertOk();
+    }
+
     public function test_card_expands_and_manages_the_booking(): void
     {
         $booking = $this->bookFor($this->client);

@@ -18,6 +18,10 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
     #[Url(as: 'nova')]
     public ?int $newId = null;
 
+    /** Marcação a abrir (vem dos links dos emails e SMS: /marcacao/{token} com sessão iniciada). */
+    #[Url(as: 'ver')]
+    public ?int $openId = null;
+
     // "Adicionar marcação" feita antes de ter conta
     public bool $claiming = false;
     public string $claimCode = '';
@@ -155,7 +159,7 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
     @else
         <div class="space-y-3">
             @foreach ($list as $booking)
-                <livewire:client.booking-card :booking="$booking" :open="$booking->id === $newId" :is-new="$booking->id === $newId" :key="'bc-'.$booking->id" />
+                <livewire:client.booking-card :booking="$booking" :open="in_array($booking->id, [$newId, $openId], true)" :is-new="$booking->id === $newId" :key="'bc-'.$booking->id" />
             @endforeach
         </div>
     @endif

@@ -21,6 +21,13 @@ new #[Layout('components.layouts.public')] class extends Component {
         $this->booking = Booking::where('manage_token', $token)
             ->with(['business.owner', 'customer', 'items', 'staffMember', 'complaint', 'review'])
             ->firstOrFail();
+
+        // Cliente com conta: a marcação abre na área «Marcações», onde estão todas.
+        if (auth()->check() && auth()->user()->isClient() && auth()->id() === $this->booking->user_id) {
+            $past = $this->booking->status !== BookingStatus::Confirmed || $this->booking->ends_at->isPast();
+
+            $this->redirectRoute('client.home', array_filter(['ver' => $this->booking->id, 'tab' => $past ? 'historico' : null]));
+        }
     }
 
     public function rendering($view): void
@@ -183,16 +190,17 @@ new #[Layout('components.layouts.public')] class extends Component {
         </div>
     @endif
 
-    {{-- Guardar o link --}}
+    {{-- Onde voltar a ver a marcação (sem ter de guardar links) --}}
     @if ($status === BookingStatus::Confirmed)
-        <div class="mt-4 flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm animate-fade-up [animation-delay:340ms] dark:border-brand-900 dark:bg-brand-950/50"
-             x-data="{ copied: false }">
-            <flux:icon.bookmark variant="mini" class="shrink-0 text-brand-600" />
-            <span class="flex-1 text-brand-900 dark:text-brand-100">Guarde este link para ver a marcação, avisar de um atraso{{ $this->canCancel() ? ', remarcar ou cancelar' : '' }}. Também o enviámos por email.</span>
-            <flux:button size="sm" x-on:click="navigator.clipboard.writeText(window.location.href.split('?')[0]); copied = true; setTimeout(() => copied = false, 2000)">
-                <span x-show="!copied">Copiar link</span>
-                <span x-show="copied" x-cloak>Copiado!</span>
-            </flux:button>
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm animate-fade-up [animation-delay:340ms] dark:border-brand-900 dark:bg-brand-950/50">
+            <flux:icon.calendar-days variant="mini" class="shrink-0 text-brand-600" />
+            @if ($booking->user_id)
+                <span class="min-w-0 flex-1 text-brand-900 dark:text-brand-100">Esta {{ $booking->word() }} fica sempre na sua conta, em <strong>Marcações</strong>. É lá que pode {{ $this->canCancel() ? 'avisar de um atraso, remarcar ou cancelar' : 'avisar de um atraso' }}.</span>
+                <flux:button size="sm" variant="primary" :href="route('client.home', ['ver' => $booking->id])">Abrir as minhas marcações</flux:button>
+            @else
+                <span class="min-w-0 flex-1 text-brand-900 dark:text-brand-100">Para voltar aqui, abra a mensagem que lhe enviámos. Ou crie uma conta grátis e veja todas as suas marcações num só lugar.</span>
+                <flux:button size="sm" variant="primary" :href="route('register')">Criar conta</flux:button>
+            @endif
         </div>
     @endif
 

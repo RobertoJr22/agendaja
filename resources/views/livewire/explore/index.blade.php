@@ -41,6 +41,13 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     #[Url(as: 'domicilio')]
     public bool $atHome = false;
 
+    /** «lista» ou «mapa». */
+    #[Url(as: 'ver', except: 'lista')]
+    public string $view = 'lista';
+
+    /** Pinos no mapa, no máximo (os mais bem avaliados primeiro). */
+    public const MAP_LIMIT = 300;
+
     /** Só quem aceita reservas online. */
     #[Url(as: 'reserva')]
     public bool $bookable = false;
@@ -79,8 +86,76 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             || $this->openNow || $this->atHome || $this->bookable || $this->maxPrice !== '';
     }
 
+    public function setView(string $value): void
+    {
+        $this->view = $value === 'mapa' ? 'mapa' : 'lista';
+    }
+
     #[Computed]
     public function businesses()
+    {
+        return $this->filtered()
+            ->withMin(['services as min_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
+            ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
+            ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
+            ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
+            ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
+            ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
+            ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews')
+            ->with('workingHours')
+            // Negócios com fotos primeiro: é o que os clientes procuram (e incentiva os donos).
+            ->orderByRaw('case when logo_path is null and cover_path is null then 1 else 0 end')
+            ->orderBy('name')
+            ->paginate(self::PER_PAGE);
+    }
+
+    /** Os negócios dos filtros com o sítio marcado no mapa (só no modo «Mapa»). */
+    #[Computed]
+    public function mapPoints(): array
+    {
+        if ($this->view !== 'mapa') {
+            return [];
+        }
+
+        $now = now();
+
+        return $this->filtered()
+            ->whereNotNull('latitude')->whereNotNull('longitude')
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews')
+            ->with('workingHours')
+            ->orderByDesc('reviews_avg_rating')
+            ->limit(self::MAP_LIMIT)
+            ->get()
+            ->map(fn (Business $b) => [
+                'id' => $b->id,
+                'lat' => (float) $b->latitude,
+                'lng' => (float) $b->longitude,
+                'name' => $b->name,
+                'category' => $b->categoryLabel(),
+                'place' => $b->locationLine(),
+                'rating' => $b->reviews_count ? number_format((float) $b->reviews_avg_rating, 1, ',', '') : null,
+                'reviews' => $b->reviews_count,
+                'open' => $b->isOpenAt($now),
+                'logo' => $b->logoUrl(),
+                'url' => url($b->slug),
+                'action' => $b->isContactOnly() || ($b->usesStays() && ! $b->takesStays()) || ($b->usesTables() && ! $b->takesReservations()) ? 'Ver e contactar' : ($b->usesStays() || $b->usesTables() ? 'Ver e reservar' : 'Ver e marcar'),
+            ])->all();
+    }
+
+    /** Quantos dos negócios dos filtros não têm o sítio no mapa. */
+    #[Computed]
+    public function withoutPin(): int
+    {
+        return $this->view === 'mapa'
+            ? $this->filtered()->where(fn (Builder $q) => $q->whereNull('latitude')->orWhereNull('longitude'))->count()
+            : 0;
+    }
+
+    /** A pesquisa e os filtros escolhidos (a lista e o mapa mostram os mesmos negócios). */
+    private function filtered(): Builder
     {
         $term = trim($this->q);
         $now = CarbonImmutable::now();
@@ -113,21 +188,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             // Ao domicílio: com serviços ao domicílio e, se escolheu município, que o atenda (zonas vazias = todos).
             ->when($this->atHome, fn (Builder $q) => $q->whereHas('services', fn (Builder $s) => $s->where('is_active', true)->atHome())
                 ->when($this->municipality !== '', fn (Builder $q) => $q->where(fn (Builder $z) => $z->whereNull('home_zones')->orWhereJsonContains('home_zones', $this->municipality))))
-            ->when((int) $this->maxPrice > 0, fn (Builder $q) => $q->whereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('price', '<=', (int) $this->maxPrice)))
-            ->withMin(['services as min_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
-            ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
-            ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
-            ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
-            ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
-            ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
-            ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
-            ->withAvg('reviews', 'rating')
-            ->withCount('reviews')
-            ->with('workingHours')
-            // Negócios com fotos primeiro: é o que os clientes procuram (e incentiva os donos).
-            ->orderByRaw('case when logo_path is null and cover_path is null then 1 else 0 end')
-            ->orderBy('name')
-            ->paginate(self::PER_PAGE);
+            ->when((int) $this->maxPrice > 0, fn (Builder $q) => $q->whereHas('services', fn (Builder $s) => $s->where('is_active', true)->where('price', '<=', (int) $this->maxPrice)));
     }
 
     /** "Hoje às 14:30", "Amanhã às 09:00" ou "sex, 12 dez às 09:00". */
@@ -213,17 +274,53 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     {{-- Resultados --}}
     @php($results = $this->businesses)
 
-    <div class="mb-3 flex items-center justify-between text-sm text-zinc-500" aria-live="polite">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-500" aria-live="polite">
         <span>
             {{ $results->total() }} {{ $results->total() === 1 ? 'negócio' : 'negócios' }}
             <span wire:loading class="ml-1 text-brand-600">· a procurar…</span>
         </span>
-        @if ($this->hasFilters)
-            <button type="button" wire:click="clearFilters" class="font-medium text-brand-700 hover:underline dark:text-brand-300">Limpar filtros</button>
-        @endif
+        <div class="flex items-center gap-4">
+            @if ($this->hasFilters)
+                <button type="button" wire:click="clearFilters" class="font-medium text-brand-700 hover:underline dark:text-brand-300">Limpar filtros</button>
+            @endif
+            {{-- Lista ou mapa --}}
+            <div class="inline-flex rounded-full bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist" aria-label="Ver como">
+                @foreach (['lista' => ['Lista', 'squares-2x2'], 'mapa' => ['Mapa', 'map']] as $key => [$label, $icon])
+                    <button type="button" role="tab" wire:click="setView('{{ $key }}')" aria-selected="{{ $view === $key ? 'true' : 'false' }}" @class([
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition',
+                        'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-white' => $view === $key,
+                        'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200' => $view !== $key,
+                    ])><flux:icon :name="$icon" variant="micro" /> {{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
     </div>
 
-    @if ($results->isEmpty())
+    @if ($view === 'mapa')
+        {{-- Mapa: os mesmos negócios da lista, com o sítio marcado. O Leaflet só carrega aqui. --}}
+        <div x-data="exploreMap()" class="animate-fade-in">
+            <script type="application/json" x-ref="points">@json($this->mapPoints)</script>
+            <div class="relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <div wire:ignore><div x-ref="map" class="h-[65vh] min-h-80 w-full bg-zinc-100 dark:bg-zinc-800"></div></div>
+                <button type="button" x-on:click="nearMe()" x-bind:disabled="locating"
+                    class="absolute bottom-4 left-1/2 z-[500] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-zinc-900 shadow-[var(--shadow-lift)] transition active:scale-95 dark:bg-zinc-900 dark:text-white">
+                    <flux:icon.map-pin variant="mini" class="text-brand-600" />
+                    <span x-text="locating ? 'A procurar…' : 'Perto de mim'"></span>
+                </button>
+            </div>
+            <p x-show="error" x-text="error" x-cloak class="mt-2 text-sm text-red-600"></p>
+            <p class="mt-2 text-sm text-zinc-500">
+                @if (count($this->mapPoints) === 0)
+                    Nenhum destes negócios marcou ainda o sítio no mapa. Veja-os na <button type="button" wire:click="setView('lista')" class="font-semibold text-brand-700 underline dark:text-brand-300">lista</button>.
+                @else
+                    Toque num pino para ver o negócio.
+                    @if ($this->withoutPin)
+                        {{ $this->withoutPin === 1 ? '1 negócio ainda não marcou' : $this->withoutPin.' negócios ainda não marcaram' }} o sítio: está{{ $this->withoutPin === 1 ? '' : 'ão' }} na <button type="button" wire:click="setView('lista')" class="font-semibold text-brand-700 underline dark:text-brand-300">lista</button>.
+                    @endif
+                @endif
+            </p>
+        </div>
+    @elseif ($results->isEmpty())
         <div class="card px-6 py-14 text-center animate-fade-in">
             <flux:icon.magnifying-glass class="mx-auto size-10 text-zinc-300 dark:text-zinc-600" />
             <p class="mt-3 font-semibold">Nenhum negócio encontrado</p>
