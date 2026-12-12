@@ -6,6 +6,8 @@ use App\Enums\BookingStatus;
 use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Enums\ServiceLocation;
+use App\Jobs\NotifyWaitlist;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -211,6 +213,31 @@ class Booking extends Model
                 ->active()
                 ->ordered()
                 ->value('id');
+        });
+
+        // Quem marca nesse dia já não precisa do aviso «Avisa-me se abrir vaga».
+        static::created(function (Booking $booking) {
+            if ($booking->user_id && $booking->starts_at) {
+                WaitlistEntry::where('user_id', $booking->user_id)->where('business_id', $booking->business_id)
+                    ->whereDate('date', $booking->starts_at->toDateString())->delete();
+            }
+        });
+
+        // Abriu uma hora (cancelamento ou remarcação): avisa quem está à espera nesse dia.
+        static::updated(function (Booking $booking) {
+            if ($booking->isStay()) {
+                return;
+            }
+
+            $cancelled = $booking->wasChanged('status') && $booking->status === BookingStatus::Cancelled
+                && $booking->getOriginal('status') === BookingStatus::Confirmed;
+            $moved = $booking->wasChanged('starts_at') && $booking->status === BookingStatus::Confirmed;
+            $day = $moved ? CarbonImmutable::parse($booking->getOriginal('starts_at')) : $booking->starts_at;
+
+            if (($cancelled || $moved) && $day && $day->isFuture()
+                && WaitlistEntry::where('business_id', $booking->business_id)->whereDate('date', $day->toDateString())->waiting()->exists()) {
+                NotifyWaitlist::dispatch($booking->business, $day->toDateString())->afterCommit();
+            }
         });
 
         // O profissional fica ocupado desde a saída para o domicílio (deslocação antes do atendimento).

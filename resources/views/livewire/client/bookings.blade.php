@@ -46,6 +46,19 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
     }
 
     #[On('booking-changed')]
+    /** Avisos «Avisa-me se abrir vaga» ainda à espera. */
+    #[Computed]
+    public function waits()
+    {
+        return auth()->user()->waitlistEntries()->waiting()->with('business')->orderBy('date')->get();
+    }
+
+    public function removeWait(int $id): void
+    {
+        auth()->user()->waitlistEntries()->whereKey($id)->delete();
+        unset($this->waits);
+    }
+
     public function refreshLists(): void
     {
         unset($this->upcoming, $this->history);
@@ -93,6 +106,23 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
             <flux:icon.chevron-right />
         </a>
     @endforeach
+
+    @if ($this->waits->isNotEmpty())
+        <section class="card mb-5 p-4 animate-fade-up" aria-label="Avisos de vaga">
+            <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold"><flux:icon.bell-alert variant="mini" class="text-brand-600" /> À espera de vaga</h2>
+            <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                @foreach ($this->waits as $wait)
+                    <li wire:key="wait-{{ $wait->id }}" class="flex items-center gap-3 py-2 text-sm">
+                        <a href="{{ $wait->bookingUrl() }}" class="min-w-0 flex-1">
+                            <span class="block truncate font-medium">{{ $wait->business->name }} · {{ $wait->what() }}</span>
+                            <span class="text-zinc-500 first-letter:uppercase">{{ $wait->date->translatedFormat('D, j \d\e F') }}{{ $wait->period !== 'any' ? ' · '.mb_strtolower($wait->periodLabel()) : '' }}</span>
+                        </a>
+                        <flux:button size="xs" variant="ghost" icon="x-mark" wire:click="removeWait({{ $wait->id }})" aria-label="Apagar aviso" />
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     <div class="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-zinc-200/60 p-1 text-sm font-semibold dark:bg-zinc-800" role="tablist">
         @foreach (['proximas' => ['Próximas', $this->upcoming->count()], 'historico' => ['Histórico', $this->history->count()]] as $key => [$label, $count])

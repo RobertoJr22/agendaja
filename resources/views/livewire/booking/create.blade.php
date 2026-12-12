@@ -8,6 +8,7 @@ use App\Services\TableAvailability;
 use App\Actions\PhoneSignIn;
 use App\Enums\ServiceLocation;
 use App\Models\ClientAddress;
+use App\Models\WaitlistEntry;
 use Illuminate\Validation\Rule;
 use App\Models\Business;
 use App\Models\User;
@@ -87,6 +88,10 @@ new #[Layout('components.layouts.public')] class extends Component {
     public string $home_landmark = '';
     public bool $saveAddress = true;
 
+    // «Avisa-me se abrir vaga» (App\Models\WaitlistEntry)
+    public bool $waitOpen = false;
+    public string $waitPeriod = 'any';
+
     public function mount(Business $business): void
     {
         // Negócio suspenso pelo administrador: a página não existe para o público.
@@ -125,6 +130,24 @@ new #[Layout('components.layouts.public')] class extends Component {
         }
 
         $this->restoreDraft();
+
+        // Vindo do aviso «Abriu vaga» (?dia=…&servicos=… ou &pessoas=…): já no dia certo.
+        $day = (string) request('dia');
+        if ($this->step === 1 && ! $this->staying && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && collect($this->days)->contains(fn ($d) => $d['date'] === $day && $d['open'])) {
+            if ($this->reserving && ($people = (int) request('pessoas')) > 0) {
+                $this->setParty($people);
+            }
+
+            if ($this->reserving || $this->selected !== []) {
+                $this->goToSchedule();
+
+                if ($this->step === 2) {
+                    $this->date = $day;
+                    $this->time = null;
+                    unset($this->availableTimes);
+                }
+            }
+        }
     }
 
     // ── Entrar com Google a meio da marcação ────────────────────────
@@ -895,6 +918,120 @@ new #[Layout('components.layouts.public')] class extends Component {
     {
         $this->date = $date;
         $this->time = null;
+        $this->waitOpen = false;
+        unset($this->waitEntry);
+    }
+
+    // ── «Avisa-me se abrir vaga» ────────────────────────────────────
+
+    /** Pode pedir aviso neste dia? (serviços para 1 pessoa, ou mesa; não nas estadias) */
+    #[Computed]
+    public function canWait(): bool
+    {
+        return $this->date !== null && ! $this->staying && $this->people === 1 && $this->place === 'on_site'
+            && ($this->reserving || $this->selected !== []);
+    }
+
+    /**
+     * Partes do dia em que se pode pedir aviso: o negócio está aberto e já não há
+     * horas livres (se há, marca-se já). Com o dia todo cheio, também «Qualquer hora».
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function waitPeriods(): array
+    {
+        if (! $this->canWait) {
+            return [];
+        }
+
+        $day = CarbonImmutable::parse($this->date);
+        $open = $this->business->workingHours()->where('weekday', $day->dayOfWeek)->get()
+            ->map(fn ($h) => [(int) substr($h->opens_at, 0, 2), (int) ceil(((int) substr($h->closes_at, 0, 2) * 60 + (int) substr($h->closes_at, 3, 2)) / 60)]);
+        $free = collect($this->availableTimes)->flatten()->map(fn ($t) => (int) substr($t, 0, 2));
+
+        return collect(WaitlistEntry::PERIODS)
+            ->filter(fn ($p, $key) => $key !== 'any' || $free->isEmpty())
+            ->filter(fn ($p) => $open->contains(fn ($h) => $h[0] < $p[2] && $h[1] > $p[1]))
+            ->reject(fn ($p) => $free->contains(fn ($h) => $h >= $p[1] && $h < $p[2]))
+            ->keys()->values()->all();
+    }
+
+    /** O aviso que este cliente já pediu para este dia (se houver). */
+    #[Computed]
+    public function waitEntry(): ?WaitlistEntry
+    {
+        $user = auth()->user();
+
+        return $user && $this->date
+            ? WaitlistEntry::where('user_id', $user->id)->where('business_id', $this->business->id)->whereDate('date', $this->date)->waiting()->first()
+            : null;
+    }
+
+    public function openWait()
+    {
+        // Sem conta não há para onde avisar: entra e volta a esta página.
+        if (! auth()->check()) {
+            session()->put('url.intended', route('booking.public', array_filter([
+                'business' => $this->business->slug, 'dia' => $this->date,
+                'servicos' => $this->selected ? implode(',', $this->selected) : null, 'pessoas' => $this->reserving ? $this->party : null,
+            ])));
+
+            return $this->redirectRoute('login');
+        }
+
+        $this->waitPeriod = $this->waitPeriods[0] ?? 'any';
+        $this->waitOpen = true;
+    }
+
+    public function joinWaitlist(): void
+    {
+        $user = auth()->user();
+
+        if (! $user?->isClient()) {
+            $this->addError('wait', 'Para receber avisos, entre com uma conta Cliente.');
+
+            return;
+        }
+
+        if (! $this->canWait || ! array_key_exists($this->waitPeriod, WaitlistEntry::PERIODS)) {
+            return;
+        }
+
+        if (! in_array($this->waitPeriod, $this->waitPeriods, true)) {
+            $this->addError('wait', 'Nesta parte do dia ainda há horas livres (ou o negócio está fechado). Escolha outra.');
+
+            return;
+        }
+
+        $active = WaitlistEntry::where('user_id', $user->id)->waiting()->whereDate('date', '!=', $this->date)->count();
+
+        if ($active >= WaitlistEntry::MAX_ACTIVE) {
+            $this->addError('wait', 'Já tem '.WaitlistEntry::MAX_ACTIVE.' avisos ativos. Apague um em «As minhas marcações».');
+
+            return;
+        }
+
+        WaitlistEntry::updateOrCreate(
+            ['user_id' => $user->id, 'business_id' => $this->business->id, 'date' => $this->date],
+            [
+                'period' => $this->waitPeriod,
+                'service_ids' => $this->reserving ? null : array_values($this->selected),
+                'staff_member_id' => $this->reserving ? null : $this->staffId,
+                'party_size' => $this->reserving ? $this->party : null,
+                'zone_id' => $this->reserving ? $this->zoneId : null,
+                'notified_at' => null,
+            ],
+        );
+
+        $this->waitOpen = false;
+        unset($this->waitEntry);
+    }
+
+    public function leaveWaitlist(): void
+    {
+        $this->waitEntry?->delete();
+        unset($this->waitEntry);
     }
 
     public function selectTime(string $time): void
@@ -1465,9 +1602,11 @@ new #[Layout('components.layouts.public')] class extends Component {
                             <div class="card px-6 py-10 text-center animate-fade-in">
                                 <flux:icon.calendar-days class="mx-auto mb-2 size-8 text-zinc-300" />
                                 <p class="font-medium">Sem horários livres neste dia</p>
-                                <p class="text-sm text-zinc-500">Experimente outro dia.</p>
+                                <p class="text-sm text-zinc-500">Experimente outro dia{{ $this->canWait ? ', ou peça para ser avisado se abrir vaga' : '' }}.</p>
                             </div>
                         @endforelse
+
+                        @include('livewire.booking.partials.waitlist', ['full' => empty($this->availableTimes)])
                     </div>
                 </section>
             @endif
