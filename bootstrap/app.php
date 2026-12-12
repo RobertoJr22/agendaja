@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AllowOfflineCopy;
 use App\Http\Middleware\EnsureAccountType;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureBusinessIsSetUp;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'account' => EnsureAccountType::class,
             'mode' => EnsureBusinessMode::class,
             'admin' => EnsureAdmin::class,
+            'offline' => AllowOfflineCopy::class,
         ]);
         $middleware->web(append: [LogoutBlockedUsers::class]);
     })

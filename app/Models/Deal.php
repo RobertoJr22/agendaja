@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Novidade de 24 h: uma vaga de última hora (com desconto opcional) ou uma novidade com texto e foto.
@@ -33,7 +33,7 @@ class Deal extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (Deal $deal) => $deal->photo_path && Storage::disk('public')->delete($deal->photo_path));
+        static::deleted(fn (Deal $deal) => ImageUpload::delete($deal->photo_path));
     }
 
     public function business(): BelongsTo
@@ -69,7 +69,7 @@ class Deal extends Model
 
     public function photoUrl(): ?string
     {
-        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+        return ImageUpload::smallUrl($this->photo_path); // só aparece em miniatura
     }
 
     /** "Hoje às 15:00" / "Amanhã às 09:30". */

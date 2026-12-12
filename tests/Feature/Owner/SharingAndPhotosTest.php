@@ -76,7 +76,7 @@ class SharingAndPhotosTest extends TestCase
         $this->get(url('barbearia-teste'))
             ->assertSee($business->coverUrl())
             ->assertSee($business->logoUrl())
-            ->assertSee($business->photos->first()->url());
+            ->assertSee($business->photos->first()->smallUrl());
 
         // Pôr a segunda em primeiro, apagar e trocar o logótipo.
         $second = $business->photos->last();

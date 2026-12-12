@@ -12,14 +12,17 @@ use Livewire\Volt\Volt;
 // A página de apresentação é só para quem não entrou; com sessão, o início é o feed «Trabalhos».
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('feed') : view('welcome');
-})->name('home');
+})->middleware('offline')->name('home');
+
+// Página «Sem internet» (o telemóvel guarda-a para mostrar quando não há rede; public/sw.js).
+Route::view('offline', 'offline')->name('offline');
 
 // Termos e privacidade (públicos)
-Route::view('termos', 'legal.terms')->name('legal.terms');
-Volt::route('explorar', 'explore.index')->name('explore');
-Volt::route('trabalhos', 'feed.index')->name('feed');
+Route::view('termos', 'legal.terms')->middleware('offline')->name('legal.terms');
+Volt::route('explorar', 'explore.index')->middleware('offline')->name('explore');
+Volt::route('trabalhos', 'feed.index')->middleware('offline')->name('feed');
 Volt::route('reportar', 'report.create')->name('report');
-Route::view('privacidade', 'legal.privacy')->name('legal.privacy');
+Route::view('privacidade', 'legal.privacy')->middleware('offline')->name('legal.privacy');
 
 Route::middleware(['auth'])->group(function () {
     // Configuração inicial (antes de o negócio existir)
@@ -27,7 +30,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Área do cliente
     Route::middleware('account:client')->group(function () {
-        Volt::route('conta', 'client.bookings')->name('client.home');
+        Volt::route('conta', 'client.bookings')->middleware('offline')->name('client.home');
         Volt::route('conta/favoritos', 'client.favorites')->name('client.favorites');
         Volt::route('conta/perfil', 'client.profile')->name('client.profile');
     });
@@ -114,6 +117,7 @@ require __DIR__.'/auth.php';
 // Ficam no fim para que as rotas acima tenham prioridade sobre /{negócio}.
 Volt::route('marcacao/{token}', 'booking.show')
     ->where('token', '[A-Za-z0-9]{48}')
+    ->middleware('offline')
     ->name('booking.show');
 
 // Notas de voz das mensagens: só com o link assinado que a página da marcação mostra.
@@ -129,4 +133,5 @@ Volt::route('fila/{token}', 'queue.show')
 
 Volt::route('{business}', 'booking.create')
     ->where('business', '[a-z0-9][a-z0-9-]*')
+    ->middleware('offline')
     ->name('booking.public');

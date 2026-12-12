@@ -221,7 +221,7 @@ new class extends Component {
             $photos[] = ImageUpload::store($file, 'businesses/'.$this->business->id.'/unidades', 1600);
         }
         foreach (array_diff($type?->photos ?? [], $photos) as $gone) {
-            Storage::disk('public')->delete($gone);
+            ImageUpload::delete($gone);
         }
 
         $values = [
@@ -400,7 +400,7 @@ new class extends Component {
 
         if ($model instanceof UnitType) {
             foreach ($model->photos ?? [] as $path) {
-                Storage::disk('public')->delete($path);
+                ImageUpload::delete($path);
             }
         }
 
@@ -489,7 +489,7 @@ new class extends Component {
                 <section wire:key="type-{{ $type->id }}" @class(['card animate-fade-up', 'opacity-70' => ! $type->is_active])>
                     <div class="flex items-start gap-4 border-b border-zinc-100 p-4 dark:border-zinc-800">
                         <div class="size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                            @if ($url = $type->photoUrls()[0] ?? null)
+                            @if ($url = $type->photoSmallUrls()[0] ?? null)
                                 <img src="{{ $url }}" alt="" class="size-full object-cover">
                             @else
                                 <flux:icon.photo class="m-auto mt-5 size-6 text-zinc-300 dark:text-zinc-600" />

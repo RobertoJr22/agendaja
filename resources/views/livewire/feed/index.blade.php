@@ -349,7 +349,7 @@ new #[Layout('components.layouts.public')] #[Title('Trabalhos')] class extends C
                     <div class="flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
                          x-on:scroll.debounce.50ms="slide = Math.round($el.scrollLeft / $el.clientWidth)">
                         @foreach ($post->photos as $photo)
-                            <img src="{{ $photo->url() }}" alt="{{ $post->caption ?: 'Trabalho de '.$biz->name }}" loading="lazy" class="size-full shrink-0 snap-center object-cover">
+                            <img src="{{ $photo->smallUrl() }}" alt="{{ $post->caption ?: 'Trabalho de '.$biz->name }}" loading="lazy" decoding="async" class="size-full shrink-0 snap-center object-cover">
                         @endforeach
                     </div>
                     @if ($post->photos->count() > 1)

@@ -9,6 +9,30 @@ if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
+// Sem rede: uma faixa discreta avisa que é a cópia guardada (some quando a rede volta).
+function offlineBanner() {
+    let el = document.getElementById('offline-banner');
+
+    if (navigator.onLine) {
+        el?.remove();
+        return;
+    }
+
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'offline-banner';
+    el.setAttribute('role', 'status');
+    el.textContent = 'Sem internet: está a ver a última cópia guardada.';
+    el.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 32px);'
+        + 'padding:10px 16px;border-radius:12px;background:#18181b;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgb(0 0 0/.25)';
+    document.body.appendChild(el);
+}
+
+window.addEventListener('online', offlineBanner);
+window.addEventListener('offline', offlineBanner);
+document.addEventListener('DOMContentLoaded', offlineBanner);
+document.addEventListener('livewire:navigated', offlineBanner);
+
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content
     ?? decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) || [])[1] || '');
 

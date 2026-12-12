@@ -74,7 +74,7 @@ class PublishDeal
         return $business->deals()->create([
             'kind' => 'news',
             'text' => mb_substr($text, 0, 140),
-            'photo_path' => $photo ? ImageUpload::store($photo, 'deals/'.$business->id, 1200) : null,
+            'photo_path' => $photo ? ImageUpload::store($photo, 'deals/'.$business->id, 1200, small: 320) : null,
             'expires_at' => now()->addDay(),
         ]);
     }

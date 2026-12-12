@@ -18,7 +18,7 @@
                 $type = $option['type'];
                 $free = $option['free'] > 0;
                 $isOn = $unitTypeId === $type->id;
-                $photos = $type->photoUrls();
+                $photos = $type->photoSmallUrls();
             @endphp
             <button type="button" wire:key="ut-{{ $type->id }}" wire:click="selectUnitType({{ $type->id }})" @disabled(! $free)
                 role="radio" aria-checked="{{ $isOn ? 'true' : 'false' }}"

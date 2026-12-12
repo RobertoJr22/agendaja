@@ -15,8 +15,26 @@ document.addEventListener('alpine:init', () => {
         lng,
         locating: false,
         error: null,
+        // Poupar dados: o mapa (Leaflet e os mosaicos, centenas de KB) só carrega quando
+        // a pessoa chega a ele; com «Poupança de dados» ligada, só quando toca em «Mostrar o mapa».
+        waiting: !editable,
+        saveData: !editable && !!navigator.connection?.saveData,
 
-        async init() {
+        init() {
+            if (editable) return this.load();
+            if (this.saveData) return;
+
+            const io = new IntersectionObserver((entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                    io.disconnect();
+                    this.load();
+                }
+            }, { rootMargin: '200px' });
+            io.observe(this.$el);
+        },
+
+        async load() {
+            this.waiting = false;
             const L = (await import('leaflet')).default;
             const has = this.lat !== null && this.lng !== null;
 

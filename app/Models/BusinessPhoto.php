@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +15,7 @@ class BusinessPhoto extends Model
     protected static function booted(): void
     {
         // Ao apagar a foto, apaga também o ficheiro.
-        static::deleted(fn (BusinessPhoto $photo) => Storage::disk('public')->delete($photo->path));
+        static::deleted(fn (BusinessPhoto $photo) => ImageUpload::delete($photo->path));
     }
 
     public function business(): BelongsTo
@@ -25,5 +26,11 @@ class BusinessPhoto extends Model
     public function url(): string
     {
         return Storage::disk('public')->url($this->path);
+    }
+
+    /** Cópia pequena, para as grelhas (a grande só ao abrir). */
+    public function smallUrl(): string
+    {
+        return ImageUpload::smallUrl($this->path);
     }
 }

@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import '../../vendor/livewire/flux/dist/flux.css';
 @import 'leaflet/dist/leaflet.css';
+/* Letra servida pelo próprio site (um só ficheiro com todos os pesos; sem pedidos a outro domínio). */
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
 
 @source "../views";
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -11,7 +13,7 @@
 
 @theme {
     /* ── Tipografia ─────────────────────────────────────────────── */
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /* ── Cor da marca (verde-azulado) ───────────────────────────── */
     --color-brand-50: #effefa;

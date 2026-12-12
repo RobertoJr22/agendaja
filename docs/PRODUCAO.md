@@ -65,6 +65,34 @@ server {
     add_header X-Content-Type-Options "nosniff";
     add_header Referrer-Policy "strict-origin-when-cross-origin";
 
+    # Rede fraca e dados caros: comprimir texto (os estilos passam de ~390 KB para ~46 KB).
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml application/manifest+json;
+
+    # Ficheiros com versão no nome (estilos, scripts, letra) e fotos: o telemóvel guarda-os 1 ano.
+    location /build/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+    location /storage/ {
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000";
+        try_files $uri =404;
+    }
+    location /icons/ {
+        expires 30d;
+        try_files $uri =404;
+    }
+    # O service worker tem de ser sempre o mais recente.
+    location = /sw.js {
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
@@ -127,7 +155,9 @@ O código de entrada dos clientes, as confirmações e os lembretes vão por SMS
 
 ## 4.2 Fotos
 
-As fotos dos negócios ficam em `storage/app/public` (é preciso o `php artisan storage:link` do passo 1). São reduzidas ao enviar (máx. 1600 px, JPEG) e entram nas cópias de segurança: copie também essa pasta.
+As fotos dos negócios ficam em `storage/app/public` (é preciso o `php artisan storage:link` do passo 1). São reduzidas ao enviar (máx. 1600 px, WebP), com uma cópia pequena (`-sm`, 800 px; 192 px nos logótipos) para cartões e miniaturas, e entram nas cópias de segurança: copie também essa pasta.
+
+Fotos enviadas antes desta versão: corra uma vez `php artisan images:small` para criar as cópias pequenas (pode repetir-se sem problema).
 
 ## 4.3 Entrar com Google (opcional)
 
@@ -168,7 +198,8 @@ php artisan up
 
 ## Lista final antes de abrir
 
-- [ ] `APP_ENV=production`, `APP_DEBUG=false` e `APP_KEY` gerada
+- [ ] `APP_ENV=production`, `APP_DEBUG=false` e `APP_KEY` gerada (com `APP_DEBUG=false` o Livewire serve a versão reduzida dos scripts)
+- [ ] Compressão (gzip) ligada: `curl -sI -H 'Accept-Encoding: gzip' https://o-seu-dominio.ao/build/assets/<ficheiro>.css` mostra `Content-Encoding: gzip`
 - [ ] HTTPS a funcionar, e `http://` redireciona para `https://`
 - [ ] Email de teste recebido: criar uma conta e receber a confirmação
 - [ ] `queue:work` ligado no Supervisor e o cron do agendador ativo

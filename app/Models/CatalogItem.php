@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /** Artigo do menu ou catálogo de um negócio (modelo Contacto). */
 class CatalogItem extends Model
@@ -28,7 +28,7 @@ class CatalogItem extends Model
         // Ao apagar o artigo, apaga também a foto.
         static::deleted(function (CatalogItem $item) {
             if ($item->photo_path) {
-                Storage::disk('public')->delete($item->photo_path);
+                ImageUpload::delete($item->photo_path);
             }
         });
     }
@@ -50,6 +50,6 @@ class CatalogItem extends Model
 
     public function photoUrl(): ?string
     {
-        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+        return ImageUpload::smallUrl($this->photo_path); // só aparece em miniatura
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\LateFeeType;
 use App\Enums\ServiceLocation;
 use App\Services\Availability;
 use App\Services\TableAvailability;
+use App\Support\ImageUpload;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -199,12 +200,19 @@ class Business extends Model
 
     public function logoUrl(): ?string
     {
-        return $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null;
+        // O logótipo aparece sempre pequeno: serve a cópia de 192 px.
+        return ImageUpload::smallUrl($this->logo_path);
     }
 
     public function coverUrl(): ?string
     {
         return $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null;
+    }
+
+    /** Capa pequena, para os cartões do Explorar. */
+    public function coverSmallUrl(): ?string
+    {
+        return ImageUpload::smallUrl($this->cover_path);
     }
 
     // ── Modelo do negócio (docs/PLANO-NEGOCIOS.md) ──────────────────
@@ -577,7 +585,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'avisos', 'notificacoes', 'push', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'offline', 'sw', 'icons', 'avisos', 'notificacoes', 'push', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

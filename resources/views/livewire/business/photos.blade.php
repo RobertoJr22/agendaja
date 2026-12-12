@@ -3,7 +3,6 @@
 use App\Models\Business;
 use App\Models\BusinessPhoto;
 use App\Support\ImageUpload;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -99,9 +98,7 @@ new class extends Component {
         $old = $this->business->{$column};
         $this->business->update([$column => $path]);
 
-        if ($old) {
-            Storage::disk('public')->delete($old);
-        }
+        ImageUpload::delete($old);
     }
 }; ?>
 
@@ -162,7 +159,7 @@ new class extends Component {
         <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
             @foreach ($this->photos as $i => $photo)
                 <div wire:key="photo-{{ $photo->id }}" class="group relative aspect-square overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                    <img src="{{ $photo->url() }}" alt="Foto {{ $i + 1 }}" class="size-full object-cover" loading="lazy">
+                    <img src="{{ $photo->smallUrl() }}" alt="Foto {{ $i + 1 }}" class="size-full object-cover" loading="lazy">
                     <div class="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 to-transparent p-1.5">
                         @if ($i > 0)
                             <button type="button" wire:click="makeFirst({{ $photo->id }})" class="rounded-lg bg-white/90 p-1 text-zinc-700 hover:bg-white" aria-label="Pôr em primeiro" title="Pôr em primeiro"><flux:icon.arrow-up-left variant="micro" /></button>

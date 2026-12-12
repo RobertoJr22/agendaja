@@ -50,7 +50,7 @@ new #[Layout('components.layouts.client'), Title('Favoritos')] class extends Com
             @foreach ($this->ideas as $idea)
                 @if ($photo = $idea->photos->first())
                     <a href="{{ route('feed', ['trabalho' => $idea->id]) }}" wire:key="idea-{{ $idea->id }}" class="group relative aspect-square overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                        <img src="{{ $photo->url() }}" alt="" loading="lazy" class="size-full object-cover transition group-hover:scale-105">
+                        <img src="{{ $photo->smallUrl() }}" alt="" loading="lazy" decoding="async" class="size-full object-cover transition group-hover:scale-105">
                         <span class="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 px-2 pb-1.5 pt-4 text-xs font-semibold text-white">{{ $idea->business->name }}</span>
                     </a>
                 @endif

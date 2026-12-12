@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +14,7 @@ class PostPhoto extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (PostPhoto $photo) => Storage::disk('public')->delete($photo->path));
+        static::deleted(fn (PostPhoto $photo) => ImageUpload::delete($photo->path));
     }
 
     public function post(): BelongsTo
@@ -24,5 +25,11 @@ class PostPhoto extends Model
     public function url(): string
     {
         return Storage::disk('public')->url($this->path);
+    }
+
+    /** Cópia pequena, para o feed e as grelhas (a grande só ao abrir). */
+    public function smallUrl(): string
+    {
+        return ImageUpload::smallUrl($this->path);
     }
 }

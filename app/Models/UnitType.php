@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,6 +60,12 @@ class UnitType extends Model
     public function photoUrls(): array
     {
         return array_map(fn (string $path) => Storage::disk('public')->url($path), $this->photos ?? []);
+    }
+
+    /** Cópias pequenas, para os cartões. */
+    public function photoSmallUrls(): array
+    {
+        return array_map(fn (string $path) => ImageUpload::smallUrl($path), $this->photos ?? []);
     }
 
     /** Preço deste tipo num período (hour, day, month); null = não aluga assim. */

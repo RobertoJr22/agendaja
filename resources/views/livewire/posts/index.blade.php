@@ -116,7 +116,7 @@ new #[Title('Trabalhos')] class extends Component {
                 <div wire:key="post-{{ $post->id }}" class="card overflow-hidden">
                     <div class="relative aspect-square bg-zinc-100 dark:bg-zinc-800">
                         @if ($photo = $post->photos->first())
-                            <img src="{{ $photo->url() }}" alt="" loading="lazy" class="size-full object-cover">
+                            <img src="{{ $photo->smallUrl() }}" alt="" loading="lazy" class="size-full object-cover">
                         @endif
                         @if ($post->photos->count() > 1)
                             <span class="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">{{ $post->photos->count() }} fotos</span>

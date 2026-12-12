@@ -1247,7 +1247,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <div class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
                     @foreach ($photos as $i => $photo)
                         <button type="button" x-on:click="open = {{ $i }}" class="size-28 shrink-0 snap-start overflow-hidden rounded-xl bg-zinc-100 sm:size-32 dark:bg-zinc-800" aria-label="Ver foto {{ $i + 1 }}">
-                            <img src="{{ $photo->url() }}" alt="" loading="lazy" class="size-full object-cover transition hover:scale-105">
+                            <img src="{{ $photo->smallUrl() }}" alt="" loading="lazy" decoding="async" class="size-full object-cover transition hover:scale-105">
                         </button>
                     @endforeach
                 </div>

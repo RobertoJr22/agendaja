@@ -74,7 +74,7 @@
             @foreach ($works as $work)
                 @if ($photo = $work->photos->first())
                     <a href="{{ route('feed', ['negocio' => $business->slug, 'trabalho' => $work->id]) }}" wire:key="work-{{ $work->id }}" class="aspect-square overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                        <img src="{{ $photo->url() }}" alt="{{ $work->caption ?: 'Trabalho' }}" loading="lazy" class="size-full object-cover transition hover:scale-105">
+                        <img src="{{ $photo->smallUrl() }}" alt="{{ $work->caption ?: 'Trabalho' }}" loading="lazy" decoding="async" class="size-full object-cover transition hover:scale-105">
                     </a>
                 @endif
             @endforeach

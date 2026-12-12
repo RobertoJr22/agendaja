@@ -3,7 +3,6 @@
 use App\Models\CatalogItem;
 use App\Support\ImageUpload;
 use Flux\Flux;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -87,7 +86,7 @@ new class extends Component {
         $oldPhoto = $item?->photo_path;
 
         if ($this->photo) {
-            $data['photo_path'] = ImageUpload::store($this->photo, 'businesses/'.$this->business->id.'/catalogo', 1000);
+            $data['photo_path'] = ImageUpload::store($this->photo, 'businesses/'.$this->business->id.'/catalogo', 1000, small: 320);
         } elseif ($this->removePhoto) {
             $data['photo_path'] = null;
         }
@@ -96,7 +95,7 @@ new class extends Component {
             $item->update($data);
 
             if ($oldPhoto && array_key_exists('photo_path', $data)) {
-                Storage::disk('public')->delete($oldPhoto);
+                ImageUpload::delete($oldPhoto);
             }
         } else {
             $this->business->catalogItems()->create($data + ['position' => (int) $this->items->max('position') + 1]);
