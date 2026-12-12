@@ -9,7 +9,14 @@
 @endphp
 
 <section class="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Sobre o negócio">
-    {{-- Localização --}}
+    {{-- Localização (ou, sem espaço físico, onde vai atender) --}}
+    @if ($business->isHomeOnly())
+    <div class="card space-y-2 p-5 sm:col-span-2">
+        <h2 class="flex items-center gap-2 font-bold"><flux:icon.home variant="mini" class="text-brand-600" /> Só ao domicílio</h2>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">Não tem espaço para receber clientes: <strong class="text-zinc-800 dark:text-zinc-200">vai até si</strong>, à morada que indicar ao marcar.</p>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">Atende em: {{ $business->homeZonesLine() }}.{{ $business->homeFee() > 0 ? ' Deslocação: '.format_kz($business->homeFee()).'.' : ' Sem taxa de deslocação.' }}</p>
+    </div>
+    @else
     <div class="card space-y-3 p-5 sm:col-span-2">
         <h2 class="flex items-center gap-2 font-bold"><flux:icon.map-pin variant="mini" class="text-brand-600" /> Onde fica</h2>
 
@@ -28,6 +35,7 @@
             <flux:button size="sm" icon="arrow-top-right-on-square" :href="$mapsUrl" target="_blank" rel="noopener">Abrir no Google Maps</flux:button>
         @endif
     </div>
+    @endif
 
     {{-- Horário --}}
     <div @class(['card p-5', 'sm:col-span-2' => $team->isEmpty()])>

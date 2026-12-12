@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\BusinessCategory;
+use App\Enums\BusinessMode;
+use App\Enums\ServiceLocation;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,6 +100,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withMin(['services as min_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withCount(['services as services_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
+            ->withCount(['services as onsite_services_count' => fn (Builder $s) => $s->where('is_active', true)->whereIn('location', [ServiceLocation::OnSite, ServiceLocation::Both])])
             ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
             ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
@@ -123,6 +126,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
 
         return $this->filtered()
             ->whereNotNull('latitude')->whereNotNull('longitude')
+            ->where($this->hasPlace(...)) // só ao domicílio: não aparece no mapa
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
             ->with('workingHours')
@@ -150,8 +154,17 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
     public function withoutPin(): int
     {
         return $this->view === 'mapa'
-            ? $this->filtered()->where(fn (Builder $q) => $q->whereNull('latitude')->orWhereNull('longitude'))->count()
+            ? $this->filtered()->where(fn (Builder $q) => $q->whereNull('latitude')->orWhereNull('longitude'))
+                ->where($this->hasPlace(...)) // quem só vai a casa dos clientes não tem sítio para marcar
+                ->count()
             : 0;
+    }
+
+    /** Tem espaço físico: não é um negócio de serviços só ao domicílio. */
+    private function hasPlace(Builder $q): void
+    {
+        $q->where(fn (Builder $m) => $m->whereNotNull('mode')->where('mode', '!=', BusinessMode::Service))
+            ->orWhereHas('services', fn (Builder $s) => $s->where('is_active', true)->whereIn('location', [ServiceLocation::OnSite, ServiceLocation::Both]));
     }
 
     /** A pesquisa e os filtros escolhidos (a lista e o mapa mostram os mesmos negócios). */
@@ -364,8 +377,14 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                     </div>
 
                     <div class="mt-4 space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                        @if ($biz->isHomeOnly())
+                            {{-- Sem espaço físico: vai a casa do cliente. --}}
+                            <p class="flex items-center gap-1.5 font-medium text-brand-700 dark:text-brand-300"><flux:icon.home variant="micro" class="shrink-0" /> <span class="truncate">Só ao domicílio · vai até si</span></p>
+                            <p class="flex items-center gap-1.5"><flux:icon.truck variant="micro" class="shrink-0 text-zinc-400" /> <span class="truncate">Atende em {{ $biz->homeZonesLine() }}{{ $biz->homeFee() > 0 ? ' · deslocação '.format_kz($biz->homeFee()) : ' · sem taxa' }}</span></p>
+                        @else
                         <p class="flex items-center gap-1.5"><flux:icon.map-pin variant="micro" class="shrink-0 text-zinc-400" /> <span class="truncate">{{ $biz->locationLine() }}</span></p>
-                        @if ($biz->home_services_count)
+                        @endif
+                        @if ($biz->home_services_count && ! $biz->isHomeOnly())
                             <p class="flex items-center gap-1.5 font-medium text-brand-700 dark:text-brand-300"><flux:icon.home variant="micro" class="shrink-0" />
                                 Ao domicílio{{ $biz->homeFee() > 0 ? ' · deslocação '.format_kz($biz->homeFee()) : ' · sem taxa' }}
                             </p>

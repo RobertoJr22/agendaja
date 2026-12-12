@@ -64,6 +64,13 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('avaliacoes', 'reviews.index')->middleware('mode:servico,mesa,quarto')->name('reviews.index');
         Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
+        // «Primeiros passos» no Painel: esconder ou voltar a mostrar.
+        Route::post('painel/primeiros-passos', function () {
+            $business = auth()->user()->business;
+            $business->forceFill(['checklist_hidden_at' => $business->checklist_hidden_at ? null : now()])->save();
+
+            return redirect()->route('dashboard');
+        })->name('checklist.toggle');
         Route::get('negocio/cartaz', fn () => view('business.poster', ['business' => auth()->user()->business]))->name('business.poster');
         Route::get('negocio/qr.svg', function () {
             $business = auth()->user()->business;

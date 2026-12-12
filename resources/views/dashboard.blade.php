@@ -13,35 +13,8 @@
     $spots = $business->spotWord(plural: true);
     $sw = $business->stayWords();
 
-    $steps = $stays ? [
-        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
-        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
-        ['done' => $business->units()->active()->exists(), 'title' => 'Criar os tipos e as '.$sw['units'], 'text' => 'Preço por '.$sw['per'].', fotos, comodidades e quantas tem de cada.', 'href' => route('units.index')],
-        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos. Com fotos, aparece primeiro no Explorar.', 'href' => route('business.settings').'#fotos'],
-        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code na receção.', 'href' => '#partilhar'],
-    ] : ($tables ? [
-        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
-        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
-        ['done' => $business->spots()->active()->exists(), 'title' => 'Criar as '.$spots, 'text' => 'Zonas (sala, esplanada, VIP) e '.$spots.' com os lugares de cada uma.', 'href' => route('spots.index')],
-        ['done' => $hasHours, 'title' => 'Definir o horário', 'text' => 'Só se reserva dentro do horário.', 'href' => route('schedule.index')],
-        ['done' => $business->catalogItems()->active()->exists(), 'title' => 'Juntar o '.mb_strtolower($catalog), 'text' => 'O que serve, com preço e foto.', 'href' => route('catalog.index')],
-        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos. Com fotos, aparece primeiro no Explorar.', 'href' => route('business.settings').'#fotos'],
-        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code na mesa.', 'href' => '#partilhar'],
-    ] : ($contact ? [
-        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
-        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
-        ['done' => $business->catalogItems()->active()->exists(), 'title' => 'Juntar o '.mb_strtolower($catalog), 'text' => $catalog === 'Menu' ? 'O que serve, com preço e foto.' : 'O que vende ou faz, com preço e foto.', 'href' => route('catalog.index')],
-        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos. Com fotos, aparece primeiro no Explorar.', 'href' => route('business.settings').'#fotos'],
-        ['done' => filled($business->whatsapp), 'title' => 'Indicar o WhatsApp', 'text' => 'Para os clientes lhe escreverem a partir da página.', 'href' => route('business.settings')],
-        ['done' => $hasHours, 'title' => 'Definir o horário', 'text' => 'Os clientes veem se está aberto agora.', 'href' => route('schedule.index')],
-    ] : [
-        ['done' => true, 'title' => 'Criar o negócio', 'text' => 'Nome, link e contactos.', 'href' => route('business.settings')],
-        ['done' => $business->category && $business->municipality, 'title' => 'Aparecer no Explorar', 'text' => 'Categoria e localização do negócio.', 'href' => route('business.settings').'#localizacao'],
-        ['done' => $activeServices > 0, 'title' => 'Adicionar serviços', 'text' => 'Pelo menos um serviço ativo.', 'href' => route('services.index')],
-        ['done' => $hasHours, 'title' => 'Definir horários', 'text' => 'Quando está disponível.', 'href' => route('schedule.index')],
-        ['done' => $business->logo_path || $business->cover_path || $business->photos()->exists(), 'title' => 'Pôr fotos', 'text' => 'Logótipo, capa e fotos. Com fotos, aparece primeiro no Explorar.', 'href' => route('business.settings').'#fotos'],
-        ['done' => $business->bookings()->where('is_walk_in', false)->exists(), 'title' => 'Partilhar o link', 'text' => 'Envie aos clientes por WhatsApp ou ponha o QR code no balcão.', 'href' => '#partilhar'],
-    ]));
+    $steps = \App\Support\OwnerChecklist::steps($business);
+    $showSteps = \App\Support\OwnerChecklist::visible($business, $steps);
     if ($stays) {
         $todayCount = $business->bookings()->occupying()->whereNotNull('stay_from')->whereDate('stay_from', today())->count();
         $todayOut = $business->bookings()->occupying()->whereNotNull('stay_from')->whereDate('ends_at', today())->count();
@@ -77,6 +50,54 @@
                 <flux:button icon="arrow-top-right-on-square" :href="url($business->slug)" target="_blank">Ver a minha página</flux:button>
             @endif
         </x-page-header>
+
+        {{-- Primeiros passos do dono novo: primeiro no Painel até estar tudo feito (ou ele esconder). --}}
+        @if ($showSteps)
+            <section id="primeiros-passos" class="card mb-6 p-5 sm:p-6 animate-fade-up">
+                <div class="mb-1 flex items-center justify-between gap-4">
+                    <flux:heading size="lg" class="!font-bold">Primeiros passos</flux:heading>
+                    <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">{{ $completed }}/{{ count($steps) }}</span>
+                </div>
+                <flux:text class="mb-3">Faça estes passos para os clientes o encontrarem e marcarem sem dúvidas.</flux:text>
+                <div class="mb-5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                    <div class="h-full rounded-full bg-brand-500 transition-all duration-700" style="width: {{ $completed / count($steps) * 100 }}%"></div>
+                </div>
+
+                <ol class="space-y-2">
+                    @foreach ($steps as $i => $step)
+                        <li wire:key="step-{{ $step['key'] }}">
+                            <a href="{{ $step['href'] }}" @unless (str_starts_with($step['href'], '#')) wire:navigate @endunless
+                               class="group flex items-center gap-4 rounded-xl p-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+                                @if ($step['done'])
+                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+                                        <flux:icon.check variant="mini" />
+                                    </span>
+                                @else
+                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-zinc-200 text-sm font-bold text-zinc-400 dark:border-zinc-700">{{ $i + 1 }}</span>
+                                @endif
+                                <span class="min-w-0 flex-1">
+                                    <span @class(['block font-semibold', 'text-zinc-400 line-through decoration-zinc-300' => $step['done']])>{{ $step['title'] }}</span>
+                                    <span class="block text-sm text-zinc-500">{{ $step['text'] }}</span>
+                                </span>
+                                <flux:icon.chevron-right variant="mini" class="text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500" />
+                            </a>
+                        </li>
+                    @endforeach
+                </ol>
+
+                <form method="POST" action="{{ route('checklist.toggle') }}" class="mt-3 text-right">
+                    @csrf
+                    <button type="submit" class="text-sm text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">Esconder esta lista</button>
+                </form>
+            </section>
+        @elseif ($business->checklist_hidden_at && $completed < count($steps))
+            <form method="POST" action="{{ route('checklist.toggle') }}" class="-mt-2 mb-4">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+                    <flux:icon.list-bullet variant="micro" /> Ver os primeiros passos ({{ $completed }}/{{ count($steps) }})
+                </button>
+            </form>
+        @endif
 
         @unless ($contact)
         <div class="stagger mb-6 grid gap-4 sm:grid-cols-3">
@@ -124,40 +145,6 @@
                         </div>
                     @endforeach
                 </div>
-            </section>
-        @endif
-
-        @if ($completed < count($steps))
-            <section class="card p-5 sm:p-6 animate-fade-up [animation-delay:200ms]">
-                <div class="mb-1 flex items-center justify-between gap-4">
-                    <flux:heading size="lg" class="!font-bold">Primeiros passos</flux:heading>
-                    <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">{{ $completed }}/{{ count($steps) }}</span>
-                </div>
-                <div class="mb-5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                    <div class="h-full rounded-full bg-brand-500 transition-all duration-700" style="width: {{ $completed / count($steps) * 100 }}%"></div>
-                </div>
-
-                <ol class="space-y-2">
-                    @foreach ($steps as $i => $step)
-                        <li>
-                            <a href="{{ $step['href'] }}" @unless (str_starts_with($step['href'], '#')) wire:navigate @endunless
-                               class="group flex items-center gap-4 rounded-xl p-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
-                                @if ($step['done'])
-                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
-                                        <flux:icon.check variant="mini" />
-                                    </span>
-                                @else
-                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-zinc-200 text-sm font-bold text-zinc-400 dark:border-zinc-700">{{ $i + 1 }}</span>
-                                @endif
-                                <span class="min-w-0 flex-1">
-                                    <span @class(['block font-semibold', 'text-zinc-400 line-through decoration-zinc-300' => $step['done']])>{{ $step['title'] }}</span>
-                                    <span class="block text-sm text-zinc-500">{{ $step['text'] }}</span>
-                                </span>
-                                <flux:icon.chevron-right variant="mini" class="text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500" />
-                            </a>
-                        </li>
-                    @endforeach
-                </ol>
             </section>
         @endif
 

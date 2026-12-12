@@ -57,6 +57,7 @@ class Business extends Model
     {
         return [
             'late_fee_enabled' => 'boolean',
+            'checklist_hidden_at' => 'datetime',
             'deposit_enabled' => 'boolean',
             'deposit_value' => 'decimal:2',
             'deposit_hours' => 'integer',
@@ -551,6 +552,30 @@ class Business extends Model
     }
 
     /** Municípios atendidos ao domicílio; sem escolha, todos os da lista. */
+    /**
+     * Só trabalha ao domicílio (sem espaço físico): tem serviços e todos são «ao domicílio».
+     * Usa as contagens do Explorar (services_count, onsite_services_count) quando vêm carregadas.
+     */
+    public function isHomeOnly(): bool
+    {
+        if ($this->mode && $this->mode !== BusinessMode::Service) {
+            return false;
+        }
+
+        if (array_key_exists('onsite_services_count', $this->attributes) && array_key_exists('services_count', $this->attributes)) {
+            return $this->services_count > 0 && (int) $this->onsite_services_count === 0;
+        }
+
+        return once(fn () => $this->services()->active()->exists()
+            && ! $this->services()->active()->whereIn('location', [ServiceLocation::OnSite, ServiceLocation::Both])->exists());
+    }
+
+    /** "Belas, Talatona" ou "toda a Luanda" (municípios onde atende ao domicílio). */
+    public function homeZonesLine(): string
+    {
+        return $this->home_zones ? implode(', ', $this->home_zones) : 'toda a Luanda';
+    }
+
     public function homeZones(): array
     {
         return $this->home_zones ?: config('agendaja.municipalities');

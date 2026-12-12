@@ -184,4 +184,21 @@ class ExploreTest extends TestCase
 
         $this->get(route('explore', ['ver' => 'mapa']))->assertOk()->assertSee('Perto de mim');
     }
+
+    public function test_home_only_business_says_so_and_stays_off_the_map(): void
+    {
+        $braids = $this->listed('Tranças da Ana', ['latitude' => -8.9, 'longitude' => 13.2, 'home_zones' => ['Belas', 'Talatona']], services: []);
+        $braids->services()->create(['name' => 'Tranças', 'duration_minutes' => 120, 'price' => 8000, 'location' => 'home']);
+        $this->listed('Barbearia Fixa', ['latitude' => -8.8, 'longitude' => 13.3]);
+
+        $this->assertTrue($braids->fresh()->isHomeOnly());
+
+        Volt::test('explore.index')->assertSee('Só ao domicílio · vai até si')->assertSee('Atende em Belas, Talatona');
+
+        $page = Volt::test('explore.index')->call('setView', 'mapa');
+        $this->assertSame(['Barbearia Fixa'], collect($page->instance()->mapPoints)->pluck('name')->all());
+        $this->assertSame(0, $page->instance()->withoutPin);
+
+        $this->get(url($braids->slug))->assertOk()->assertSee('Só ao domicílio')->assertSee('vai até si')->assertDontSee('Onde fica');
+    }
 }

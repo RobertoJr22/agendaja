@@ -1366,7 +1366,9 @@ new #[Layout('components.layouts.public')] class extends Component {
                     @if ($business->categoryLabel())
                         <span class="inline-flex items-center gap-1"><flux:icon :name="$business->category->icon()" variant="micro" /> {{ $business->categoryLabel() }}</span>
                     @endif
-                    @if ($business->locationLine() || $business->address)
+                    @if ($business->isHomeOnly())
+                        <span class="inline-flex items-center gap-1 font-semibold text-brand-700 dark:text-brand-300"><flux:icon.home variant="micro" /> Só ao domicílio · vai até si</span>
+                    @elseif ($business->locationLine() || $business->address)
                         <span class="inline-flex items-center gap-1"><flux:icon.map-pin variant="micro" /> {{ $business->locationLine() ?? $business->address }}</span>
                     @endif
                     @if ($business->phone)
