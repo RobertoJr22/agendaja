@@ -264,7 +264,7 @@ class HomeServiceTest extends TestCase
         $address = $this->client->addresses()->create(self::ADDRESS);
         $this->actingAs($this->client);
 
-        Volt::test('client.profile')->assertSee('Rua 5, casa 12')->call('removeAddress', $address->id);
+        Volt::test('settings.profile')->assertSee('Rua 5, casa 12')->call('removeAddress', $address->id);
 
         $this->assertSame(0, $this->client->addresses()->count());
     }

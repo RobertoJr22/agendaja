@@ -1,117 +1,137 @@
 <?php
 
+use App\Actions\CreateBooking;
+use App\Livewire\Concerns\UsesAccountLayout;
 use App\Models\User;
+use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
-new class extends Component {
+/** Definições › Perfil: nome, telefone, email e (clientes) moradas guardadas. */
+new #[Title('Perfil · Definições')] class extends Component {
+    use UsesAccountLayout;
+
     public string $name = '';
+    public string $phone = '';
     public string $email = '';
 
-    /**
-     * Mount the component.
-     */
     public function mount(): void
     {
-        $this->name = Auth::user()->name;
-        $this->email = Auth::user()->email;
+        $user = Auth::user();
+        $this->name = $user->name;
+        $this->phone = (string) $user->phone;
+        $this->email = (string) $user->email;
     }
 
-    /**
-     * Update the profile information for the currently authenticated user.
-     */
-    public function updateProfileInformation(): void
+    public function saveProfile(): void
     {
         $user = Auth::user();
 
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
+        // Quem entra com o telefone: o número é o da entrada (não se muda aqui) e o email é opcional.
+        $byPhone = $user->signsInWithPhone();
 
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($user->id)
-            ],
+        if ($byPhone) {
+            $this->phone = (string) $user->phone;
+        }
+
+        $data = $this->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'phone' => [$user->isClient() ? 'required' : 'nullable', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
+            'email' => [$byPhone ? 'nullable' : 'required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
+        ], [], ['name' => 'nome', 'phone' => 'telefone']);
+
+        $user->fill([
+            'name' => $data['name'],
+            'phone' => filled($data['phone']) ? CreateBooking::normalizePhone($data['phone']) : null,
+            'email' => $data['email'] ?: null,
         ]);
 
-        $user->fill($validated);
-
-        if ($user->isDirty('email')) {
+        // Email novo: tem de ser confirmado outra vez.
+        if ($user->isDirty('email') && $user->email) {
             $user->email_verified_at = null;
+            $user->save();
+            $user->sendEmailVerificationNotification();
+        } else {
+            $user->save();
         }
 
-        $user->save();
-
         $this->dispatch('profile-updated', name: $user->name);
+        Flux::toast(text: 'Os seus dados foram guardados.', variant: 'success');
     }
 
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function resendVerificationNotification(): void
+    public function resendVerification(): void
     {
         $user = Auth::user();
 
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
-
-            return;
+        if ($user->email && ! $user->hasVerifiedEmail()) {
+            $user->sendEmailVerificationNotification();
+            Flux::toast(text: 'Enviámos um novo link de confirmação para '.$user->email.'.');
         }
+    }
 
-        $user->sendEmailVerificationNotification();
+    /** Moradas guardadas ao marcar serviços ao domicílio. */
+    #[Computed]
+    public function addresses()
+    {
+        return Auth::user()->addresses()->get();
+    }
 
-        Session::flash('status', 'verification-link-sent');
+    public function removeAddress(int $id): void
+    {
+        Auth::user()->addresses()->whereKey($id)->delete();
+        unset($this->addresses);
+
+        Flux::toast(text: 'Morada removida.');
     }
 }; ?>
 
-<section class="w-full">
-    @include('partials.settings-heading')
+<x-settings.layout heading="Perfil" :subheading="auth()->user()->isClient() ? 'O telefone é usado pelos negócios para o reconhecer nas marcações.' : 'Os dados da sua conta. Os dados do negócio ficam em «Dados, regras e sinal».'">
+    <form wire:submit="saveProfile" class="card space-y-5 p-5 sm:p-6">
+        <flux:input wire:model="name" label="Nome" autocomplete="name" required />
+        <div class="grid gap-5 sm:grid-cols-2">
+            @if (auth()->user()->signsInWithPhone())
+                <flux:input wire:model="phone" label="Telefone" type="tel" readonly description="É o número com que entra na conta." />
+                <flux:input wire:model="email" label="Email (opcional)" type="email" autocomplete="email" />
+            @else
+                <flux:input wire:model="phone" label="Telefone{{ auth()->user()->isClient() ? '' : ' (opcional)' }}" type="tel" autocomplete="tel" :required="auth()->user()->isClient()" />
+                <flux:input wire:model="email" label="Email" type="email" autocomplete="email" required />
+            @endif
+        </div>
 
-    <x-settings.layout heading="Profile" subheading="Update your name and email address">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" label="{{ __('Name') }}" type="text" name="name" required autofocus autocomplete="name" />
+        @if (auth()->user()->email && ! auth()->user()->hasVerifiedEmail())
+            <div class="flex flex-wrap items-center gap-2 rounded-lg bg-highlight-400/10 p-3 text-sm text-highlight-600 dark:text-highlight-400">
+                <flux:icon.exclamation-triangle variant="mini" class="shrink-0" />
+                <span class="flex-1">O email ainda não está confirmado.</span>
+                <button type="button" wire:click="resendVerification" class="font-semibold underline">Enviar outra vez</button>
+            </div>
+        @endif
 
+        <div class="flex justify-end">
+            <flux:button type="submit" variant="primary">Guardar</flux:button>
+        </div>
+    </form>
+
+    @if (auth()->user()->isClient())
+        <section class="card space-y-4 p-5 sm:p-6">
             <div>
-                <flux:input wire:model="email" label="{{ __('Email') }}" type="email" name="email" required autocomplete="email" />
-
-                @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail &&! auth()->user()->hasVerifiedEmail())
-                    <div>
-                        <p class="mt-2 text-sm text-gray-800">
-                            {{ __('Your email address is unverified.') }}
-
-                            <button
-                                wire:click.prevent="resendVerificationNotification"
-                                class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                            >
-                                {{ __('Click here to re-send the verification email.') }}
-                            </button>
-                        </p>
-
-                        @if (session('status') === 'verification-link-sent')
-                            <p class="mt-2 text-sm font-medium text-green-600">
-                                {{ __('A new verification link has been sent to your email address.') }}
-                            </p>
-                        @endif
+                <flux:heading>Moradas</flux:heading>
+                <flux:text class="mt-1 text-sm">Para os serviços ao domicílio. Guardam-se quando marca e escolhe «Guardar esta morada».</flux:text>
+            </div>
+            @forelse ($this->addresses as $address)
+                <div wire:key="address-{{ $address->id }}" class="flex items-start gap-3 rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+                    <flux:icon.home variant="mini" class="mt-0.5 shrink-0 text-zinc-400" />
+                    <div class="min-w-0 flex-1">
+                        <div class="font-medium">{{ $address->line() }}</div>
+                        @if ($address->landmark)<div class="text-zinc-500">Referência: {{ $address->landmark }}</div>@endif
                     </div>
-                @endif
-            </div>
-
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full">{{ __('Save') }}</flux:button>
+                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeAddress({{ $address->id }})" wire:confirm="Remover esta morada?" aria-label="Remover morada" />
                 </div>
-
-                <x-action-message class="me-3" on="profile-updated">
-                    {{ __('Saved.') }}
-                </x-action-message>
-            </div>
-        </form>
-
-        <livewire:settings.delete-user-form />
-    </x-settings.layout>
-</section>
+            @empty
+                <p class="text-sm text-zinc-500">Ainda não tem moradas guardadas.</p>
+            @endforelse
+        </section>
+    @endif
+</x-settings.layout>

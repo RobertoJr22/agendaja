@@ -22,8 +22,8 @@
                         <flux:menu.separator />
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
                         <flux:menu.item :href="route('client.favorites')" icon="heart" wire:navigate>Favoritos</flux:menu.item>
-                        <flux:menu.item :href="route('client.profile')" icon="user-circle" wire:navigate>Perfil</flux:menu.item>
                         <flux:menu.item :href="route('notifications.index')" icon="bell" wire:navigate>Notificações</flux:menu.item>
+                        <flux:menu.item :href="route('settings.profile')" icon="cog-6-tooth" wire:navigate>Definições</flux:menu.item>
                         <flux:menu.item :href="route('report')" icon="flag">Reportar um problema</flux:menu.item>
                         @if (auth()->user()->is_admin)
                             <flux:menu.item :href="route('admin.index')" icon="shield-check" wire:navigate>Administração</flux:menu.item>
@@ -44,12 +44,12 @@
                     ['explore', 'Explorar', 'magnifying-glass'],
                     ['client.home', 'Marcações', 'calendar-days'],
                     ['client.favorites', 'Favoritos', 'heart'],
-                    ['client.profile', 'Perfil', 'user-circle'],
+                    ['settings.profile', 'Perfil', 'user-circle'],
                 ] as [$route, $label, $icon])
                     <a href="{{ route($route) }}" wire:navigate @class([
                         'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-sm font-semibold transition',
-                        'border-brand-600 text-brand-700 dark:text-brand-300' => request()->routeIs($route),
-                        'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200' => ! request()->routeIs($route),
+                        'border-brand-600 text-brand-700 dark:text-brand-300' => request()->routeIs($route === 'settings.profile' ? 'settings.*' : $route),
+                        'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200' => ! request()->routeIs($route === 'settings.profile' ? 'settings.*' : $route),
                     ])>
                         <flux:icon :name="$icon" variant="micro" /> {{ $label }}
                     </a>

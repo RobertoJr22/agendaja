@@ -60,6 +60,6 @@ new class extends Component {
                 @endforelse
             </div>
 
-            <a href="{{ route('notifications.index') }}" wire:navigate class="block border-t border-zinc-100 px-4 py-3 text-center text-sm font-semibold text-brand-600 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">Ver todas e definições</a>
+            <a href="{{ route('notifications.index') }}" wire:navigate class="block border-t border-zinc-100 px-4 py-3 text-center text-sm font-semibold text-brand-600 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50">Ver todas</a>
         </div>
 </div>

@@ -180,13 +180,15 @@ class PhoneSignInTest extends TestCase
 
         $this->get(route('client.home'))->assertOk()->assertDontSee('Confirme o seu email');
 
-        Volt::test('client.profile')
+        Volt::test('settings.profile')
             ->assertSee('É o número com que entra na conta.')
             ->set('name', 'Maria Costa')
             ->set('phone', '924999999') // ignorado: o número é o da entrada
             ->set('email', '')
             ->call('saveProfile')
-            ->assertHasNoErrors()
+            ->assertHasNoErrors();
+
+        Volt::test('settings.security')
             ->set('password', 'nova-palavra-1')
             ->set('password_confirmation', 'nova-palavra-1')
             ->call('savePassword')

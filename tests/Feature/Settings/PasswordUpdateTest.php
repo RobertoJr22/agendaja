@@ -20,11 +20,11 @@ class PasswordUpdateTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = Volt::test('settings.password')
+        $response = Volt::test('settings.security')
             ->set('current_password', 'password')
             ->set('password', 'new-password')
             ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
+            ->call('savePassword');
 
         $response->assertHasNoErrors();
 
@@ -39,11 +39,11 @@ class PasswordUpdateTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = Volt::test('settings.password')
+        $response = Volt::test('settings.security')
             ->set('current_password', 'wrong-password')
             ->set('password', 'new-password')
             ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
+            ->call('savePassword');
 
         $response->assertHasErrors(['current_password']);
     }

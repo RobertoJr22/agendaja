@@ -68,7 +68,7 @@ class ClientAccountTest extends TestCase
     {
         $this->actingAs($this->client)->get(route('dashboard'))->assertRedirect(route('client.home'));
         $this->actingAs($this->client)->get(route('business.setup'))->assertRedirect(route('client.home'));
-        $this->actingAs($this->client)->get(route('settings.profile'))->assertRedirect(route('client.home'));
+        $this->actingAs($this->client)->get(route('settings.profile'))->assertOk(); // definições são de todos
         $this->actingAs($this->client)->get(route('client.home'))->assertOk()->assertSee('Olá, Maria');
 
         $this->actingAs($this->business->owner)->get(route('client.home'))->assertRedirect(route('dashboard'));
@@ -259,7 +259,7 @@ class ClientAccountTest extends TestCase
     {
         $this->actingAs($this->client);
 
-        Volt::test('client.profile')
+        Volt::test('settings.profile')
             ->set('phone', '931 222 333')
             ->call('saveProfile')
             ->assertHasNoErrors();

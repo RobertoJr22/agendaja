@@ -5,6 +5,7 @@ use App\Models\AppNotification;
 use App\Models\Booking;
 use App\Models\BookingMessage;
 use App\Models\ProblemReport;
+use App\Support\PersonalData;
 use App\Support\Qr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +34,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('account:client')->group(function () {
         Volt::route('conta', 'client.bookings')->middleware('offline')->name('client.home');
         Volt::route('conta/favoritos', 'client.favorites')->name('client.favorites');
-        Volt::route('conta/perfil', 'client.profile')->name('client.profile');
+        Route::redirect('conta/perfil', '/definicoes/perfil');
     });
 
     // Área do dono (exige negócio criado)
@@ -102,14 +103,29 @@ Route::middleware(['auth'])->group(function () {
         })->name('reports.image');
     });
 
-    // Definições da conta Empresa (o cliente tem o seu perfil em /conta/perfil)
-    Route::middleware('account:business')->group(function () {
-        Route::redirect('settings', 'settings/profile');
-
-        Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
-        Volt::route('settings/password', 'settings.password')->name('settings.password');
-        Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+    // Definições (clientes e donos): conta, segurança, notificações, aparência, privacidade.
+    Route::prefix('definicoes')->name('settings.')->group(function () {
+        Route::redirect('/', '/definicoes/perfil')->name('index');
+        Volt::route('perfil', 'settings.profile')->name('profile');
+        Volt::route('seguranca', 'settings.security')->name('security');
+        Volt::route('notificacoes', 'settings.notifications')->name('notifications');
+        Volt::route('aparencia', 'settings.appearance')->name('appearance');
+        Volt::route('privacidade', 'settings.privacy')->name('privacy');
+        Route::get('meus-dados', function () {
+            return response()->streamDownload(
+                fn () => print (json_encode(PersonalData::for(auth()->user()), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+                'agendaja-os-meus-dados-'.now()->format('Y-m-d').'.json',
+                ['Content-Type' => 'application/json'],
+            );
+        })->middleware('throttle:5,1')->name('export');
     });
+
+    // Endereços antigos
+    Route::redirect('settings', '/definicoes/perfil');
+    Route::redirect('settings/profile', '/definicoes/perfil');
+    Route::redirect('settings/password', '/definicoes/seguranca');
+    Route::redirect('settings/appearance', '/definicoes/aparencia');
+    Route::redirect('notificacoes/definicoes', '/definicoes/notificacoes');
 });
 
 require __DIR__.'/auth.php';

@@ -85,13 +85,14 @@ class AppNotificationsTest extends TestCase
     public function test_notifications_page_and_preferences(): void
     {
         $this->actingAs($this->client);
-        $this->get('/notificacoes')->assertOk()->assertSee('Notificações neste aparelho')->assertSee('Novidades e vagas')->assertDontSee('Resumo da semana');
+        $this->get('/notificacoes')->assertOk()->assertDontSee('Notificações neste aparelho')->assertSee(route('settings.notifications'));
+        $this->get('/definicoes/notificacoes')->assertOk()->assertSee('Notificações neste aparelho')->assertSee('Novidades e vagas')->assertDontSee('Resumo da semana');
 
-        Volt::test('notifications.index')->call('toggle', 'promos')->call('toggle', 'bookings');
+        Volt::test('settings.notifications')->call('toggle', 'promos')->call('toggle', 'bookings');
         $this->assertSame(['promos'], $this->client->fresh()->push_muted); // as essenciais não se desligam
 
         $this->actingAs($this->business->owner);
-        $this->get('/notificacoes')->assertOk()->assertSee('Resumo da semana')->assertSee('O meu negócio');
+        $this->get('/definicoes/notificacoes')->assertOk()->assertSee('Resumo da semana')->assertSee('O meu negócio');
     }
 
     public function test_push_only_with_a_subscription_and_respecting_muted(): void
