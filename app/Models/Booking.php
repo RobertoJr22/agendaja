@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\URL;
 
 class Booking extends Model
 {
@@ -25,6 +26,7 @@ class Booking extends Model
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
         'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'discount', 'group_code', 'guest_name',
         'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
+        'deposit_amount', 'deposit_status', 'deposit_due_at', 'deposit_proof_path', 'deposit_sent_at', 'deposit_received_at', 'deposit_refund_to',
     ];
 
     protected $attributes = ['location' => 'on_site', 'travel_minutes' => 0, 'travel_fee' => 0];
@@ -64,6 +66,10 @@ class Booking extends Model
             'total_price' => 'decimal:2',
             'late_fee' => 'decimal:2',
             'amount_paid' => 'decimal:2',
+            'deposit_amount' => 'decimal:2',
+            'deposit_due_at' => 'datetime',
+            'deposit_sent_at' => 'datetime',
+            'deposit_received_at' => 'datetime',
         ];
     }
 
@@ -283,6 +289,56 @@ class Booking extends Model
     public function scopeOccupying(Builder $query): void
     {
         $query->whereIn('status', [BookingStatus::Confirmed, BookingStatus::Completed]);
+    }
+
+    // ── Sinal (App\Actions\HandleDeposit) ─────────────────────────
+
+    /** Falta pagar o sinal ou o dono ainda não confirmou o comprovativo. */
+    public function depositPending(): bool
+    {
+        return in_array($this->deposit_status, ['awaiting', 'sent'], true);
+    }
+
+    /** O cliente ainda tem de pagar e enviar o comprovativo. */
+    public function depositAwaiting(): bool
+    {
+        return $this->deposit_status === 'awaiting';
+    }
+
+    /** Sinal já recebido pelo negócio (conta para o valor final). */
+    public function depositPaid(): float
+    {
+        return $this->deposit_status === 'received' ? (float) $this->deposit_amount : 0.0;
+    }
+
+    /** "Falta o sinal", "Sinal recebido"… (null = sem sinal). */
+    public function depositLabel(): ?string
+    {
+        return match ($this->deposit_status) {
+            'awaiting' => 'Falta o sinal',
+            'sent' => 'Comprovativo enviado',
+            'received' => 'Sinal recebido',
+            'to_refund' => 'Sinal por devolver',
+            'refunded' => 'Sinal devolvido',
+            'kept' => 'Sinal fica com o negócio',
+            'expired' => 'Sinal não pago a tempo',
+            'rejected' => 'Sinal não recebido',
+            default => null,
+        };
+    }
+
+    /** Link para ver o comprovativo (assinado, válido 30 minutos). */
+    public function depositProofUrl(): ?string
+    {
+        return $this->deposit_proof_path
+            ? URL::temporarySignedRoute('deposit.proof', now()->addMinutes(30), $this)
+            : null;
+    }
+
+    /** O que falta pagar no local: valor a pagar menos o sinal já recebido. */
+    public function leftToPay(): float
+    {
+        return max(0, round($this->amountDue() - $this->depositPaid(), 2));
     }
 
     /** Valor a pagar: serviços + multa (se não foi perdoada). */

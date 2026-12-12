@@ -11,6 +11,7 @@ use App\Services\Availability;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
@@ -264,7 +265,7 @@ new #[Title('Marcações')] class extends Component {
         $booking = $this->find($id);
         $this->payingId = $booking->id;
         $this->method = 'cash';
-        $this->amount = (int) round($booking->amountDue());
+        $this->amount = (int) round($booking->leftToPay());
         $this->resetValidation();
         Flux::modal('payment')->show();
     }
@@ -355,6 +356,13 @@ new #[Title('Marcações')] class extends Component {
         return $this->business->bookings()->with(['business', 'customer'])->findOrFail($id);
     }
 
+    /** O painel «Sinais» mudou uma marcação (recebido, cancelada…). */
+    #[On('deposit-changed')]
+    public function depositChanged(): void
+    {
+        $this->refreshLists();
+    }
+
     private function refreshLists(): void
     {
         unset($this->bookings, $this->week, $this->stats, $this->day, $this->staff);
@@ -378,6 +386,8 @@ new #[Title('Marcações')] class extends Component {
             <span class="sm:hidden">Nova</span>
         </flux:button>
     </x-page-header>
+
+    <livewire:deposits.pending />
 
     {{-- Semana --}}
     <div class="card mb-6 p-2 animate-fade-up">
@@ -562,6 +572,8 @@ new #[Title('Marcações')] class extends Component {
                         </div>
                     @endif
 
+                    @include('livewire.deposits.badge')
+
                     @if ($booking->messages->isNotEmpty() || $status === BookingStatus::Confirmed)
                         <button type="button" wire:click="openChat({{ $booking->id }})" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-brand-600">
                             <flux:icon.chat-bubble-left-ellipsis variant="mini" />
@@ -631,7 +643,10 @@ new #[Title('Marcações')] class extends Component {
                             <span>Multa por atraso{{ $paying->late_fee_waived ? ' (perdoada)' : '' }}</span><span>{{ format_kz($paying->late_fee) }}</span>
                         </div>
                     @endif
-                    <div class="flex justify-between border-t border-zinc-200 pt-1.5 font-bold dark:border-zinc-700"><span>A pagar</span><span>{{ format_kz($paying->amountDue()) }}</span></div>
+                    @if ($paying->depositPaid() > 0)
+                        <div class="flex justify-between text-brand-700 dark:text-brand-300"><span>Sinal já pago</span><span>− {{ format_kz($paying->depositPaid()) }}</span></div>
+                    @endif
+                    <div class="flex justify-between border-t border-zinc-200 pt-1.5 font-bold dark:border-zinc-700"><span>A pagar</span><span>{{ format_kz($paying->leftToPay()) }}</span></div>
                 </div>
             @endif
 

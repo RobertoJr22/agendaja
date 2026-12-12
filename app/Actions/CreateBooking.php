@@ -170,6 +170,10 @@ class CreateBooking
                 $mate->items()->createMany(self::snapshot($services));
             }
 
+            // Sinal: sobre o valor de todo o grupo, pedido a quem marcou.
+            $groupTotal = (float) $booking->total_price + ($people - 1) * (float) $services->sum('price');
+            $booking->fill(HandleDeposit::fieldsFor($business, $groupTotal, $startsAt))->save();
+
             return $booking;
         });
 

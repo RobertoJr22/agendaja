@@ -233,6 +233,7 @@ new #[Title('Negócio')] class extends Component {
 
         @unless (auth()->user()->business->isContactOnly())
             <livewire:business.retention />
+            <livewire:business.deposit />
         @endunless
 
         {{-- Categoria e localização --}}

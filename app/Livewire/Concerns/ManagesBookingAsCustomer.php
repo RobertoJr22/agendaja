@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Actions\HandleComplaint;
+use App\Actions\HandleDeposit;
 use App\Actions\HandleReview;
 use App\Actions\ManageBooking;
 use App\Actions\RescheduleBooking;
@@ -71,6 +72,34 @@ trait ManagesBookingAsCustomer
         $manage->cancelByCustomer($this->booking);
         $this->rescheduling = false;
         $this->afterCustomerChange();
+    }
+
+    // ── Sinal (App\Actions\HandleDeposit) ─────────────────────────
+
+    /** Foto ou PDF do comprovativo do sinal. */
+    public $depositProof = null;
+
+    /** Para onde o negócio devolve o sinal (IBAN ou número Multicaixa Express). */
+    public string $refundTo = '';
+
+    public function sendDepositProof(HandleDeposit $deposits): void
+    {
+        $this->authorizeCustomer();
+        $this->validate(
+            ['depositProof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192']],
+            ['depositProof.required' => 'Escolha a foto ou o PDF do comprovativo.', 'depositProof.mimes' => 'Envie uma foto (JPG ou PNG) ou um PDF.'],
+            ['depositProof' => 'comprovativo'],
+        );
+
+        $deposits->sendProof($this->booking, $this->depositProof);
+        $this->depositProof = null;
+    }
+
+    public function saveRefundTo(HandleDeposit $deposits): void
+    {
+        $this->authorizeCustomer();
+        $deposits->setRefundTo($this->booking, $this->refundTo);
+        $this->refundTo = '';
     }
 
     // ── Mensagens ───────────────────────────────────────────────────

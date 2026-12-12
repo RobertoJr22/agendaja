@@ -34,6 +34,7 @@ class Business extends Model
         'max_active_bookings_per_phone', 'no_show_block_threshold',
         'late_fee_enabled', 'late_fee_type', 'late_fee_value',
         'loyalty_visits', 'loyalty_reward', 'rebook_days', 'weekly_summary', 'auto_deals',
+        'deposit_enabled', 'deposit_type', 'deposit_value', 'deposit_hours', 'pay_iban', 'pay_express', 'pay_holder',
     ];
 
     /** Valores por defeito (iguais aos da base de dados), disponíveis logo após create(). */
@@ -47,12 +48,18 @@ class Business extends Model
         'no_show_block_threshold' => 3,
         'late_fee_enabled' => false,
         'home_travel_minutes' => 30,
+        'deposit_enabled' => false,
+        'deposit_type' => 'percent',
+        'deposit_hours' => 2,
     ];
 
     protected function casts(): array
     {
         return [
             'late_fee_enabled' => 'boolean',
+            'deposit_enabled' => 'boolean',
+            'deposit_value' => 'decimal:2',
+            'deposit_hours' => 'integer',
             'late_fee_type' => LateFeeType::class,
             'late_fee_value' => 'decimal:2',
             'category' => BusinessCategory::class,
@@ -593,6 +600,50 @@ class Business extends Model
      *
      * @return array<int, array{icon: string, text: string, highlight?: bool}>
      */
+    /** Tem os dados para receber o sinal (nome do titular e IBAN ou Multicaixa Express)? */
+    public function hasPaymentDetails(): bool
+    {
+        return filled($this->pay_holder) && (filled($this->pay_iban) || filled($this->pay_express));
+    }
+
+    /**
+     * Sinal pedido numa marcação deste valor (null = sem sinal). Em percentagem precisa
+     * de um valor (numa reserva de mesa não há, por isso só o valor fixo serve).
+     */
+    public function depositFor(float $total): ?float
+    {
+        if (! $this->deposit_enabled || (float) $this->deposit_value <= 0 || ! $this->hasPaymentDetails()) {
+            return null;
+        }
+
+        $amount = $this->deposit_type === 'fixed'
+            ? ($total > 0 ? min((float) $this->deposit_value, $total) : (float) $this->deposit_value)
+            : round($total * (float) $this->deposit_value / 100);
+
+        return $amount > 0 ? (float) $amount : null;
+    }
+
+    /** "2 horas", "1 dia": o prazo para enviar o comprovativo. */
+    public function depositHoursText(): string
+    {
+        $h = (int) $this->deposit_hours;
+
+        return $h % 24 === 0 ? ($h / 24 === 1 ? '1 dia' : ($h / 24).' dias') : ($h === 1 ? '1 hora' : $h.' horas');
+    }
+
+    /** Regra do sinal, para mostrar ao cliente antes de confirmar. */
+    public function depositRule(float $total): ?array
+    {
+        $amount = $this->depositFor($total);
+
+        if ($amount === null) {
+            return null;
+        }
+
+        return ['icon' => 'banknotes', 'highlight' => true, 'text' => 'Sinal de '.format_kz($amount).' para confirmar, por transferência ou Multicaixa Express, até '
+            .$this->depositHoursText().' depois de marcar. É descontado no valor final. Se cancelar dentro do prazo, é devolvido; se faltar, o negócio fica com ele.'];
+    }
+
     public function publicRules(?float $bookingTotal = null, bool $reservation = false): array
     {
         $rules = [];
@@ -633,6 +684,10 @@ class Business extends Model
         $rules[] = ['icon' => 'user-minus', 'text' => "Após {$this->no_show_block_threshold} faltas sem aviso, deixa de poder ".($reservation ? 'reservar' : 'marcar').' online.'];
         $rules[] = ['icon' => 'banknotes', 'text' => $reservation ? 'Paga o que consumir, no local.' : 'O pagamento é feito no local, depois do atendimento.'];
 
+        if ($deposit = $this->depositRule((float) $bookingTotal)) {
+            $rules[] = $deposit;
+        }
+
         return $rules;
     }
 
@@ -671,6 +726,10 @@ class Business extends Model
         $rules[] = ['icon' => 'user-minus', 'text' => 'Se não aparecer no primeiro dia, a reserva pode ser cancelada e conta como falta. Após '.$this->no_show_block_threshold.' faltas, deixa de poder reservar online.'];
         $rules[] = ['icon' => 'banknotes', 'highlight' => $total !== null,
             'text' => ($total !== null ? 'Paga no local, '.($car ? 'no levantamento' : 'à chegada').': '.format_kz($total).'.' : 'O pagamento é feito no local, '.($car ? 'no levantamento' : 'à chegada').'.')];
+
+        if ($deposit = $this->depositRule((float) $total)) {
+            $rules[] = $deposit;
+        }
 
         return $rules;
     }

@@ -95,7 +95,7 @@ class CreateStay
                 ]);
             }
 
-            return $business->bookings()->create([
+            $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
                 'unit_type_id' => $type->id,
@@ -115,6 +115,10 @@ class CreateStay
                 'rules_accepted_at' => now(),
                 'total_price' => (float) $type->priceFor($quote['period']) * $quote['qty'],
             ]);
+
+            $booking->fill(HandleDeposit::fieldsFor($business, (float) $booking->total_price, $booking->starts_at))->save();
+
+            return $booking;
         });
 
         $booking->load(['business.owner', 'customer', 'items', 'unit', 'unitType']);

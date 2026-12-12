@@ -88,7 +88,7 @@ class CreateReservation
 
             $endsAt = $startsAt->addMinutes($availability->duration());
 
-            return $business->bookings()->create([
+            $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
                 'party_size' => $people,
@@ -105,6 +105,11 @@ class CreateReservation
                 'rules_accepted_at' => now(),
                 'total_price' => 0, // paga-se o que se consome, no local
             ]);
+
+            // Sinal (só valor fixo: numa reserva de mesa não há preço).
+            $booking->fill(HandleDeposit::fieldsFor($business, 0, $startsAt))->save();
+
+            return $booking;
         });
 
         $booking->load(['business.owner', 'customer', 'items', 'spot', 'zone']);

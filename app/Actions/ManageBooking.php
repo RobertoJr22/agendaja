@@ -81,7 +81,8 @@ class ManageBooking
             'late_minutes' => $booking->late_minutes ?? 0,
             'paid_at' => now(),
             'payment_method' => $method,
-            'amount_paid' => $amount ?? $booking->amountDue(),
+            // O valor recebido no local mais o sinal já pago antes.
+            'amount_paid' => ($amount ?? $booking->leftToPay()) + $booking->depositPaid(),
         ]);
 
         Alerts::loyalty($booking->loadMissing(['business', 'customer', 'user']));
@@ -304,6 +305,7 @@ class ManageBooking
             $customer->save();
         });
 
+        app(HandleDeposit::class)->afterNoShow($booking);
         Notify::send($booking->customer->fresh(), new NoShowRecorded($booking));
 
         return $booking;
@@ -337,6 +339,8 @@ class ManageBooking
             'cancelled_at' => now(),
         ]);
 
+        // Dentro do prazo: se já pagou o sinal, o negócio devolve-o.
+        app(HandleDeposit::class)->afterCancel($booking);
         Notify::send($booking->business->owner, new BookingCancelled($booking));
 
         // Quem marcou para o grupo cancela também as marcações dos acompanhantes.
@@ -361,6 +365,7 @@ class ManageBooking
             'cancelled_at' => now(),
         ]);
 
+        app(HandleDeposit::class)->afterCancel($booking);
         Notify::send($booking->customer, new BookingCancelled($booking));
         app(PublishDeal::class)->fromCancellation($booking);
 

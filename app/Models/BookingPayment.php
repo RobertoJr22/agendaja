@@ -32,6 +32,7 @@ class BookingPayment extends Model
     {
         return match ($this->kind) {
             'extension' => 'Prolongamento',
+            'deposit' => 'Sinal',
             'extra' => $this->note ?: 'Extra',
             default => 'Aluguer',
         };

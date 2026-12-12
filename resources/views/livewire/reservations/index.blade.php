@@ -10,6 +10,7 @@ use App\Services\TableAvailability;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
@@ -279,6 +280,13 @@ new #[Title('Reservas')] class extends Component {
         return $this->business->bookings()->whereNotNull('party_size')->with(['business', 'customer'])->findOrFail($id);
     }
 
+    /** O painel «Sinais» mudou uma marcação (recebido, cancelada…). */
+    #[On('deposit-changed')]
+    public function depositChanged(): void
+    {
+        $this->refreshLists();
+    }
+
     private function refreshLists(): void
     {
         unset($this->bookings, $this->week, $this->stats, $this->day, $this->moving, $this->moveOptions);
@@ -303,6 +311,8 @@ new #[Title('Reservas')] class extends Component {
             <span class="sm:hidden">Nova</span>
         </flux:button>
     </x-page-header>
+
+    <livewire:deposits.pending />
 
     @unless ($this->business->accepts_reservations)
         <flux:callout icon="information-circle" color="amber" class="mb-6">
@@ -433,6 +443,8 @@ new #[Title('Reservas')] class extends Component {
                             <flux:icon.clock variant="mini" /> Avisou às {{ $lateNotice->created_at->format('H:i') }} que vai atrasar ~{{ $lateNotice->late_minutes }} min.
                         </div>
                     @endif
+
+                    @include('livewire.deposits.badge')
 
                     @if ($booking->messages->isNotEmpty() || $status === BookingStatus::Confirmed)
                         <button type="button" wire:click="openChat({{ $booking->id }})" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-brand-600">

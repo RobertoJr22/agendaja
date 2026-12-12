@@ -45,7 +45,15 @@ new #[Layout('components.layouts.public')] class extends Component {
 @endphp
 
 <div class="mx-auto w-full max-w-lg px-4 pb-12 pt-8 sm:pt-14">
-    @if ($isNew && $status === BookingStatus::Confirmed)
+    @if ($isNew && $status === BookingStatus::Confirmed && $booking->depositAwaiting())
+        <div class="mb-8 text-center">
+            <div class="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-highlight-500 text-white shadow-[var(--shadow-lift)] animate-pop">
+                <flux:icon.banknotes class="size-10" />
+            </div>
+            <h1 class="text-2xl font-extrabold tracking-tight animate-fade-up [animation-delay:150ms] sm:text-3xl">Falta só o sinal</h1>
+            <p class="mt-1 text-zinc-500 animate-fade-up [animation-delay:220ms]">A vaga está guardada para si. Pague o sinal e envie o comprovativo, aqui em baixo.</p>
+        </div>
+    @elseif ($isNew && $status === BookingStatus::Confirmed)
         <div class="mb-8 text-center">
             <div class="mx-auto mb-4 flex size-20 items-center justify-center rounded-full bg-brand-600 text-white shadow-[var(--shadow-lift)] animate-pop">
                 <flux:icon.check class="size-10" />
@@ -70,7 +78,11 @@ new #[Layout('components.layouts.public')] class extends Component {
                 <div class="text-xs font-medium uppercase tracking-wide text-zinc-500">Código</div>
                 <div class="font-mono text-xl font-bold tracking-wider">{{ $booking->code }}</div>
             </div>
-            <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $statusStyle }}">{{ $status->label() }}</span>
+            @if ($status === BookingStatus::Confirmed && $booking->depositPending())
+                <span class="rounded-full bg-highlight-400/15 px-3 py-1 text-xs font-semibold text-highlight-600 dark:text-highlight-400">{{ $booking->depositLabel() }}</span>
+            @else
+                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $statusStyle }}">{{ $status->label() }}</span>
+            @endif
         </div>
 
         <div class="space-y-5 p-5">
@@ -162,6 +174,8 @@ new #[Layout('components.layouts.public')] class extends Component {
             @endif
         </div>
     </div>
+
+    @include('livewire.booking.partials.customer-deposit')
 
     {{-- Guardar o link --}}
     @if ($status === BookingStatus::Confirmed)

@@ -15,3 +15,6 @@ Schedule::command('bookings:send-follow-ups weekly')->weeklyOn(1, '08:00');
 
 // Funil da marcação: apaga os passos com mais de 180 dias (App\Models\FunnelEvent).
 Schedule::command('model:prune', ['--model' => [FunnelEvent::class]])->dailyAt('03:30');
+
+// Sinal: sem comprovativo dentro do prazo, a marcação é cancelada e a vaga fica livre.
+Schedule::command('bookings:expire-deposits')->everyFiveMinutes();

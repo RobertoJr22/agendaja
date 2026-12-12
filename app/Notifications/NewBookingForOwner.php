@@ -19,7 +19,8 @@ class NewBookingForOwner extends BookingNotification
         return $this->details((new MailMessage)
             ->subject('Nova '.$this->booking->word().': '.$this->booking->customer->name.' · '.$this->booking->starts_at->format('d/m H:i'))
             ->greeting('Nova '.$this->booking->word().'!')
-            ->line('**Cliente:** '.$this->booking->customer->name.' ('.$this->booking->customer->phone.')'))
+            ->line('**Cliente:** '.$this->booking->customer->name.' ('.$this->booking->customer->phone.')')
+            ->when($this->booking->depositAwaiting(), fn ($m) => $m->line('**Sinal:** '.format_kz($this->booking->deposit_amount).' — à espera do comprovativo.')))
             ->action('Abrir agenda', $this->ownerLink());
     }
 
@@ -27,6 +28,7 @@ class NewBookingForOwner extends BookingNotification
     {
         $b = $this->booking;
 
-        return "Nova {$b->word()}: {$b->customer->name} ({$b->customer->phone}), {$this->when()} - {$b->summary()}.";
+        return "Nova {$b->word()}: {$b->customer->name} ({$b->customer->phone}), {$this->when()} - {$b->summary()}."
+            .($b->depositAwaiting() ? ' À espera do sinal de '.format_kz($b->deposit_amount).'.' : '');
     }
 }

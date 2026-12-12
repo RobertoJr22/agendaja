@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PushSubscriptionController;
 use App\Models\AppNotification;
+use App\Models\Booking;
 use App\Models\BookingMessage;
 use App\Models\ProblemReport;
 use App\Support\Qr;
@@ -126,6 +127,13 @@ Route::get('voz/{message}', function (BookingMessage $message) {
 
     return Storage::disk('local')->response($message->audio_path, null, ['Cache-Control' => 'private, max-age=86400']);
 })->middleware('signed')->name('voice.play');
+
+// Comprovativo do sinal: só com o link assinado que o dono (ou o cliente) vê na marcação.
+Route::get('sinal/{booking}', function (Booking $booking) {
+    abort_unless($booking->deposit_proof_path && Storage::disk('local')->exists($booking->deposit_proof_path), 404);
+
+    return Storage::disk('local')->response($booking->deposit_proof_path, null, ['Cache-Control' => 'private, max-age=600']);
+})->middleware('signed')->name('deposit.proof');
 
 Volt::route('fila/{token}', 'queue.show')
     ->where('token', '[A-Za-z0-9]{32}')

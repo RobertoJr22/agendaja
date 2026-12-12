@@ -59,7 +59,7 @@ new class extends Component {
     $status = $booking->status;
     $isPast = $booking->ends_at->isPast();
     $badge = match ($status) {
-        BookingStatus::Confirmed => $isPast ? ['Por concluir', 'zinc'] : ['Confirmada', 'teal'],
+        BookingStatus::Confirmed => $isPast ? ['Por concluir', 'zinc'] : ($booking->depositPending() ? [$booking->depositLabel(), 'amber'] : ['Confirmada', 'teal']),
         BookingStatus::Completed => ['Concluída', 'zinc'],
         BookingStatus::Cancelled => ['Cancelada', 'red'],
         BookingStatus::NoShow => ['Faltou', 'amber'],
@@ -67,7 +67,11 @@ new class extends Component {
 @endphp
 
 <article @class(['card overflow-hidden transition', 'ring-2 ring-brand-500/40' => $open]) id="marcacao-{{ $booking->id }}">
-    @if ($isNew && $status === BookingStatus::Confirmed)
+    @if ($isNew && $status === BookingStatus::Confirmed && $booking->depositAwaiting())
+        <div class="flex items-center gap-2 bg-highlight-500 px-5 py-2.5 text-sm font-semibold text-white">
+            <flux:icon.banknotes variant="mini" class="animate-pop" /> Falta só o sinal: pague e envie o comprovativo, aqui em baixo.
+        </div>
+    @elseif ($isNew && $status === BookingStatus::Confirmed)
         <div class="flex items-center gap-2 bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white">
             <flux:icon.check-circle variant="mini" class="animate-pop" /> Marcação confirmada! Enviámos os detalhes para {{ $booking->customer->email }}.
         </div>
@@ -146,6 +150,7 @@ new class extends Component {
             </div>
             @endif
 
+            @include('livewire.booking.partials.customer-deposit', ['embedded' => true])
             @include('livewire.booking.partials.customer-messages', ['embedded' => true])
             @include('livewire.booking.partials.customer-review', ['embedded' => true])
             @include('livewire.booking.partials.customer-complaint', ['embedded' => true])
