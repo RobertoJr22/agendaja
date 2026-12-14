@@ -23,8 +23,9 @@ class PublishPost
      * @param  array{service_id?: ?int, staff_member_id?: ?int, catalog_item_id?: ?int, unit_type_id?: ?int}  $links
      * @param  string  $kind  work (trabalho, com botão) | notice (anúncio, só informa)
      * @param  bool  $comments  comentários ligados (escolhe-se aqui; não muda depois)
+     * @param  bool  $showCounts  os clientes veem o número de reações e de comentários (idem)
      */
-    public function publish(Business $business, array $photos, ?string $caption, array $links = [], string $kind = 'work', bool $comments = true): Post
+    public function publish(Business $business, array $photos, ?string $caption, array $links = [], string $kind = 'work', bool $comments = true, bool $showCounts = true): Post
     {
         $kind = isset(Post::KINDS[$kind]) ? $kind : 'work';
 
@@ -42,8 +43,8 @@ class PublishPost
 
         $paths = array_map(fn (UploadedFile $file) => ImageUpload::store($file, 'posts/'.$business->id, 1600), $photos);
 
-        $post = DB::transaction(function () use ($business, $paths, $caption, $links, $kind, $comments) {
-            $post = $business->posts()->create($links + ['caption' => trim((string) $caption) ?: null, 'kind' => $kind, 'comments_enabled' => $comments]);
+        $post = DB::transaction(function () use ($business, $paths, $caption, $links, $kind, $comments, $showCounts) {
+            $post = $business->posts()->create($links + ['caption' => trim((string) $caption) ?: null, 'kind' => $kind, 'comments_enabled' => $comments, 'show_counts' => $showCounts]);
 
             foreach ($paths as $i => $path) {
                 $post->photos()->create(['path' => $path, 'position' => $i]);

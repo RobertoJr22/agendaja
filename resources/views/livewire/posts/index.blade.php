@@ -21,6 +21,7 @@ new #[Title('Vitrine')] class extends Component {
     public string $staff = '';
     public string $kind = 'work';   // work | notice
     public bool $comments = true;
+    public bool $showCounts = true;
 
     #[Computed]
     public function business()
@@ -71,7 +72,7 @@ new #[Title('Vitrine')] class extends Component {
 
     public function openNew(): void
     {
-        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments']);
+        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments', 'showCounts']);
         $this->resetValidation();
         Flux::modal('new-post')->show();
     }
@@ -104,10 +105,10 @@ new #[Title('Vitrine')] class extends Component {
             'catalog_item_id' => $kind === 'item' ? (int) $id : null,
             'unit_type_id' => $kind === 'type' ? (int) $id : null,
             'staff_member_id' => $this->staff !== '' ? (int) $this->staff : null,
-        ], $this->kind, $this->comments);
+        ], $this->kind, $this->comments, $this->showCounts);
 
         Flux::modal('new-post')->close();
-        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments']);
+        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments', 'showCounts']);
         unset($this->posts);
     }
 
@@ -235,7 +236,11 @@ new #[Title('Vitrine')] class extends Component {
                 </flux:select>
             @endif
 
-            <flux:switch wire:model="comments" label="Permitir comentários" description="Escolha agora: depois de publicar já não se muda." />
+            <div class="space-y-4 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-800/50">
+                <flux:switch wire:model="comments" label="Permitir comentários" />
+                <flux:switch wire:model="showCounts" label="Mostrar o número de reações e comentários" description="Se desligar, só você vê os números." />
+                <flux:text class="text-xs">Escolha agora: depois de publicar já não se muda.</flux:text>
+            </div>
 
             <flux:text class="text-xs">Publique só coisas do seu negócio. Conteúdo para adultos e palavrões não são permitidos; publicações com várias denúncias ficam escondidas.</flux:text>
 

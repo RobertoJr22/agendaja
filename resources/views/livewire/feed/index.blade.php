@@ -488,6 +488,7 @@ new #[Layout('components.layouts.public')] #[Title('Vitrine')] class extends Com
             @php($price = $post->priceLine())
             @php($mine = $this->myReactions[$post->id] ?? null)
             @php($action = $post->action())
+            @php($counts = $post->show_counts || auth()->id() === $biz->user_id)
             <article wire:key="feed-{{ $post->id }}" class="card overflow-hidden" x-data="{ slide: 0 }">
                 {{-- Cabeçalho: o negócio --}}
                 <div class="flex items-center gap-3 p-3">
@@ -563,8 +564,8 @@ new #[Layout('components.layouts.public')] #[Title('Vitrine')] class extends Com
                                 @endforeach
                             </div>
                         </div>
-                        @if ($post->reactions_count > 0)
-                            <span class="mr-1 text-xs text-zinc-500">
+                        @if ($counts && $post->reactions_count > 0)
+                            <span data-reactions="{{ $post->reactions_count }}" class="mr-1 inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-white px-1.5 py-0.5 text-xs text-zinc-600 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700">
                                 @foreach ($this->topReactions[$post->id] ?? [] as $key){{ Post::REACTIONS[$key] ?? '' }}@endforeach
                                 {{ $post->reactions_count }}
                             </span>
@@ -572,17 +573,16 @@ new #[Layout('components.layouts.public')] #[Title('Vitrine')] class extends Com
                         @if ($post->comments_enabled)
                             <button type="button" wire:click="openComments({{ $post->id }})" class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-100 active:scale-90 dark:text-zinc-300 dark:hover:bg-zinc-800">
                                 <flux:icon.chat-bubble-oval-left class="size-6 text-zinc-500" />
-                                @if ($post->comments_count > 0)<span class="text-xs">{{ $post->comments_count }}</span>@endif
+                                @if ($counts && $post->comments_count > 0)<span class="text-xs">{{ $post->comments_count }}</span>@endif
                             </button>
                         @endif
                         @unless (auth()->id() === $biz->user_id)
-                            <button type="button" wire:click="toggleSave({{ $post->id }})" aria-pressed="{{ $saved ? 'true' : 'false' }}" class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm font-semibold transition active:scale-90 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                            <button type="button" wire:click="toggleSave({{ $post->id }})" aria-pressed="{{ $saved ? 'true' : 'false' }}" aria-label="{{ $saved ? 'Guardado' : 'Guardar' }}" title="{{ $saved ? 'Guardado' : 'Guardar' }}" class="rounded-full p-1.5 transition active:scale-90 hover:bg-rose-50 dark:hover:bg-rose-950/40">
                                 <flux:icon.bookmark :variant="$saved ? 'solid' : 'outline'" class="size-6 {{ $saved ? 'text-rose-500' : 'text-zinc-500' }}" />
-                                <span class="max-sm:sr-only {{ $saved ? 'text-rose-600' : 'text-zinc-600 dark:text-zinc-300' }}">{{ $saved ? 'Guardado' : 'Guardar' }}</span>
                             </button>
                         @endunless
                         @if ($post->saves_count >= Post::SHOW_SAVES_FROM)
-                            <span class="text-xs text-zinc-500">{{ $post->saves_count }} guardaram</span>
+                            <span class="-ml-1 whitespace-nowrap text-xs text-zinc-500" title="{{ $post->saves_count }} guardaram">{{ $post->saves_count }}<span class="max-sm:hidden"> guardaram</span></span>
                         @endif
                         <button type="button" aria-label="Partilhar"
                             x-data="{ share() { const d = { title: @js($biz->name), text: @js(($post->itemName() ?: 'Trabalho').' em '.$biz->name.':'), url: @js($post->shareUrl()) }; navigator.share ? navigator.share(d).catch(() => {}) : window.open('https://wa.me/?text=' + encodeURIComponent(d.text + ' ' + d.url), '_blank') } }"
@@ -603,7 +603,7 @@ new #[Layout('components.layouts.public')] #[Title('Vitrine')] class extends Com
 
                     @if ($post->comments_enabled && $post->comments_count > 0)
                         <button type="button" wire:click="openComments({{ $post->id }})" class="text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
-                            Ver {{ $post->comments_count === 1 ? 'o comentário' : 'os '.$post->comments_count.' comentários' }}
+                            {{ ! $counts ? 'Ver os comentários' : 'Ver '.($post->comments_count === 1 ? 'o comentário' : 'os '.$post->comments_count.' comentários') }}
                         </button>
                     @endif
 

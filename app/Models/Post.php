@@ -40,11 +40,11 @@ class Post extends Model
     /** Reações possíveis (guarda-se a chave). */
     public const REACTIONS = ['love' => '❤️', 'wow' => '😍', 'fire' => '🔥', 'clap' => '👏'];
 
-    protected $fillable = ['staff_member_id', 'service_id', 'catalog_item_id', 'unit_type_id', 'caption', 'kind', 'comments_enabled'];
+    protected $fillable = ['staff_member_id', 'service_id', 'catalog_item_id', 'unit_type_id', 'caption', 'kind', 'comments_enabled', 'show_counts'];
 
     protected function casts(): array
     {
-        return ['hidden_at' => 'datetime', 'moderated_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer', 'comments_enabled' => 'boolean', 'reactions_count' => 'integer', 'comments_count' => 'integer'];
+        return ['hidden_at' => 'datetime', 'moderated_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer', 'comments_enabled' => 'boolean', 'show_counts' => 'boolean', 'reactions_count' => 'integer', 'comments_count' => 'integer'];
     }
 
     protected static function booted(): void

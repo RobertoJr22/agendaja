@@ -338,4 +338,23 @@ class PostSocialTest extends TestCase
         Volt::test('admin.moderation')->assertSee('Esta foto é de outro salão.');
         Volt::test('admin.moderation')->set('tab', 'comentarios')->assertSee('Preços falsos para enganar.');
     }
+
+    public function test_owner_chooses_at_creation_whether_counts_are_public(): void
+    {
+        $hidden = app(PublishPost::class)->publish($this->business, [UploadedFile::fake()->image('a.jpg')], 'Escondido', ['service_id' => $this->service->id], 'work', true, false);
+        foreach (range(1, 3) as $i) {
+            app(PostSocial::class)->react($this->client(), $hidden, 'love');
+        }
+
+        $this->actingAs($this->client());
+        Volt::test('feed.index')->assertDontSeeHtml('data-reactions="3"');
+
+        $this->actingAs($this->business->owner);
+        Volt::test('feed.index')->assertSeeHtml('data-reactions="3"');
+        $this->assertFalse($hidden->fresh()->show_counts);
+
+        Volt::test('posts.index')->set('photos', [UploadedFile::fake()->image('1.jpg')])->set('kind', 'notice')
+            ->set('caption', 'Aviso importante')->set('showCounts', false)->call('publish')->assertHasNoErrors();
+        $this->assertFalse(Post::latest('id')->first()->show_counts);
+    }
 }
