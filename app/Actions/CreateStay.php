@@ -96,10 +96,14 @@ class CreateStay
                 ]);
             }
 
+            $amount = (float) $type->priceFor($quote['period']) * $quote['qty'];
+            $promo = Promotions::best($business, $customer, $user, $quote['startsAt'], null, $amount);
+
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
-                'promotion_id' => Promotions::forBooking($business, $customer, $user, $quote['startsAt'])?->id,
+                'promotion_id' => $promo['promotion']->id ?? null,
+                'promo_discount' => $promo['discount'] ?? 0,
                 'unit_type_id' => $type->id,
                 'unit_id' => $unit->id,
                 'guests' => $guests,
@@ -115,7 +119,7 @@ class CreateStay
                 'status' => BookingStatus::Confirmed,
                 'notes' => ($customerData['notes'] ?? null) ?: null,
                 'rules_accepted_at' => now(),
-                'total_price' => (float) $type->priceFor($quote['period']) * $quote['qty'],
+                'total_price' => $amount - ($promo['discount'] ?? 0),
             ]);
 
             $booking->fill(HandleDeposit::fieldsFor($business, (float) $booking->total_price, $booking->starts_at))->save();

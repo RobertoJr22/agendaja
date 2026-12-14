@@ -6,7 +6,6 @@
     <body class="min-h-screen bg-zinc-50 antialiased dark:bg-zinc-950">
         @php($toModerate = \App\Models\Post::query()->where('reports_count', '>', 0)->whereNull('moderated_at')->count())
         @php($newReports = \App\Models\ProblemReport::query()->where('status', 'new')->count())
-        @php($toReview = \App\Models\Promotion::query()->where('status', 'pending')->count())
 
         {{-- Cabeçalho da administração --}}
         <header class="relative z-40 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -40,7 +39,7 @@
                     ['admin.businesses', 'Negócios', 'building-storefront', null],
                     ['admin.users', 'Utilizadores', 'users', null],
                     ['admin.moderation', 'Moderação', 'flag', $toModerate ?: null],
-                    ['admin.promotions', 'Promoções', 'gift', $toReview ?: null],
+                    ['admin.promotions', 'Promoções', 'gift', null],
                     ['admin.bookings', 'Marcações', 'calendar-days', null],
                     ['admin.funnel', 'Funil', 'funnel', null],
                     ['admin.log', 'Registo', 'clipboard-document-list', null],

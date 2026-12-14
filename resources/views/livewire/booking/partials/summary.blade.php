@@ -28,6 +28,12 @@
                 <span class="shrink-0 font-medium">−{{ format_kz($dealDiscount) }}</span>
             </li>
         @endif
+        @if ($promo ?? null)
+            <li class="flex justify-between gap-3 text-pink-600 animate-fade-in dark:text-pink-300">
+                <span class="inline-flex min-w-0 items-center gap-1"><flux:icon.gift variant="micro" class="shrink-0" /> <span class="truncate">{{ $promo['promotion']->title() }}</span></span>
+                <span class="shrink-0 font-medium">{{ $promo['discount'] > 0 ? '−'.format_kz($promo['discount']) : 'Oferta' }}</span>
+            </li>
+        @endif
     </ul>
 
     @if ($isHome ?? false)

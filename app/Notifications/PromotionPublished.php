@@ -9,7 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Para quem segue o negócio ou já lá foi: a equipa do AgendaJá publicou uma promoção. */
+/** Para quem segue o negócio ou já lá foi: o negócio publicou uma promoção. */
 class PromotionPublished extends Notification implements ShouldQueue, ShowsInApp
 {
     use Queueable;
@@ -31,13 +31,6 @@ class PromotionPublished extends Notification implements ShouldQueue, ShowsInApp
         return $notifiable instanceof User ? $notifiable : null;
     }
 
-    private function body(): string
-    {
-        $p = $this->promotion;
-
-        return trim(($p->text ?: $p->offer).' · '.$p->whenLine().'.');
-    }
-
     public function inApp(object $notifiable): ?array
     {
         $p = $this->promotion->loadMissing('business');
@@ -46,7 +39,7 @@ class PromotionPublished extends Notification implements ShouldQueue, ShowsInApp
             'category' => 'promos',
             'icon' => 'gift',
             'title' => $p->title().' · '.$p->business->name,
-            'body' => $this->body(),
+            'body' => $p->body(),
             'url' => url($p->business->slug),
         ];
     }
@@ -60,8 +53,7 @@ class PromotionPublished extends Notification implements ShouldQueue, ShowsInApp
             ->greeting('Olá, '.str($notifiable->name)->before(' ').'!')
             ->line($p->business->name.' tem uma promoção para si:')
             ->line('**'.$p->title().'**')
-            ->line($this->body())
-            ->when($p->conditions, fn ($m) => $m->line('Condições: '.$p->conditions))
+            ->line($p->body())
             ->action('Ver e marcar', url($p->business->slug))
             ->line('Recebe este email porque segue '.$p->business->name.' ou já lá marcou.');
     }

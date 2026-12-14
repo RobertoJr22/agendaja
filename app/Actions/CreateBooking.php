@@ -114,14 +114,16 @@ class CreateBooking
             $discount = $deal ? round((float) $services->firstWhere('id', $deal->service_id)->price * (int) $deal->discount_percent / 100, 2) : 0.0;
             $deal?->forceFill(['taken_at' => now()])->save();
 
-            // Promoção que vale (aniversário, primeira visita ou tempo limitado): fica apontada.
-            $promotion = Promotions::forBooking($business, $customer, $user, $startsAt);
+            // Promoção do negócio: a que dá mais ao cliente. Não junta com o desconto de uma vaga.
+            $promo = $deal ? null : Promotions::best($business, $customer, $user, $startsAt, $services);
+            $promoDiscount = $promo['discount'] ?? 0.0;
 
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
                 'deal_id' => $deal?->id,
-                'promotion_id' => $promotion?->id,
+                'promotion_id' => $promo['promotion']->id ?? null,
+                'promo_discount' => $promoDiscount,
                 'discount' => $discount,
                 'staff_member_id' => $mainStaff->id,
                 'group_code' => $groupCode,
@@ -141,7 +143,7 @@ class CreateBooking
                 'status' => BookingStatus::Confirmed,
                 'notes' => ($customerData['notes'] ?? null) ?: null,
                 'rules_accepted_at' => now(),
-                'total_price' => $services->sum('price') + $fee - $discount, // inclui a deslocação e tira o desconto da vaga
+                'total_price' => $services->sum('price') + $fee - $discount - $promoDiscount, // inclui a deslocação e tira os descontos
             ]);
 
             $booking->items()->createMany(self::snapshot($services));

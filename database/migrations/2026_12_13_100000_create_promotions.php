@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Promoções: a equipa do AgendaJá define os tipos (promo_types), o dono escolhe um e preenche
- * a oferta, a equipa revê, prepara a publicidade e publica (promotions).
+ * Promoções: a equipa do AgendaJá prepara os modelos (promo_types); o dono escolhe um, ou cria a sua,
+ * preenche e publica logo. O sistema escreve o texto e calcula o desconto em cada marcação.
  */
 return new class extends Migration
 {
@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::create('promo_types', function (Blueprint $table) {
             $table->id();
-            $table->string('mechanic', 20); // birthday | first_visit | limited
+            $table->string('mechanic', 20); // birthday | first_visit | limited | weekdays
             $table->string('name', 80);
             $table->string('description', 300);
             $table->string('example', 120)->nullable();
@@ -27,23 +27,29 @@ return new class extends Migration
         Schema::create('promotions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('business_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('promo_type_id')->constrained()->cascadeOnDelete();
-            // O que o dono preenche
-            $table->string('offer', 120);
-            $table->string('conditions', 255)->nullable();
-            $table->unsignedTinyInteger('valid_days')->nullable(); // aniversário: quantos dias vale
-            $table->date('starts_on')->nullable(); // tempo limitado
+            $table->foreignId('promo_type_id')->nullable()->constrained()->nullOnDelete(); // vazio: criada fora dos modelos
+            $table->string('mechanic', 20); // birthday | first_visit | limited | weekdays | custom
+            // O que o cliente ganha
+            $table->string('benefit', 10); // percent | amount | gift
+            $table->decimal('value', 10, 2)->nullable(); // % ou Kz
+            $table->string('gift', 120)->nullable(); // "Lavagem grátis"
+            $table->json('service_ids')->nullable(); // vazio: todos os serviços
+            // Quando vale
+            $table->unsignedTinyInteger('valid_days')->nullable(); // aniversário
+            $table->date('starts_on')->nullable();
             $table->date('ends_on')->nullable();
-            $table->string('owner_note', 500)->nullable();
-            // O estado e o que a equipa prepara
-            $table->string('status', 12)->default('pending')->index(); // pending | active | rejected | paused | ended
-            $table->string('headline', 80)->nullable();
-            $table->string('text', 300)->nullable();
+            $table->json('weekdays')->nullable(); // 0 = domingo … 6 = sábado
+            $table->time('time_from')->nullable();
+            $table->time('time_to')->nullable();
+            // Texto (o sistema escreve um, o dono pode dar o seu título)
+            $table->string('title', 80)->nullable();
+            $table->string('description', 300)->nullable();
+            $table->string('conditions', 255)->nullable();
             $table->string('image_path')->nullable();
-            $table->string('reject_reason', 300)->nullable();
-            $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('approved_at')->nullable();
+            // Estado
+            $table->string('status', 12)->default('active')->index(); // active | paused | ended
             $table->timestamp('published_at')->nullable(); // quando se avisaram os clientes
+            $table->string('removed_reason', 300)->nullable(); // a equipa tirou do ar
             $table->timestamps();
         });
 
@@ -54,19 +60,27 @@ return new class extends Migration
 
         Schema::table('bookings', function (Blueprint $table) {
             $table->foreignId('promotion_id')->nullable()->constrained()->nullOnDelete();
+            $table->decimal('promo_discount', 10, 2)->default(0);
         });
 
         $now = now();
-        DB::table('promo_types')->insert([
-            ['mechanic' => 'birthday', 'name' => 'Oferta de aniversário', 'description' => 'Os seus clientes recebem os parabéns do AgendaJá com a sua oferta, na semana dos anos. Só para quem já foi ao seu negócio ou o segue.', 'example' => '10% em qualquer serviço', 'is_active' => true, 'sort' => 1, 'created_at' => $now, 'updated_at' => $now],
-            ['mechanic' => 'first_visit', 'name' => 'Oferta na primeira visita', 'description' => 'Para atrair clientes novos: aparece na sua página e no Explorar, e vale na primeira marcação de cada cliente.', 'example' => 'Lavagem grátis no primeiro corte', 'is_active' => true, 'sort' => 2, 'created_at' => $now, 'updated_at' => $now],
-            ['mechanic' => 'limited', 'name' => 'Promoção por tempo limitado', 'description' => 'Uma promoção com data de início e fim. A equipa do AgendaJá prepara a publicidade e avisa os seus clientes e seguidores.', 'example' => 'Corte + barba por 4.000 Kz', 'is_active' => true, 'sort' => 3, 'created_at' => $now, 'updated_at' => $now],
-        ]);
+        $types = [
+            ['birthday', 'Oferta de aniversário', 'Na semana dos anos, os seus clientes recebem os parabéns do AgendaJá com a sua oferta.', '10% em qualquer serviço'],
+            ['first_visit', 'Oferta na primeira visita', 'Para atrair clientes novos: vale na primeira marcação de cada cliente.', 'Lavagem grátis no primeiro corte'],
+            ['limited', 'Promoção por tempo limitado', 'Com data de início e fim. Avisamos quem o segue e quem já lá foi.', '15% de 20 a 31 de dezembro'],
+            ['weekdays', 'Dias mais calmos', 'Desconto em certos dias da semana (e horas), para encher a agenda quando há menos movimento.', '20% às terças e quartas de manhã'],
+        ];
+        foreach ($types as $i => [$mechanic, $name, $description, $example]) {
+            DB::table('promo_types')->insert(['mechanic' => $mechanic, 'name' => $name, 'description' => $description, 'example' => $example, 'is_active' => true, 'sort' => $i + 1, 'created_at' => $now, 'updated_at' => $now]);
+        }
     }
 
     public function down(): void
     {
-        Schema::table('bookings', fn (Blueprint $table) => $table->dropConstrainedForeignId('promotion_id'));
+        Schema::table('bookings', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('promotion_id');
+            $table->dropColumn('promo_discount');
+        });
         Schema::table('users', fn (Blueprint $table) => $table->dropColumn(['birthday', 'birthday_greeted_on']));
         Schema::dropIfExists('promotions');
         Schema::dropIfExists('promo_types');

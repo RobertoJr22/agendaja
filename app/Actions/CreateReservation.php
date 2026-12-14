@@ -92,7 +92,7 @@ class CreateReservation
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
-                'promotion_id' => Promotions::forBooking($business, $customer, $user, $startsAt)?->id,
+                'promotion_id' => Promotions::best($business, $customer, $user, $startsAt)['promotion']->id ?? null,
                 'party_size' => $people,
                 'spot_id' => $spot->id,
                 'zone_id' => $spot->zone_id,

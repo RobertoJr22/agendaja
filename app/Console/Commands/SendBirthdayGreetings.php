@@ -48,7 +48,7 @@ class SendBirthdayGreetings extends Command
     public static function offersFor(User $user)
     {
         return Promotion::query()->live()->with('business', 'type')
-            ->whereHas('type', fn ($q) => $q->where('mechanic', 'birthday'))
+            ->where('mechanic', 'birthday')
             ->where(fn (Builder $q) => $q
                 ->whereIn('business_id', $user->favorites()->whereNull('service_id')->select('business_id'))
                 ->orWhereIn('business_id', $user->bookings()->select('business_id')))

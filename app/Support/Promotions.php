@@ -12,32 +12,65 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Que promoção vale para uma marcação (no máximo uma): aniversário, primeira visita ou tempo limitado.
- * O desconto não muda o preço: fica apontado na marcação e o dono aplica-o ao receber.
+ * Que promoção vale para uma marcação (no máximo uma, a que dá mais ao cliente) e quanto desconta.
+ * Aniversário e primeira visita dependem do cliente; as outras, da data, dos dias e das horas.
  */
 class Promotions
 {
-    /** Ordem de prioridade quando valem várias. */
-    private const PRIORITY = ['birthday', 'first_visit', 'limited'];
+    /** Ordem quando duas dão o mesmo. */
+    private const PRIORITY = ['birthday', 'first_visit', 'limited', 'weekdays', 'custom'];
 
-    /** As promoções a valer de um negócio (com o tipo carregado). */
+    /** As promoções a valer de um negócio. */
     public static function live(Business $business): Collection
     {
         return $business->promotions()->live()->with('type')->get()
-            ->sortBy(fn (Promotion $p) => array_search($p->mechanic(), self::PRIORITY, true))
+            ->sortBy(fn (Promotion $p) => array_search($p->mechanic, self::PRIORITY, true))
             ->values();
     }
 
-    public static function forBooking(Business $business, ?Customer $customer, ?User $user, CarbonInterface $at): ?Promotion
+    /**
+     * A melhor promoção para esta marcação.
+     *
+     * @param  Collection|null  $services  serviços escolhidos (marcações por serviço)
+     * @param  float|null  $amount  valor a pagar (estadias); sem serviços nem valor (mesas) só contam as ofertas
+     * @return array{promotion: Promotion, discount: float}|null
+     */
+    public static function best(Business $business, ?Customer $customer, ?User $user, CarbonInterface $at, ?Collection $services = null, ?float $amount = null): ?array
     {
         $firstVisit = ! $customer?->exists || ! $customer->bookings()->where('status', '!=', BookingStatus::Cancelled)->exists();
+        $best = null;
 
-        return self::live($business)->first(fn (Promotion $p) => match ($p->mechanic()) {
-            'birthday' => $user && self::inBirthdayWindow($user, $at, $p->valid_days ?: 7),
-            'first_visit' => $firstVisit,
-            'limited' => (! $p->starts_on || $p->starts_on->startOfDay() <= $at) && (! $p->ends_on || $p->ends_on->endOfDay() >= $at),
-            default => false,
-        });
+        foreach (self::live($business) as $p) {
+            $who = match ($p->mechanic) {
+                'birthday' => $user && self::inBirthdayWindow($user, $at, $p->valid_days ?: 7),
+                'first_visit' => $firstVisit,
+                default => true,
+            };
+
+            if (! $who || ! $p->fitsTime($at)) {
+                continue;
+            }
+
+            if ($services !== null) {
+                if (! $p->coversServices($services)) {
+                    continue;
+                }
+                $discount = $p->discountOn($p->eligibleAmount($services));
+            } elseif ($amount !== null) {
+                $discount = $p->discountOn($amount);
+            } else {
+                if ($p->benefit !== 'gift') {
+                    continue;
+                }
+                $discount = 0.0;
+            }
+
+            if (! $best || $discount > $best['discount']) {
+                $best = ['promotion' => $p, 'discount' => $discount];
+            }
+        }
+
+        return $best;
     }
 
     /** A data está entre o dia dos anos e os dias seguintes que a oferta vale? */

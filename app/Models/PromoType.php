@@ -12,11 +12,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PromoType extends Model
 {
+    /** Como funciona cada modelo: [nome, explicação, ícone]. «custom» é a promoção criada fora dos modelos. */
     public const MECHANICS = [
-        'birthday' => ['Aniversário', 'Parabéns ao cliente na semana dos anos, com a oferta.', 'cake'],
+        'birthday' => ['Aniversário', 'Vale nos dias a seguir aos anos do cliente.', 'cake'],
         'first_visit' => ['Primeira visita', 'Vale na primeira marcação de cada cliente.', 'sparkles'],
-        'limited' => ['Tempo limitado', 'Com data de início e fim; a equipa avisa os clientes.', 'clock'],
+        'limited' => ['Tempo limitado', 'Vale entre duas datas.', 'clock'],
+        'weekdays' => ['Dias da semana', 'Vale em certos dias (e horas) da semana.', 'calendar-days'],
+        'custom' => ['À medida', 'Criada pelo dono, com as regras que escolher.', 'pencil-square'],
     ];
+
+    /** Os que a equipa pode usar nos modelos. */
+    public const TEMPLATE_MECHANICS = ['birthday', 'first_visit', 'limited', 'weekdays'];
 
     protected $fillable = ['mechanic', 'name', 'description', 'example', 'is_active', 'sort'];
 

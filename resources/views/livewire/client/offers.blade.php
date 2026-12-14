@@ -30,26 +30,26 @@ new #[Layout('components.layouts.client'), Title('Ofertas')] class extends Compo
     #[Computed]
     public function mine()
     {
-        return $this->query()->whereIn('business_id', $this->myBusinessIds)->latest('approved_at')->get();
+        return $this->query()->whereIn('business_id', $this->myBusinessIds)->latest()->get();
     }
 
     #[Computed]
     public function others()
     {
-        return $this->query()->whereNotIn('business_id', $this->myBusinessIds)->latest('approved_at')->limit(30)->get();
+        return $this->query()->whereNotIn('business_id', $this->myBusinessIds)->latest()->limit(30)->get();
     }
 
     /** Está dentro dos dias da oferta de aniversário? */
     public function birthdayNow(Promotion $p): bool
     {
-        return $p->mechanic() === 'birthday' && Promotions::inBirthdayWindow(auth()->user(), now(), $p->valid_days ?: 7);
+        return $p->mechanic === 'birthday' && Promotions::inBirthdayWindow(auth()->user(), now(), $p->valid_days ?: 7);
     }
 }; ?>
 
 <div class="space-y-6">
     <div>
         <h1 class="mb-1 text-2xl font-extrabold tracking-tight">Ofertas</h1>
-        <p class="text-sm text-zinc-500">Ao marcar pelo AgendaJá, a oferta fica apontada na marcação e o negócio aplica-a quando pagar.</p>
+        <p class="text-sm text-zinc-500">Ao marcar pelo AgendaJá, o desconto entra sozinho no preço.</p>
     </div>
 
     @if (! auth()->user()->birthday)
@@ -69,12 +69,12 @@ new #[Layout('components.layouts.client'), Title('Ofertas')] class extends Compo
                         @if ($p->imageUrl())
                             <img src="{{ $p->imageUrl() }}" alt="" class="size-20 shrink-0 rounded-lg object-cover" loading="lazy">
                         @else
-                            <div class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300"><flux:icon :name="$p->type->icon()" class="size-8" /></div>
+                            <div class="flex size-20 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300"><flux:icon :name="$p->icon()" class="size-8" /></div>
                         @endif
                         <div class="min-w-0 flex-1">
                             <div class="text-xs font-semibold text-zinc-500">{{ $p->business->name }}</div>
                             <div class="font-bold leading-snug">{{ $p->title() }}</div>
-                            @if ($p->text)<p class="mt-0.5 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{{ $p->text }}</p>@endif
+                            @if ($p->description)<p class="mt-0.5 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{{ $p->description }}</p>@endif
                             <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                                 <flux:badge size="sm" :color="$this->birthdayNow($p) ? 'pink' : 'amber'" icon="gift">{{ $this->birthdayNow($p) ? 'Vale agora para si' : $p->whenLine() }}</flux:badge>
                                 @if ($p->conditions)<span class="text-zinc-500">{{ $p->conditions }}</span>@endif

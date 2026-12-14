@@ -656,7 +656,35 @@ new #[Layout('components.layouts.public')] class extends Component {
     #[Computed]
     public function total(): float
     {
-        return (float) $this->chosen->sum('price') * max(1, $this->people) + $this->travelFee - $this->dealDiscount;
+        return (float) $this->chosen->sum('price') * max(1, $this->people) + $this->travelFee - $this->dealDiscount - ($this->promo['discount'] ?? 0);
+    }
+
+    /**
+     * A promoção que vai valer, para mostrar no resumo (o valor final calcula-se ao confirmar).
+     * Sem sessão, conta como primeira visita.
+     *
+     * @return array{promotion: \App\Models\Promotion, discount: float}|null
+     */
+    #[Computed]
+    public function promo(): ?array
+    {
+        $user = auth()->user()?->isClient() ? auth()->user() : null;
+        $customer = $user?->phone ? $this->business->customers()->where('phone', $user->phone)->first() : null;
+
+        if ($this->staying) {
+            $quote = $this->stayQuote;
+            $stay = $this->chosenStay;
+
+            return $quote && $stay ? \App\Support\Promotions::best($this->business, $customer, $user, $quote['startsAt'], null, (float) $stay['total']) : null;
+        }
+
+        if ($this->dealDiscount > 0 || $this->chosen->isEmpty()) {
+            return null;
+        }
+
+        $at = $this->date && $this->time ? CarbonImmutable::parse("{$this->date} {$this->time}") : null;
+
+        return $at ? \App\Support\Promotions::best($this->business, $customer, $user, $at, $this->chosen) : null;
     }
 
     /** A vaga de última hora (se ainda está ativa). */
@@ -1754,7 +1782,7 @@ new #[Layout('components.layouts.public')] class extends Component {
                 @elseif ($this->reserving)
                     @include('livewire.booking.partials.reserve-summary')
                 @else
-                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee, 'dealDiscount' => $this->dealDiscount, 'people' => $people])
+                @include('livewire.booking.partials.summary', ['chosen' => $this->chosen, 'total' => $this->total, 'duration' => $this->duration, 'staff' => $this->chosenStaff, 'showStaff' => $step > 1 && $this->staffOptions->count() > 1, 'isHome' => $this->isHome, 'travelFee' => $this->travelFee, 'dealDiscount' => $this->dealDiscount, 'promo' => $this->promo, 'people' => $people])
                 @endif
             </div>
         </aside>

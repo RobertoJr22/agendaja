@@ -25,8 +25,14 @@
 @if ($this->chosenStay)
     <div class="mt-4 flex items-end justify-between border-t border-zinc-100 pt-4 dark:border-zinc-800">
         <span class="text-sm text-zinc-500">{{ $this->stayQuote['qty'] }} × {{ format_kz($this->chosenStay['type']->priceFor($rentPeriod)) }}</span>
-        <span class="text-xl font-extrabold">{{ format_kz($this->chosenStay['total']) }}</span>
+        <span class="text-xl font-extrabold">{{ format_kz($this->chosenStay['total'] - ($this->promo['discount'] ?? 0)) }}</span>
     </div>
+    @if ($promo = $this->promo)
+        <div class="mt-2 flex justify-between gap-3 text-sm text-pink-600 dark:text-pink-300">
+            <span class="inline-flex min-w-0 items-center gap-1"><flux:icon.gift variant="micro" class="shrink-0" /> <span class="truncate">{{ $promo['promotion']->title() }}</span></span>
+            <span class="shrink-0 font-medium">{{ $promo['discount'] > 0 ? '−'.format_kz($promo['discount']) : 'Oferta' }}</span>
+        </div>
+    @endif
 @endif
 <p class="mt-4 border-t border-zinc-100 pt-4 text-sm text-zinc-500 dark:border-zinc-800">Sem pagamento agora: paga no local, {{ $w['unit'] === 'viatura' ? 'no levantamento' : 'à chegada' }}.</p>
 <div class="mt-5 flex gap-2">

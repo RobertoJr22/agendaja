@@ -47,7 +47,7 @@ class BirthdayGreeting extends Notification implements ShouldQueue, ShowsInApp
             'title' => 'Parabéns, '.$name.'! 🎉',
             'body' => match ($this->offers->count()) {
                 0 => 'A equipa do AgendaJá deseja-lhe um ótimo dia. Que tal mimar-se hoje?',
-                1 => $first->business->name.' oferece-lhe: '.$first->offer.' ('.mb_strtolower($first->whenLine()).').',
+                1 => $first->business->name.' oferece-lhe: '.$first->title().' ('.mb_strtolower($first->whenLine()).').',
                 default => 'Tem '.$this->offers->count().' ofertas de aniversário à sua espera, de '.$this->offers->pluck('business.name')->take(2)->join(', ', ' e ').'.',
             },
             'url' => $this->offers->count() === 1 ? url($first->business->slug) : route('client.offers'),
@@ -67,10 +67,10 @@ class BirthdayGreeting extends Notification implements ShouldQueue, ShowsInApp
 
         $mail->line('Os seus negócios preparam-lhe uma oferta:');
         foreach ($this->offers as $offer) {
-            $mail->line('🎁 **'.$offer->business->name.'**: '.$offer->offer.' ('.mb_strtolower($offer->whenLine()).')'.($offer->conditions ? '. '.$offer->conditions : '').'.');
+            $mail->line('🎁 **'.$offer->business->name.'**: '.$offer->title().'. '.$offer->body());
         }
 
         return $mail->action('Ver as minhas ofertas', route('client.offers'))
-            ->line('Ao marcar no AgendaJá, a oferta fica apontada na marcação.');
+            ->line('Ao marcar no AgendaJá, o desconto já vem no preço.');
     }
 }

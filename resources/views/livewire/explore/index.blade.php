@@ -102,7 +102,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
             ->withCount(['services as onsite_services_count' => fn (Builder $s) => $s->where('is_active', true)->whereIn('location', [ServiceLocation::OnSite, ServiceLocation::Both])])
             ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
-            ->with(['promotions' => fn ($p) => $p->live()->latest('approved_at')])
+            ->with(['promotions' => fn ($p) => $p->live()->latest()])
             ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
             ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
