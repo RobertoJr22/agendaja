@@ -11,6 +11,7 @@ use App\Notifications\BookingConfirmed;
 use App\Notifications\NewBookingForOwner;
 use App\Services\StayAvailability;
 use App\Support\Notify;
+use App\Support\Promotions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -98,6 +99,7 @@ class CreateStay
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
+                'promotion_id' => Promotions::forBooking($business, $customer, $user, $quote['startsAt'])?->id,
                 'unit_type_id' => $type->id,
                 'unit_id' => $unit->id,
                 'guests' => $guests,

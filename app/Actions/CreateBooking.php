@@ -12,6 +12,7 @@ use App\Notifications\BookingConfirmed;
 use App\Notifications\NewBookingForOwner;
 use App\Services\Availability;
 use App\Support\Notify;
+use App\Support\Promotions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -113,10 +114,14 @@ class CreateBooking
             $discount = $deal ? round((float) $services->firstWhere('id', $deal->service_id)->price * (int) $deal->discount_percent / 100, 2) : 0.0;
             $deal?->forceFill(['taken_at' => now()])->save();
 
+            // Promoção que vale (aniversário, primeira visita ou tempo limitado): fica apontada.
+            $promotion = Promotions::forBooking($business, $customer, $user, $startsAt);
+
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
                 'deal_id' => $deal?->id,
+                'promotion_id' => $promotion?->id,
                 'discount' => $discount,
                 'staff_member_id' => $mainStaff->id,
                 'group_code' => $groupCode,

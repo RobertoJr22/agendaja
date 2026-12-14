@@ -10,6 +10,7 @@ use App\Notifications\BookingConfirmed;
 use App\Notifications\NewBookingForOwner;
 use App\Services\TableAvailability;
 use App\Support\Notify;
+use App\Support\Promotions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,6 +92,7 @@ class CreateReservation
             $booking = $business->bookings()->create([
                 'customer_id' => $customer->id,
                 'user_id' => $user?->id,
+                'promotion_id' => Promotions::forBooking($business, $customer, $user, $startsAt)?->id,
                 'party_size' => $people,
                 'spot_id' => $spot->id,
                 'zone_id' => $spot->zone_id,

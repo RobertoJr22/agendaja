@@ -53,6 +53,9 @@
                         <flux:navlist.item icon="bolt" :href="route('deals.index')" :current="request()->routeIs('deals.*')" wire:navigate>Novidades</flux:navlist.item>
                     @endif
                     @if ($business && ! $business->isContactOnly())
+                        <flux:navlist.item icon="gift" :href="route('promotions.index')" :current="request()->routeIs('promotions.*')" wire:navigate>Promoções</flux:navlist.item>
+                    @endif
+                    @if ($business && ! $business->isContactOnly())
                         <flux:navlist.item icon="star" :href="route('reviews.index')" :current="request()->routeIs('reviews.*')" :badge="$newReviews" wire:navigate>Avaliações</flux:navlist.item>
                     @endif
                     <flux:navlist.item icon="clock" :href="route('schedule.index')" :current="request()->routeIs('schedule.*')" wire:navigate>Horários</flux:navlist.item>

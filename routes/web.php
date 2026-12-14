@@ -35,6 +35,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('account:client')->group(function () {
         Volt::route('conta', 'client.bookings')->middleware('offline')->name('client.home');
         Volt::route('conta/favoritos', 'client.favorites')->name('client.favorites');
+        Volt::route('conta/ofertas', 'client.offers')->name('client.offers');
         Route::redirect('conta/perfil', '/definicoes/perfil');
     });
 
@@ -61,6 +62,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('estadias', 'stays.index')->middleware('mode:quarto')->name('stays.index');
         Volt::route('publicacoes', 'posts.index')->name('posts.index');
         Volt::route('novidades', 'deals.index')->name('deals.index');
+        Volt::route('promocoes', 'promotions.index')->middleware('mode:servico,mesa,quarto')->name('promotions.index');
         Volt::route('avaliacoes', 'reviews.index')->middleware('mode:servico,mesa,quarto')->name('reviews.index');
         Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
@@ -104,6 +106,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('registo', 'admin.log')->name('log');
         Volt::route('reportes', 'admin.reports')->name('reports');
         Volt::route('funil', 'admin.funnel')->name('funnel');
+        Volt::route('promocoes', 'admin.promotions')->name('promotions');
         Route::get('reportes/{report}/imagem', function (ProblemReport $report) {
             abort_unless($report->screenshot_path && Storage::disk('local')->exists($report->screenshot_path), 404);
 

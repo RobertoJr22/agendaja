@@ -1415,6 +1415,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         @endif
 
         @include('livewire.booking.partials.deals-banner')
+        @include('livewire.booking.partials.promotions-banner')
 
         @if ($business->notice)
             <div class="mt-6 flex gap-3 rounded-2xl border border-highlight-400/40 bg-highlight-400/10 p-4 text-sm text-zinc-800 animate-fade-in dark:text-zinc-200">

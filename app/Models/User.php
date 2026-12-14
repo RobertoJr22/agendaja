@@ -58,6 +58,8 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'birthday' => 'date',
+            'birthday_greeted_on' => 'date',
             'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'account_type' => AccountType::class,

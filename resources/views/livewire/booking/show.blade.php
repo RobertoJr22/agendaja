@@ -176,6 +176,7 @@ new #[Layout('components.layouts.public')] class extends Component {
             </div>
             @endif
 
+            <x-promo-note :booking="$booking" />
             @if ($booking->notes)
                 <div class="text-sm"><span class="text-zinc-500">Observações:</span> {{ $booking->notes }}</div>
             @endif

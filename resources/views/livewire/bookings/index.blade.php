@@ -71,7 +71,7 @@ new #[Title('Marcações')] class extends Component {
     public function bookings()
     {
         return $this->business->bookings()
-            ->with(['customer', 'items', 'messages', 'business', 'staffMember'])
+            ->with(['customer', 'items', 'messages', 'business', 'staffMember', 'promotion'])
             ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender', Party::Customer)->whereNull('read_at')])
             ->whereDate('starts_at', $this->date)
             ->when($this->staffFilter !== '', fn ($q) => $q->where('staff_member_id', (int) $this->staffFilter))
@@ -530,6 +530,7 @@ new #[Title('Marcações')] class extends Component {
                         </div>
                     @endif
 
+                    <x-promo-note :booking="$booking" class="mt-2" />
                     @if ($booking->notes)
                         <div class="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">“{{ $booking->notes }}”</div>
                     @endif

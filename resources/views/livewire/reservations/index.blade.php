@@ -68,7 +68,7 @@ new #[Title('Reservas')] class extends Component {
     {
         return $this->business->bookings()
             ->whereNotNull('party_size')
-            ->with(['customer', 'messages', 'business', 'spot', 'zone'])
+            ->with(['customer', 'messages', 'business', 'spot', 'zone', 'promotion'])
             ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender', Party::Customer)->whereNull('read_at')])
             ->whereDate('starts_at', $this->date)
             ->orderBy('starts_at')
@@ -420,6 +420,7 @@ new #[Title('Reservas')] class extends Component {
                         <span>{{ $booking->code }}</span>
                     </div>
 
+                    <x-promo-note :booking="$booking" class="mt-2" />
                     @if ($booking->notes)
                         <div class="mt-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-300">“{{ $booking->notes }}”</div>
                     @endif

@@ -17,6 +17,8 @@ new #[Title('Perfil · Definições')] class extends Component {
     public string $name = '';
     public string $phone = '';
     public string $email = '';
+    public string $birthDay = '';
+    public string $birthMonth = '';
 
     public function mount(): void
     {
@@ -24,6 +26,8 @@ new #[Title('Perfil · Definições')] class extends Component {
         $this->name = $user->name;
         $this->phone = (string) $user->phone;
         $this->email = (string) $user->email;
+        $this->birthDay = (string) $user->birthday?->format('j');
+        $this->birthMonth = (string) $user->birthday?->format('n');
     }
 
     public function saveProfile(): void
@@ -41,7 +45,20 @@ new #[Title('Perfil · Definições')] class extends Component {
             'name' => ['required', 'string', 'max:80'],
             'phone' => [$user->isClient() ? 'required' : 'nullable', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'email' => [$byPhone ? 'nullable' : 'required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
-        ], [], ['name' => 'nome', 'phone' => 'telefone']);
+            'birthDay' => ['nullable', 'required_with:birthMonth', 'integer', 'between:1,31'],
+            'birthMonth' => ['nullable', 'required_with:birthDay', 'integer', 'between:1,12'],
+        ], ['birthDay.required_with' => 'Escolha o dia.', 'birthMonth.required_with' => 'Escolha o mês.'], ['name' => 'nome', 'phone' => 'telefone']);
+
+        // Aniversário (só dia e mês; o ano guarda-se como 2000). Depois de posto, não se muda aqui:
+        // assim ninguém o troca para apanhar ofertas de aniversário várias vezes.
+        if ($user->isClient() && ! $user->birthday && filled($data['birthDay'])) {
+            if (! checkdate((int) $data['birthMonth'], (int) $data['birthDay'], 2000)) {
+                $this->addError('birthDay', 'Esse dia não existe nesse mês.');
+
+                return;
+            }
+            $user->birthday = sprintf('2000-%02d-%02d', $data['birthMonth'], $data['birthDay']);
+        }
 
         $user->fill([
             'name' => $data['name'],
@@ -100,6 +117,32 @@ new #[Title('Perfil · Definições')] class extends Component {
                 <flux:input wire:model="email" label="Email" type="email" autocomplete="email" required />
             @endif
         </div>
+
+        @if (auth()->user()->isClient())
+            <div>
+                <flux:label>Aniversário (opcional)</flux:label>
+                @if (auth()->user()->birthday)
+                    <p class="mt-2 text-sm">🎂 {{ auth()->user()->birthday->translatedFormat('j \\d\\e F') }}</p>
+                    <flux:text class="mt-1 text-xs">Para o corrigir, use <a href="{{ route('report') }}" class="underline">Reportar um problema</a>.</flux:text>
+                @else
+                    <div class="mt-2 grid max-w-sm grid-cols-2 gap-3">
+                        <flux:select wire:model="birthDay" placeholder="Dia">
+                            @foreach (range(1, 31) as $d)
+                                <flux:select.option :value="$d">{{ $d }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:select wire:model="birthMonth" placeholder="Mês">
+                            @foreach (range(1, 12) as $m)
+                                <flux:select.option :value="$m">{{ ucfirst(\Carbon\Carbon::create(2000, $m, 1)->translatedFormat('F')) }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                    </div>
+                    <flux:error name="birthDay" />
+                    <flux:error name="birthMonth" />
+                    <flux:text class="mt-1 text-xs">Recebe os parabéns e as ofertas de aniversário dos seus negócios. Depois de guardado, não se muda aqui.</flux:text>
+                @endif
+            </div>
+        @endif
 
         @if (auth()->user()->email && ! auth()->user()->hasVerifiedEmail())
             <div class="flex flex-wrap items-center gap-2 rounded-lg bg-highlight-400/10 p-3 text-sm text-highlight-600 dark:text-highlight-400">

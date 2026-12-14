@@ -116,6 +116,12 @@ class Business extends Model
         return $this->hasMany(Service::class);
     }
 
+    /** Promoções (tipos da equipa do AgendaJá, preenchidas pelo dono). */
+    public function promotions(): HasMany
+    {
+        return $this->hasMany(Promotion::class);
+    }
+
     public function staffMembers(): HasMany
     {
         return $this->hasMany(StaffMember::class);

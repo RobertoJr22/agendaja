@@ -26,7 +26,7 @@ class Booking extends Model
         'status', 'cancelled_by', 'cancelled_at', 'notes', 'is_walk_in',
         'rules_accepted_at', 'total_price', 'arrived_at', 'late_minutes',
         'late_fee', 'late_fee_waived', 'paid_at', 'payment_method', 'amount_paid',
-        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'discount', 'group_code', 'guest_name',
+        'reminder_sent_at', 'reminder_soon_sent_at', 'review_requested_at', 'rebook_nudged_at', 'deal_id', 'promotion_id', 'discount', 'group_code', 'guest_name',
         'location', 'travel_minutes', 'travel_fee', 'home_municipality', 'home_neighborhood', 'home_address', 'home_landmark',
         'deposit_amount', 'deposit_status', 'deposit_due_at', 'deposit_proof_path', 'deposit_sent_at', 'deposit_received_at', 'deposit_refund_to',
     ];
@@ -290,6 +290,12 @@ class Booking extends Model
         return $this->group_code
             ? static::query()->where('business_id', $this->business_id)->where('group_code', $this->group_code)->whereKeyNot($this->id)->with('staffMember')->orderBy('id')->get()
             : new Collection;
+    }
+
+    /** Promoção que valeu nesta marcação (o dono aplica a oferta ao receber). */
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(Promotion::class);
     }
 
     public function deal(): BelongsTo

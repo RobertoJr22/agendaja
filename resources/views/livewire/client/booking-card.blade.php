@@ -148,6 +148,7 @@ new class extends Component {
                     <span>Total <span class="text-xs font-normal text-zinc-500">(pago no local)</span></span><span>{{ format_kz($booking->total_price) }}</span>
                 </div>
             </div>
+            <x-promo-note :booking="$booking" class="mt-2" />
             @endif
 
             @include('livewire.booking.partials.customer-deposit', ['embedded' => true])

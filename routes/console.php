@@ -20,3 +20,6 @@ Schedule::command('model:prune', ['--model' => [FunnelEvent::class, WaitlistEntr
 
 // Sinal: sem comprovativo dentro do prazo, a marcação é cancelada e a vaga fica livre.
 Schedule::command('bookings:expire-deposits')->everyFiveMinutes();
+
+// Parabéns e ofertas de aniversário, de manhã.
+Schedule::command('promotions:birthdays')->dailyAt('09:00');

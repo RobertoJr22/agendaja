@@ -22,6 +22,7 @@
                         <flux:menu.separator />
                         <flux:menu.item :href="route('client.home')" icon="calendar-days" wire:navigate>As minhas marcações</flux:menu.item>
                         <flux:menu.item :href="route('client.favorites')" icon="heart" wire:navigate>Favoritos</flux:menu.item>
+                        <flux:menu.item :href="route('client.offers')" icon="gift" wire:navigate>Ofertas</flux:menu.item>
                         <flux:menu.item :href="route('notifications.index')" icon="bell" wire:navigate>Notificações</flux:menu.item>
                         <flux:menu.item :href="route('settings.profile')" icon="cog-6-tooth" wire:navigate>Definições</flux:menu.item>
                         <flux:menu.item :href="route('report')" icon="flag">Reportar um problema</flux:menu.item>

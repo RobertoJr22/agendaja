@@ -102,6 +102,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
             ->withCount(['services as home_services_count' => fn (Builder $s) => $s->where('is_active', true)->atHome()])
             ->withCount(['services as onsite_services_count' => fn (Builder $s) => $s->where('is_active', true)->whereIn('location', [ServiceLocation::OnSite, ServiceLocation::Both])])
             ->withCount(['catalogItems as catalog_count' => fn (Builder $s) => $s->where('is_active', true)])
+            ->with(['promotions' => fn ($p) => $p->live()->latest('approved_at')])
             ->withMin(['unitTypes as min_stay_price' => fn (Builder $s) => $s->where('is_active', true)], 'price')
             ->withMin(['unitTypes as min_hour_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_hour')
             ->withMin(['unitTypes as min_month_price' => fn (Builder $s) => $s->where('is_active', true)], 'price_month')
@@ -377,6 +378,9 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
                     </div>
 
                     <div class="mt-4 space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+                        @if ($promo = $biz->promotions->first())
+                            <p class="flex items-center gap-1.5 font-semibold text-pink-600 dark:text-pink-300"><flux:icon.gift variant="micro" class="shrink-0" /> <span class="truncate">{{ $promo->title() }}</span></p>
+                        @endif
                         @if ($biz->isHomeOnly())
                             {{-- Sem espaço físico: vai a casa do cliente. --}}
                             <p class="flex items-center gap-1.5 font-medium text-brand-700 dark:text-brand-300"><flux:icon.home variant="micro" class="shrink-0" /> <span class="truncate">Só ao domicílio · vai até si</span></p>

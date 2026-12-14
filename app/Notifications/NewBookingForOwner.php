@@ -20,6 +20,7 @@ class NewBookingForOwner extends BookingNotification
             ->subject('Nova '.$this->booking->word().': '.$this->booking->customer->name.' · '.$this->booking->starts_at->format('d/m H:i'))
             ->greeting('Nova '.$this->booking->word().'!')
             ->line('**Cliente:** '.$this->booking->customer->name.' ('.$this->booking->customer->phone.')')
+            ->when($this->booking->promotion, fn ($m, $promo) => $m->line('**Oferta a aplicar:** '.$promo->offer.($promo->conditions ? ' ('.$promo->conditions.')' : '')))
             ->when($this->booking->depositAwaiting(), fn ($m) => $m->line('**Sinal:** '.format_kz($this->booking->deposit_amount).' — à espera do comprovativo.')))
             ->action('Abrir agenda', $this->ownerLink());
     }

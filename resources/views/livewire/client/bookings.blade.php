@@ -31,7 +31,7 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
     public function upcoming()
     {
         return auth()->user()->bookings()
-            ->with(['business', 'customer', 'items', 'staffMember', 'complaint', 'review'])
+            ->with(['business', 'customer', 'items', 'staffMember', 'complaint', 'review', 'promotion'])
             ->where('status', BookingStatus::Confirmed)
             ->where('ends_at', '>=', now())
             ->orderBy('starts_at')
@@ -42,7 +42,7 @@ new #[Layout('components.layouts.client'), Title('As minhas marcações')] class
     public function history()
     {
         return auth()->user()->bookings()
-            ->with(['business', 'customer', 'items', 'staffMember', 'complaint', 'review'])
+            ->with(['business', 'customer', 'items', 'staffMember', 'complaint', 'review', 'promotion'])
             ->where(fn ($q) => $q->where('status', '!=', BookingStatus::Confirmed)->orWhere('ends_at', '<', now()))
             ->latest('starts_at')
             ->limit(50)
