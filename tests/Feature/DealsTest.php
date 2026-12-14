@@ -76,7 +76,7 @@ class DealsTest extends TestCase
         $this->assertSame(3200.0, $deal->dealPrice());
         Notification::assertSentTo($fan, DealPublished::class);
 
-        $this->get('/trabalhos')->assertOk()->assertSee('−20% · 15:00')->assertSee('novidade='.$deal->id, false);
+        $this->get('/vitrine')->assertOk()->assertSee('−20% · 15:00')->assertSee('novidade='.$deal->id, false);
         $this->get('/kilamba')->assertOk()->assertSee('Vaga hoje às 15:00 · −20%');
     }
 
@@ -158,10 +158,10 @@ class DealsTest extends TestCase
             ->assertSee('Hoje há promoção de barba');
 
         $deal = Deal::sole();
-        $this->get('/trabalhos')->assertSee('Hoje há promoção de barba');
+        $this->get('/vitrine')->assertSee('Hoje há promoção de barba');
 
         Carbon::setTestNow('2026-12-08 08:01:00');
-        $this->get('/trabalhos')->assertDontSee('Hoje há promoção de barba');
+        $this->get('/vitrine')->assertDontSee('Hoje há promoção de barba');
 
         Carbon::setTestNow('2026-12-07 09:00:00');
         Volt::test('deals.index')->call('end', $deal->id)->assertSee('Sem novidades ativas');

@@ -250,10 +250,10 @@ new #[Title('Reservas')] class extends Component {
             'wiParty' => ['required', 'integer', 'min:1', 'max:500'],
             'wiDate' => ['required', 'date'],
             'wiTime' => ['required', 'date_format:H:i'],
-            'wiName' => ['required', 'string', 'max:80'],
+            'wiName' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'wiPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'wiEmail' => ['nullable', 'email', 'max:120'],
-            'wiNotes' => ['nullable', 'string', 'max:500'],
+            'wiNotes' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'wiSpot' => ['nullable'],
         ], [], [
             'wiParty' => 'pessoas', 'wiDate' => 'dia', 'wiTime' => 'hora', 'wiName' => 'nome',

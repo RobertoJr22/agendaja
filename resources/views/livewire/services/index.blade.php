@@ -57,8 +57,8 @@ new #[Title('Serviços')] class extends Component {
     public function save(): void
     {
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
+            'description' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:720', 'multiple_of:5'],
             'price' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'is_active' => ['boolean'],

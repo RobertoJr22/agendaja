@@ -8,7 +8,7 @@
             <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="$set('rescheduling', false)" aria-label="Fechar" />
         </div>
 
-        <div class="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-2">
+        <div class="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 pb-2 pt-1">
             @foreach ($this->rescheduleDays as $day)
                 <button type="button" wire:key="rd-{{ $day['date'] }}" wire:click="pickDate('{{ $day['date'] }}')" @disabled(! $day['open'])
                     @class([

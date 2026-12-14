@@ -110,12 +110,12 @@ new #[Title('Negócio')] class extends Component {
     public function saveInfo(): void
     {
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')->ignore($this->business->id)],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
             'whatsapp' => ['nullable', 'string', 'max:30', fn ($attr, $value, $fail) => Phone::isMobile($value) ?: $fail('Indique um número de telemóvel angolano (9 dígitos, começa por 9).')],
-            'description' => ['nullable', 'string', 'max:500'],
-            'notice' => ['nullable', 'string', 'max:280'],
+            'description' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
+            'notice' => ['nullable', 'string', 'max:280', new \App\Rules\CleanContent],
         ], [], ['name' => 'nome', 'slug' => 'link', 'phone' => 'telefone', 'description' => 'descrição', 'notice' => 'aviso']);
 
         $this->business->update(array_map(fn ($v) => $v === '' ? null : $v, $validated));

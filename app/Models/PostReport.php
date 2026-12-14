@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Denúncia de uma publicação (Post::REPORT_REASONS). */
 class PostReport extends Model
 {
-    protected $fillable = ['user_id', 'post_id', 'reason'];
+    protected $fillable = ['user_id', 'post_id', 'reason', 'note'];
 
     public function post(): BelongsTo
     {

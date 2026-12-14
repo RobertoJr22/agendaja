@@ -127,6 +127,11 @@ new #[Layout('components.layouts.public')] class extends Component {
             $this->stayOut = $this->defaultOut($this->stayIn);
             $periods = $this->business->rentPeriods();
             $this->setPeriod(in_array('day', $periods, true) ? 'day' : $periods[0]);
+
+            // «Quero reservar» na Vitrine: o quarto ou viatura da foto (?tipo=2).
+            if (($type = (int) request('tipo')) && $this->business->unitTypes()->where('is_active', true)->whereKey($type)->exists()) {
+                $this->unitTypeId = $type;
+            }
         }
 
         $this->restoreDraft();
@@ -1107,8 +1112,8 @@ new #[Layout('components.layouts.public')] class extends Component {
         $this->track('confirm');
 
         $this->validate([
-            'guestNames.*' => ['nullable', 'string', 'max:80'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'guestNames.*' => ['nullable', 'string', 'max:80', new \App\Rules\CleanContent],
+            'notes' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'accept' => ['accepted'],
         ], ['accept.accepted' => 'Tem de aceitar as regras para marcar.'], ['notes' => 'observações']);
 
@@ -1139,7 +1144,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         }
 
         $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'phone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
         ], [], ['name' => 'nome', 'phone' => 'telefone']);
 
@@ -1265,7 +1270,7 @@ new #[Layout('components.layouts.public')] class extends Component {
     private function registerClient(): void
     {
         $data = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'phone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:120', 'unique:'.User::class],
             'password' => ['required', 'string', Password::defaults()],
@@ -1411,7 +1416,7 @@ new #[Layout('components.layouts.public')] class extends Component {
         @if ($photos->isNotEmpty())
             {{-- Galeria: tira de fotos; toque abre em grande --}}
             <div x-data="{ open: null, photos: @js($photos->map->url()->values()) }" class="mt-6">
-                <div class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <div class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-1 sm:px-1">
                     @foreach ($photos as $i => $photo)
                         <button type="button" x-on:click="open = {{ $i }}" class="size-28 shrink-0 snap-start overflow-hidden rounded-xl bg-zinc-100 sm:size-32 dark:bg-zinc-800" aria-label="Ver foto {{ $i + 1 }}">
                             <img src="{{ $photo->smallUrl() }}" alt="" loading="lazy" decoding="async" class="size-full object-cover transition hover:scale-105">
@@ -1564,7 +1569,7 @@ new #[Layout('components.layouts.public')] class extends Component {
 
                     @if (! $this->reserving && $this->staffOptions->count() > 1 && $people === 1)
                         <h2 class="mb-3 text-lg font-bold">Com quem?</h2>
-                        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="radiogroup" aria-label="Profissional">
+                        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="radiogroup" aria-label="Profissional">
                             <button type="button" wire:click="selectStaff(null)" role="radio" aria-checked="{{ $staffId === null ? 'true' : 'false' }}"
                                 @class([
                                     'flex shrink-0 snap-start items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-semibold transition duration-200',
@@ -1594,7 +1599,7 @@ new #[Layout('components.layouts.public')] class extends Component {
 
                     <h2 class="mb-4 text-lg font-bold">Escolha o dia e a hora</h2>
 
-                    <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" role="listbox" aria-label="Dias">
+                    <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:-mx-1 sm:px-1" role="listbox" aria-label="Dias">
                         @foreach ($this->days as $day)
                             @php($isOn = $date === $day['date'])
                             <button type="button" wire:key="day-{{ $day['date'] }}" wire:click="selectDate('{{ $day['date'] }}')" @disabled(! $day['open'])

@@ -2,14 +2,16 @@
 
 use App\Actions\PublishPost;
 use App\Models\Post;
+use App\Rules\CleanContent;
+use Illuminate\Validation\Rule;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
-/** Trabalhos do negócio no feed: o dono publica fotos do que faz e vê quantos as guardaram. */
-new #[Title('Trabalhos')] class extends Component {
+/** A vitrine do negócio: o dono publica fotos do que faz e vê quantos as guardaram. */
+new #[Title('Vitrine')] class extends Component {
     use WithFileUploads;
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
@@ -17,6 +19,8 @@ new #[Title('Trabalhos')] class extends Component {
     public string $caption = '';
     public string $item = '';     // "service:3", "item:5", "type:2"
     public string $staff = '';
+    public string $kind = 'work';   // work | notice
+    public bool $comments = true;
 
     #[Computed]
     public function business()
@@ -43,6 +47,20 @@ new #[Title('Trabalhos')] class extends Component {
         };
     }
 
+    /** A pergunta do «o que é», com as palavras do negócio. */
+    #[Computed]
+    public function itemLabel(): string
+    {
+        $b = $this->business;
+
+        return match (true) {
+            $b->usesStays() => 'Que '.$b->stayWords()['unit'].' é?',
+            $b->usesTables() => 'Que prato ou bebida é?',
+            $b->isContactOnly() => 'Que produto é?',
+            default => 'Que serviço é?',
+        };
+    }
+
     #[Computed]
     public function staffList()
     {
@@ -53,7 +71,7 @@ new #[Title('Trabalhos')] class extends Component {
 
     public function openNew(): void
     {
-        $this->reset(['photos', 'caption', 'item', 'staff']);
+        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments']);
         $this->resetValidation();
         Flux::modal('new-post')->show();
     }
@@ -68,8 +86,16 @@ new #[Title('Trabalhos')] class extends Component {
         $this->validate([
             'photos' => ['required', 'array', 'min:1', 'max:'.Post::MAX_PHOTOS],
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'caption' => ['nullable', 'string', 'max:200'],
-        ], ['photos.required' => 'Junte pelo menos uma foto.', 'photos.max' => 'No máximo '.Post::MAX_PHOTOS.' fotos.'], ['photos.*' => 'foto', 'caption' => 'legenda']);
+            'kind' => ['required', Rule::in(array_keys(Post::KINDS))],
+            'caption' => [$this->kind === 'notice' ? 'required' : 'nullable', 'string', 'max:200', new CleanContent],
+            // Num trabalho, diz-se o que é (assim o botão leva direto a marcar ou a pedir).
+            'item' => [Rule::requiredIf($this->kind === 'work' && $this->items !== []), 'nullable', Rule::in(array_keys($this->items))],
+        ], [
+            'photos.required' => 'Junte pelo menos uma foto.',
+            'photos.max' => 'No máximo '.Post::MAX_PHOTOS.' fotos.',
+            'caption.required' => 'Escreva o que quer anunciar.',
+            'item.required' => 'Escolha o que é, para os clientes poderem '.($this->business->isContactOnly() ? 'pedir' : 'marcar').' direto desta foto.',
+        ], ['photos.*' => 'foto', 'caption' => 'legenda']);
 
         [$kind, $id] = array_pad(explode(':', $this->item), 2, null);
 
@@ -78,10 +104,10 @@ new #[Title('Trabalhos')] class extends Component {
             'catalog_item_id' => $kind === 'item' ? (int) $id : null,
             'unit_type_id' => $kind === 'type' ? (int) $id : null,
             'staff_member_id' => $this->staff !== '' ? (int) $this->staff : null,
-        ]);
+        ], $this->kind, $this->comments);
 
         Flux::modal('new-post')->close();
-        $this->reset(['photos', 'caption', 'item', 'staff']);
+        $this->reset(['photos', 'caption', 'item', 'staff', 'kind', 'comments']);
         unset($this->posts);
     }
 
@@ -95,10 +121,10 @@ new #[Title('Trabalhos')] class extends Component {
 <div class="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
     <div class="flex flex-wrap items-end justify-between gap-4 animate-fade-up">
         <div>
-            <flux:heading size="xl" class="!font-extrabold">Trabalhos</flux:heading>
-            <flux:text class="mt-1 max-w-xl">Publique fotos do que faz. Aparecem no feed «Trabalhos» para quem está perto e para quem o segue, com o botão «Quero este» para marcar. Quem publica mais vezes aparece mais.</flux:text>
+            <flux:heading size="xl" class="!font-extrabold">Vitrine</flux:heading>
+            <flux:text class="mt-1 max-w-xl">Publique fotos do que faz (com botão para {{ $this->business->isContactOnly() ? 'pedir' : 'marcar' }}) ou anúncios para informar. Aparecem na «Vitrine» para quem está perto e para quem o segue. Quem publica mais vezes aparece mais.</flux:text>
         </div>
-        <flux:button variant="primary" icon="plus" wire:click="openNew">Publicar trabalho</flux:button>
+        <flux:button variant="primary" icon="plus" wire:click="openNew">Nova publicação</flux:button>
     </div>
 
     @if ($this->posts->isEmpty())
@@ -121,6 +147,9 @@ new #[Title('Trabalhos')] class extends Component {
                         @if ($post->photos->count() > 1)
                             <span class="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">{{ $post->photos->count() }} fotos</span>
                         @endif
+                        @if ($post->isNotice())
+                            <span class="absolute left-2 top-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">Anúncio</span>
+                        @endif
                         @if ($post->hidden_at)
                             <span class="absolute inset-x-2 bottom-2 rounded-lg bg-red-600/90 px-2 py-1 text-center text-xs font-semibold text-white">Escondida: várias denúncias</span>
                         @endif
@@ -133,7 +162,11 @@ new #[Title('Trabalhos')] class extends Component {
                             <div class="line-clamp-2 text-zinc-500">{{ $post->caption }}</div>
                         @endif
                         <div class="flex items-center justify-between pt-1 text-xs text-zinc-500">
-                            <span class="inline-flex items-center gap-1"><flux:icon.heart variant="micro" /> {{ $post->saves_count }} · {{ $post->created_at->translatedFormat('j M') }}</span>
+                            <a href="{{ route('feed', ['trabalho' => $post->id]) }}" class="inline-flex items-center gap-2 hover:text-brand-600" title="Reações · comentários · guardados">
+                                <span class="inline-flex items-center gap-0.5"><flux:icon.heart variant="micro" /> {{ $post->reactions_count }}</span>
+                                <span class="inline-flex items-center gap-0.5"><flux:icon.chat-bubble-left variant="micro" /> {{ $post->comments_enabled ? $post->comments_count : '—' }}</span>
+                                <span class="inline-flex items-center gap-0.5"><flux:icon.bookmark variant="micro" /> {{ $post->saves_count }}</span>
+                            </a>
                             <button type="button" wire:click="delete({{ $post->id }})" wire:confirm="Apagar esta publicação?" class="text-red-600 hover:underline">Apagar</button>
                         </div>
                     </div>
@@ -144,7 +177,17 @@ new #[Title('Trabalhos')] class extends Component {
 
     <flux:modal name="new-post" class="w-full max-w-lg">
         <form wire:submit="publish" class="space-y-5">
-            <flux:heading size="lg">Publicar trabalho</flux:heading>
+            <flux:heading size="lg">Nova publicação</flux:heading>
+
+            <flux:radio.group wire:model.live="kind" variant="segmented">
+                <flux:radio value="work" label="Trabalho" />
+                <flux:radio value="notice" label="Anúncio" />
+            </flux:radio.group>
+            <flux:text class="-mt-3 text-xs">
+                {{ $kind === 'notice'
+                    ? 'Só para informar (ex.: horário do feriado, novidades). Não tem botão para marcar.'
+                    : ($this->business->isContactOnly() ? 'Mostre um produto. Os clientes pedem-no direto pelo WhatsApp.' : 'Mostre o que fez. Os clientes '.($this->business->usesStays() || $this->business->usesTables() ? 'reservam' : 'marcam').' direto desta foto.') }}
+            </flux:text>
 
             <div>
                 <flux:label>Fotos (até {{ Post::MAX_PHOTOS }})</flux:label>
@@ -169,18 +212,21 @@ new #[Title('Trabalhos')] class extends Component {
                 <flux:error name="photos.*" />
             </div>
 
-            <flux:input wire:model="caption" label="Legenda (opcional)" maxlength="200" placeholder="Ex.: Tranças nagô com pontas encaracoladas" />
+            @if ($kind === 'notice')
+                <flux:textarea wire:model="caption" label="O que quer anunciar?" rows="2" maxlength="200" placeholder="Ex.: No dia 25 abrimos das 10:00 às 14:00." />
+            @else
+                <flux:input wire:model="caption" label="Legenda (opcional)" maxlength="200" placeholder="Ex.: Tranças nagô com pontas encaracoladas" />
+            @endif
 
-            @if ($this->items !== [])
-                <flux:select wire:model="item" :label="$this->business->usesStays() ? 'Que '.$this->business->stayWords()['unit'].' é? (opcional)' : 'De que serviço ou prato é? (opcional)'">
-                    <flux:select.option value="">—</flux:select.option>
+            @if ($kind === 'work' && $this->items !== [])
+                <flux:select wire:model="item" :label="$this->itemLabel" placeholder="Escolha…">
                     @foreach ($this->items as $value => $name)
                         <flux:select.option :value="$value">{{ $name }}</flux:select.option>
                     @endforeach
                 </flux:select>
             @endif
 
-            @if ($this->staffList->count() > 1)
+            @if ($kind === 'work' && $this->staffList->count() > 1)
                 <flux:select wire:model="staff" label="Quem fez? (opcional)">
                     <flux:select.option value="">—</flux:select.option>
                     @foreach ($this->staffList as $member)
@@ -189,7 +235,9 @@ new #[Title('Trabalhos')] class extends Component {
                 </flux:select>
             @endif
 
-            <flux:text class="text-xs">Publique só trabalhos do seu negócio. Publicações com várias denúncias ficam escondidas.</flux:text>
+            <flux:switch wire:model="comments" label="Permitir comentários" description="Escolha agora: depois de publicar já não se muda." />
+
+            <flux:text class="text-xs">Publique só coisas do seu negócio. Conteúdo para adultos e palavrões não são permitidos; publicações com várias denúncias ficam escondidas.</flux:text>
 
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>

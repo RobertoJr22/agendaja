@@ -233,7 +233,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
         <flux:input wire:model.live.debounce.400ms="q" icon="magnifying-glass" placeholder="Negócio, serviço, prato ou bairro (ex.: corte, muamba, farmácia, Kilamba)" clearable aria-label="Pesquisar" />
 
         {{-- Grupos e, dentro do grupo escolhido, as categorias --}}
-        <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        <div class="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
             @foreach (BusinessCategory::GROUPS as $key => [$groupLabel, $groupIcon])
                 @continue($key === 'outro')
                 <button type="button" wire:click="setGroup('{{ $key }}')" aria-pressed="{{ $group === $key ? 'true' : 'false' }}"
@@ -249,7 +249,7 @@ new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Co
         </div>
 
         @if (isset(BusinessCategory::GROUPS[$group]))
-            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] animate-fade-in">
+            <div class="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] animate-fade-in">
                 @foreach (BusinessCategory::inGroup($group) as $cat)
                     <button type="button" wire:click="setCategory('{{ $cat->value }}')" aria-pressed="{{ $category === $cat->value ? 'true' : 'false' }}"
                         @class([

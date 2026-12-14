@@ -129,7 +129,7 @@ new #[Title('Equipa')] class extends Component {
     public function save(): void
     {
         $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'color' => ['required', 'in:'.implode(',', array_keys(StaffMember::COLORS))],
             'serviceIds' => ['array'],
             'serviceIds.*' => ['integer'],

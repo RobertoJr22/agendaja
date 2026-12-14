@@ -131,7 +131,7 @@
             {{-- Selos: o que já ganhou e como ganhar os outros --}}
             <section class="card p-5 sm:p-6 animate-fade-up [animation-delay:150ms]">
                 <flux:heading size="lg" class="!font-bold">Os seus selos</flux:heading>
-                <flux:text class="mt-1">Aparecem na sua página, no Explorar e nos Trabalhos. Ajudam os clientes a escolher-vos.</flux:text>
+                <flux:text class="mt-1">Aparecem na sua página, no Explorar e na Vitrine. Ajudam os clientes a escolher-vos.</flux:text>
                 <div class="mt-4 grid gap-2 sm:grid-cols-2">
                     @foreach (\App\Support\Badges::all($business) as $badge)
                         <div wire:key="badge-{{ $badge['key'] }}" @class(['flex gap-3 rounded-xl p-3 text-sm', 'bg-amber-400/10 ring-1 ring-amber-400/40' => $badge['earned'], 'bg-zinc-50 dark:bg-zinc-800/50' => ! $badge['earned']])>

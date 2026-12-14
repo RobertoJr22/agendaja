@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersContent;
 use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Artigo do menu ou catálogo de um negócio (modelo Contacto). */
 class CatalogItem extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name', 'description'];
+
     /** Máximo de artigos por negócio. */
     public const MAX = 100;
 

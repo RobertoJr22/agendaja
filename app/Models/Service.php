@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ServiceLocation;
+use App\Models\Concerns\FiltersContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Service extends Model
 {
-    use HasFactory;
+    use FiltersContent, HasFactory;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name', 'description'];
 
     protected $fillable = ['name', 'description', 'duration_minutes', 'price', 'is_active', 'location'];
 

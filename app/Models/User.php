@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountType;
+use App\Models\Concerns\FiltersContent;
 use App\Notifications\Auth\ResetPassword;
 use App\Notifications\Auth\VerifyEmail;
 use Database\Factories\UserFactory;
@@ -17,6 +18,11 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name'];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasPushSubscriptions, Notifiable;
 

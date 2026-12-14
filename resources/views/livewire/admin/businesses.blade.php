@@ -93,7 +93,7 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-extrabold tracking-tight">Negócios</h1>
-            <p class="text-sm text-zinc-500">Suspender tira o negócio do Explorar, dos Trabalhos e da página pública. O dono vê o motivo no painel.</p>
+            <p class="text-sm text-zinc-500">Suspender tira o negócio do Explorar, da Vitrine e da página pública. O dono vê o motivo no painel.</p>
         </div>
     </div>
 
@@ -183,7 +183,7 @@ new #[Layout('components.layouts.admin')] #[Title('Negócios · Administração'
     <flux:modal name="suspend" class="w-full max-w-md">
         <form wire:submit="suspend" class="space-y-5">
             <flux:heading size="lg">Suspender negócio</flux:heading>
-            <flux:text>Sai do Explorar, dos Trabalhos e a página deixa de abrir. As marcações já feitas mantêm-se. Pode reativar quando quiser.</flux:text>
+            <flux:text>Sai do Explorar, da Vitrine e a página deixa de abrir. As marcações já feitas mantêm-se. Pode reativar quando quiser.</flux:text>
             <flux:input wire:model="reason" label="Motivo (o dono vê)" maxlength="200" placeholder="Ex.: Fotos que não são do negócio" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">Cancelar</flux:button></flux:modal.close>

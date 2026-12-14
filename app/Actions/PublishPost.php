@@ -7,12 +7,13 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\Alerts;
 use App\Support\ImageUpload;
+use App\Support\ReportNote;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Feed de trabalhos: publicar (o dono), guardar e denunciar (os clientes).
+ * Vitrine: publicar (o dono), guardar e denunciar (os clientes).
  * Seguir um negócio = favorito sem serviço (User::favorites).
  */
 class PublishPost
@@ -20,15 +21,19 @@ class PublishPost
     /**
      * @param  list<UploadedFile>  $photos
      * @param  array{service_id?: ?int, staff_member_id?: ?int, catalog_item_id?: ?int, unit_type_id?: ?int}  $links
+     * @param  string  $kind  work (trabalho, com botão) | notice (anúncio, só informa)
+     * @param  bool  $comments  comentários ligados (escolhe-se aqui; não muda depois)
      */
-    public function publish(Business $business, array $photos, ?string $caption, array $links = []): Post
+    public function publish(Business $business, array $photos, ?string $caption, array $links = [], string $kind = 'work', bool $comments = true): Post
     {
+        $kind = isset(Post::KINDS[$kind]) ? $kind : 'work';
+
         if ($photos === [] || count($photos) > Post::MAX_PHOTOS) {
             throw ValidationException::withMessages(['photos' => 'Junte de 1 a '.Post::MAX_PHOTOS.' fotos.']);
         }
 
-        // Só coisas deste negócio.
-        $links = [
+        // Só coisas deste negócio (um anúncio não liga a nada).
+        $links = $kind === 'notice' ? [] : [
             'service_id' => $this->own($business->services(), $links['service_id'] ?? null),
             'staff_member_id' => $this->own($business->staffMembers(), $links['staff_member_id'] ?? null),
             'catalog_item_id' => $this->own($business->catalogItems(), $links['catalog_item_id'] ?? null),
@@ -37,8 +42,8 @@ class PublishPost
 
         $paths = array_map(fn (UploadedFile $file) => ImageUpload::store($file, 'posts/'.$business->id, 1600), $photos);
 
-        $post = DB::transaction(function () use ($business, $paths, $caption, $links) {
-            $post = $business->posts()->create($links + ['caption' => trim((string) $caption) ?: null]);
+        $post = DB::transaction(function () use ($business, $paths, $caption, $links, $kind, $comments) {
+            $post = $business->posts()->create($links + ['caption' => trim((string) $caption) ?: null, 'kind' => $kind, 'comments_enabled' => $comments]);
 
             foreach ($paths as $i => $path) {
                 $post->photos()->create(['path' => $path, 'position' => $i]);
@@ -89,17 +94,19 @@ class PublishPost
     }
 
     /** Denunciar (uma vez por pessoa). Com várias denúncias, a publicação fica escondida. */
-    public function report(User $user, Post $post, string $reason): void
+    public function report(User $user, Post $post, string $reason, ?string $note = null): void
     {
         if (! isset(Post::REPORT_REASONS[$reason])) {
             throw ValidationException::withMessages(['reason' => 'Escolha o motivo.']);
         }
 
+        $note = ReportNote::check($reason, $note, 'reportNote');
+
         if ($post->business->user_id === $user->id || $post->reports()->where('user_id', $user->id)->exists()) {
             return;
         }
 
-        $post->reports()->create(['user_id' => $user->id, 'reason' => $reason]);
+        $post->reports()->create(['user_id' => $user->id, 'reason' => $reason, 'note' => $note]);
         $post->increment('reports_count');
         $post->forceFill(['moderated_at' => null])->save(); // volta à fila de moderação
 

@@ -7,6 +7,7 @@ use App\Enums\Party;
 use App\Enums\PaymentMethod;
 use App\Enums\ServiceLocation;
 use App\Jobs\NotifyWaitlist;
+use App\Models\Concerns\FiltersContent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,7 +20,10 @@ use Illuminate\Support\Facades\URL;
 
 class Booking extends Model
 {
-    use HasFactory;
+    use FiltersContent, HasFactory;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['notes', 'guest_name'];
 
     protected $fillable = [
         'customer_id', 'user_id', 'staff_member_id', 'staff_requested', 'party_size', 'spot_id', 'zone_id', 'zone_requested', 'unit_type_id', 'unit_id', 'guests', 'stay_from', 'stay_to', 'nights', 'rent_period', 'code', 'manage_token', 'starts_at', 'ends_at', 'occupied_until',

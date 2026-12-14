@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\Complaint;
 use App\Notifications\ComplaintReplied;
 use App\Notifications\NewComplaintForOwner;
+use App\Support\ContentFilter;
 use App\Support\Notify;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
@@ -61,6 +62,10 @@ class HandleComplaint
             throw ValidationException::withMessages(['complaintAbout' => 'Escolha do que se quer queixar.']);
         }
 
+        if (! ContentFilter::isClean($body)) {
+            throw ValidationException::withMessages(['complaintBody' => ContentFilter::MESSAGE]);
+        }
+
         if (mb_strlen($body) < self::MIN_LENGTH || mb_strlen($body) > self::MAX_LENGTH) {
             throw ValidationException::withMessages(['complaintBody' => 'Descreva o que aconteceu (entre '.self::MIN_LENGTH.' e '.self::MAX_LENGTH.' caracteres).']);
         }
@@ -82,6 +87,10 @@ class HandleComplaint
     public function reply(Complaint $complaint, string $reply, bool $resolve): Complaint
     {
         $reply = trim($reply);
+
+        if (! ContentFilter::isClean($reply)) {
+            throw ValidationException::withMessages(['reply' => ContentFilter::MESSAGE]);
+        }
 
         if (mb_strlen($reply) < 2 || mb_strlen($reply) > self::MAX_LENGTH) {
             throw ValidationException::withMessages(['reply' => 'Escreva a resposta (até '.self::MAX_LENGTH.' caracteres).']);

@@ -161,7 +161,7 @@ new #[Layout('components.layouts.admin')] #[Title('Administração')] class exte
             <div class="flex justify-between"><span class="text-zinc-500">Canceladas</span><span class="font-semibold">{{ $s['cancelled30'] }}</span></div>
             <div class="flex justify-between"><span class="text-zinc-500">Faltas</span><span class="font-semibold">{{ $s['noShowRate'] }}%</span></div>
             <div class="flex justify-between"><span class="text-zinc-500">Avaliações</span><span class="font-semibold">{{ $s['reviews30'] }}{{ $s['reviews30'] ? ' · ★ '.number_format($s['rating30'], 1, ',', '') : '' }}</span></div>
-            <div class="flex justify-between"><span class="text-zinc-500">Publicações nos Trabalhos</span><span class="font-semibold">{{ $s['posts30'] }}</span></div>
+            <div class="flex justify-between"><span class="text-zinc-500">Publicações na Vitrine</span><span class="font-semibold">{{ $s['posts30'] }}</span></div>
             <div class="flex justify-between"><span class="text-zinc-500">Guardados</span><span class="font-semibold">{{ $s['saves30'] }}</span></div>
             <div class="flex justify-between"><span class="text-zinc-500">Novidades ativas</span><span class="font-semibold">{{ $s['deals'] }}</span></div>
             <div class="flex justify-between"><span class="text-zinc-500">Pessoas na fila hoje</span><span class="font-semibold">{{ $s['queueToday'] }}</span></div>

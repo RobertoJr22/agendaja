@@ -6,6 +6,7 @@ use App\Enums\BusinessCategory;
 use App\Enums\BusinessMode;
 use App\Enums\LateFeeType;
 use App\Enums\ServiceLocation;
+use App\Models\Concerns\FiltersContent;
 use App\Services\Availability;
 use App\Services\TableAvailability;
 use App\Support\ImageUpload;
@@ -23,7 +24,10 @@ use Illuminate\Validation\Rule;
 
 class Business extends Model
 {
-    use HasFactory;
+    use FiltersContent, HasFactory;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name', 'description', 'notice'];
 
     protected $fillable = [
         'name', 'slug', 'phone', 'whatsapp', 'mode', 'accepts_reservations', 'reservation_minutes', 'reservation_step_minutes', 'max_party_online', 'checkin_time', 'checkout_time', 'min_nights', 'stay_cancel_days', 'rent_hours', 'rent_days', 'rent_months', 'min_hours', 'prep_minutes', 'address', 'description', 'notice', 'logo_path', 'cover_path',
@@ -623,7 +627,7 @@ class Business extends Model
     public const RESERVED_SLUGS = [
         'dashboard', 'login', 'register', 'logout', 'settings', 'servicos', 'horarios',
         'negocio', 'marcacoes', 'marcacao', 'admin', 'api', 'up', 'forgot-password',
-        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'offline', 'sw', 'icons', 'avisos', 'notificacoes', 'push', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
+        'reset-password', 'verify-email', 'confirm-password', 'clientes', 'equipa', 'catalogo', 'mesas', 'quartos', 'reservas', 'termos', 'privacidade', 'reclamacoes', 'avaliacoes', 'trabalhos', 'vitrine', 'promocoes', 'definicoes', 'publicacoes', 'novidades', 'fila', 'admin', 'voz', 'reportar', 'offline', 'sw', 'icons', 'avisos', 'notificacoes', 'push', 'estadias', 'conta', 'explorar', 'livewire', 'flux', 'build', 'storage',
     ];
 
     /**

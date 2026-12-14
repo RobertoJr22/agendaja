@@ -6,6 +6,7 @@ use App\Jobs\NotifyPostFollowers;
 use App\Models\Booking;
 use App\Models\Business;
 use App\Models\Post;
+use App\Models\PostComment;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -56,6 +57,64 @@ class Alerts
             $n.' pessoas guardaram uma das suas publicações.', route('posts.index'));
     }
 
+    /** Reações: aviso agrupado, só em marcos (1.ª, 5, 10, 25…), para não encher o sininho. */
+    public static function postReacted(Post $post, User $by): void
+    {
+        $n = (int) $post->fresh()->reactions_count;
+
+        if ($by->id === $post->business->user_id || ! in_array($n, [1, 5, 10, 25, 50, 100, 250, 500, 1000], true)
+            || ! Cache::add('alert:reactions:'.$post->id.':'.$n, 1, now()->addYear())) {
+            return;
+        }
+
+        self::to($post->business->owner, 'social', 'heart', $n === 1 ? 'Primeira reação na sua publicação' : $n.' reações numa publicação',
+            $n === 1 ? str($by->name)->before(' ').' reagiu a uma publicação sua.' : 'Os clientes estão a gostar do que publicou.',
+            route('feed', ['trabalho' => $post->id]));
+    }
+
+    /** Reações num comentário: avisa quem o escreveu na 1.ª, 5.ª, 10.ª… */
+    public static function commentReacted(PostComment $comment, User $by): void
+    {
+        $n = (int) $comment->fresh()->reactions_count;
+
+        if ($by->id === $comment->user_id || ! in_array($n, [1, 5, 10, 25, 50, 100], true)
+            || ! Cache::add('alert:comment-reactions:'.$comment->id.':'.$n, 1, now()->addYear())) {
+            return;
+        }
+
+        self::to($comment->user, 'social', 'heart', $n === 1 ? 'Reagiram ao seu comentário' : $n.' reações no seu comentário',
+            '«'.str($comment->body)->limit(80).'»', route('feed', ['trabalho' => $comment->post_id, 'comentarios' => 1]));
+    }
+
+    /**
+     * Comentário novo: avisa o dono (no máximo 1 aviso por publicação por hora).
+     * Quando é o dono a responder, avisa quem já comentou (1 vez por dia por publicação).
+     */
+    public static function postCommented(PostComment $comment): void
+    {
+        $post = $comment->post;
+        $owner = $post->business->owner;
+        $url = route('feed', ['trabalho' => $post->id, 'comentarios' => 1]);
+
+        if ($comment->user_id !== $owner?->id) {
+            if (Cache::add('alert:comment:'.$post->id.':'.now()->format('YmdH'), 1, now()->addHour())) {
+                self::to($owner, 'social', 'chat-bubble-left', 'Comentário novo',
+                    str($comment->user->name)->before(' ').': «'.str($comment->body)->limit(80).'»', $url);
+            }
+
+            return;
+        }
+
+        $post->comments()->where('user_id', '!=', $owner->id)->whereNull('hidden_at')->with('user')->latest()->limit(50)->get()
+            ->pluck('user')->unique('id')
+            ->each(function (User $user) use ($post, $comment, $url) {
+                if (Cache::add('alert:reply:'.$post->id.':'.$user->id.':'.now()->toDateString(), 1, now()->addDay())) {
+                    self::to($user, 'social', 'chat-bubble-left-right', $post->business->name.' respondeu',
+                        '«'.str($comment->body)->limit(80).'»', $url);
+                }
+            });
+    }
+
     public static function businessSuspended(Business $business): void
     {
         self::to($business->owner, 'agendaja', 'no-symbol', 'O seu negócio foi suspenso',
@@ -66,7 +125,7 @@ class Alerts
     public static function businessRestored(Business $business): void
     {
         self::to($business->owner, 'agendaja', 'check-circle', 'O seu negócio voltou a estar visível',
-            $business->name.' aparece outra vez no Explorar e nos Trabalhos.', route('dashboard'));
+            $business->name.' aparece outra vez no Explorar e na Vitrine.', route('dashboard'));
     }
 
     public static function postRemoved(Post $post): void
@@ -156,7 +215,7 @@ class Alerts
             ->whereIn('id', $business->favorites()->whereNull('service_id')->select('user_id'))
             ->lazyById(200)
             ->each(fn (User $user) => self::to($user, 'promos', 'photo', $business->name.' publicou um trabalho novo',
-                $post->caption ? str($post->caption)->limit(120)->toString() : 'Veja as fotos novas nos Trabalhos.', route('feed')));
+                $post->caption ? str($post->caption)->limit(120)->toString() : 'Veja as fotos novas na Vitrine.', route('feed')));
     }
 
     // ── Para os administradores ─────────────────────────────────

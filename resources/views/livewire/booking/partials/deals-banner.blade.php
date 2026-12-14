@@ -16,7 +16,7 @@
         </div>
     </div>
 @elseif ($activeDeals->isNotEmpty())
-    <div class="-mx-4 mt-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label="Novidades">
+    <div class="-mx-4 mt-5 flex snap-x gap-3 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-1 sm:px-1" aria-label="Novidades">
         @foreach ($activeDeals as $d)
             <a href="{{ $d->url() }}" wire:key="deal-{{ $d->id }}" class="card flex w-72 shrink-0 snap-start gap-3 p-3 ring-1 ring-amber-400/40 transition hover:ring-amber-400">
                 @if ($d->photoUrl())

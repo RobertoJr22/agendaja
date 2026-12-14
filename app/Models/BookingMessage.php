@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Party;
+use App\Models\Concerns\FiltersContent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,11 @@ use Illuminate\Support\Facades\URL;
 
 class BookingMessage extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['body'];
+
     protected $fillable = ['sender', 'body', 'late_minutes', 'read_at', 'audio_path', 'audio_seconds'];
 
     protected function casts(): array

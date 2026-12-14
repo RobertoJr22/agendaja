@@ -49,7 +49,7 @@
                         <flux:navlist.item icon="chat-bubble-left-ellipsis" :href="route('complaints.index')" :current="request()->routeIs('complaints.*')" :badge="$openComplaints" badge:color="amber" wire:navigate>Reclamações</flux:navlist.item>
                     @endif
                     @if ($business)
-                        <flux:navlist.item icon="photo" :href="route('posts.index')" :current="request()->routeIs('posts.*')" wire:navigate>Trabalhos</flux:navlist.item>
+                        <flux:navlist.item icon="photo" :href="route('posts.index')" :current="request()->routeIs('posts.*')" wire:navigate>Vitrine</flux:navlist.item>
                         <flux:navlist.item icon="bolt" :href="route('deals.index')" :current="request()->routeIs('deals.*')" wire:navigate>Novidades</flux:navlist.item>
                     @endif
                     @if ($business && ! $business->isContactOnly())

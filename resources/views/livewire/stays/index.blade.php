@@ -242,7 +242,7 @@ new #[Title('Reservas')] class extends Component {
         $this->validate([
             'method' => ['required', 'in:cash,tpa,transfer'],
             'extra' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
-            'extraNote' => ['nullable', 'string', 'max:100'],
+            'extraNote' => ['nullable', 'string', 'max:100', new \App\Rules\CleanContent],
         ], [], ['extra' => 'extra', 'method' => 'método', 'extraNote' => 'motivo']);
 
         $manage->checkOut($this->find($this->payingId), PaymentMethod::from($this->method), (float) ($this->extra ?: 0), $this->extraNote ?: null);
@@ -465,10 +465,10 @@ new #[Title('Reservas')] class extends Component {
             'wiQty' => ['required', 'integer', 'min:1', 'max:'.($this->wiPeriod === 'hour' ? 24 : 60)],
             'wiTime' => [$this->wiPeriod === 'hour' ? 'required' : 'nullable', 'date_format:H:i'],
             'wiGuests' => ['required', 'integer', 'min:1', 'max:500'],
-            'wiName' => ['required', 'string', 'max:80'],
+            'wiName' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'wiPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'wiEmail' => ['nullable', 'email', 'max:120'],
-            'wiNotes' => ['nullable', 'string', 'max:500'],
+            'wiNotes' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'wiUnit' => ['nullable'],
         ], [], [
             'wiIn' => 'entrada', 'wiOut' => 'saída', 'wiQty' => 'quanto', 'wiTime' => 'hora', 'wiGuests' => 'pessoas', 'wiName' => 'nome',

@@ -68,8 +68,8 @@ new class extends Component {
         }
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'description' => ['nullable', 'string', 'max:200'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
+            'description' => ['nullable', 'string', 'max:200', new \App\Rules\CleanContent],
             'price' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'is_active' => ['boolean'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],

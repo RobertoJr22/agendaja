@@ -155,7 +155,7 @@ new #[Title('Promoções')] class extends Component {
         $this->validate([
             'benefit' => ['required', Rule::in(array_keys($this->benefits))],
             'value' => [Rule::requiredIf($this->benefit !== 'gift'), 'nullable', 'numeric', $this->benefit === 'percent' ? 'between:1,90' : 'min:1', 'max:10000000'],
-            'gift' => [Rule::requiredIf($this->benefit === 'gift'), 'nullable', 'string', 'max:120'],
+            'gift' => [Rule::requiredIf($this->benefit === 'gift'), 'nullable', 'string', 'max:120', new \App\Rules\CleanContent],
             'serviceIds' => [Rule::requiredIf($this->serviceScope === 'some' && $this->services->isNotEmpty()), 'array'],
             'serviceIds.*' => [Rule::in($this->services->pluck('id')->map(fn ($id) => (string) $id)->all())],
             'validDays' => [Rule::in(Promotion::BIRTHDAY_DAYS)],
@@ -165,9 +165,9 @@ new #[Title('Promoções')] class extends Component {
             'weekdays.*' => ['integer', 'between:0,6'],
             'timeFrom' => ['nullable', 'required_with:timeTo', 'date_format:H:i'],
             'timeTo' => ['nullable', 'required_with:timeFrom', 'date_format:H:i', 'after:timeFrom'],
-            'title' => [Rule::requiredIf($m === 'custom'), 'nullable', 'string', 'max:80'],
-            'description' => ['nullable', 'string', 'max:300'],
-            'conditions' => ['nullable', 'string', 'max:255'],
+            'title' => [Rule::requiredIf($m === 'custom'), 'nullable', 'string', 'max:80', new \App\Rules\CleanContent],
+            'description' => ['nullable', 'string', 'max:300', new \App\Rules\CleanContent],
+            'conditions' => ['nullable', 'string', 'max:255', new \App\Rules\CleanContent],
             'image' => ['nullable', 'image', 'max:8192'],
         ], [
             'value.required' => 'Diga quanto é o desconto.',

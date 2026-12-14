@@ -93,7 +93,7 @@ new #[Layout('components.layouts.auth')] class extends Component {
         $isClient = $this->type !== 'business';
 
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', new \App\Rules\CleanContent],
             'phone' => $isClient ? ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'] : ['nullable'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],

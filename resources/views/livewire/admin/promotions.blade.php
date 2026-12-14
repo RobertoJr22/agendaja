@@ -92,9 +92,9 @@ new #[Layout('components.layouts.admin')] #[Title('Promoções · Administraçã
     {
         $this->validate([
             'typeMechanic' => ['required', Rule::in(PromoType::TEMPLATE_MECHANICS)],
-            'typeName' => ['required', 'string', 'max:60'],
-            'typeDescription' => ['required', 'string', 'max:200'],
-            'typeExample' => ['nullable', 'string', 'max:80'],
+            'typeName' => ['required', 'string', 'max:60', new \App\Rules\CleanContent],
+            'typeDescription' => ['required', 'string', 'max:200', new \App\Rules\CleanContent],
+            'typeExample' => ['nullable', 'string', 'max:80', new \App\Rules\CleanContent],
         ]);
 
         $data = ['name' => trim($this->typeName), 'description' => trim($this->typeDescription), 'example' => trim($this->typeExample) ?: null];

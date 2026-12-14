@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersContent;
 use App\Support\ImageUpload;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +18,11 @@ use Illuminate\Support\Str;
  */
 class Promotion extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['title', 'description', 'gift', 'conditions'];
+
     public const STATUSES = [
         'active' => ['Ativa', 'emerald'],
         'paused' => ['Pausada', 'zinc'],

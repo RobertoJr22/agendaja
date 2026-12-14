@@ -3,7 +3,7 @@
  * e cópias guardadas para quem tem rede fraca ou dados caros:
  * - estilos, scripts, letra e ícones: guardados uma vez e servidos do telemóvel;
  * - fotos: guardadas depois de vistas (as últimas 120);
- * - páginas marcadas pelo servidor (cabeçalho X-Offline: Explorar, Trabalhos, página do negócio,
+ * - páginas marcadas pelo servidor (cabeçalho X-Offline: Explorar, Vitrine, página do negócio,
  *   as minhas marcações): vão sempre à rede; sem rede, mostra-se a última cópia ou «Sem internet».
  * Ao sair da conta, as páginas guardadas apagam-se.
  */

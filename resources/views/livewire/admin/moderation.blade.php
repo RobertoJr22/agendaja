@@ -3,6 +3,7 @@
 use App\Models\AdminLog;
 use App\Models\Deal;
 use App\Models\Post;
+use App\Models\PostComment;
 use App\Models\Review;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -16,13 +17,44 @@ use Livewire\Volt\Component;
  */
 new #[Layout('components.layouts.admin')] #[Title('Moderação · Administração')] class extends Component {
     #[Url(as: 'ver', except: 'denuncias')]
-    public string $tab = 'denuncias';   // denuncias | avaliacoes | novidades
+    public string $tab = 'denuncias';   // denuncias | comentarios | avaliacoes | novidades
 
     #[Computed]
     public function reported()
     {
         return Post::query()->where('reports_count', '>', 0)->whereNull('moderated_at')
             ->with(['photos', 'business', 'reports'])->orderByDesc('reports_count')->latest()->get();
+    }
+
+    #[Computed]
+    public function reportedComments()
+    {
+        return PostComment::query()->where('reports_count', '>', 0)->whereNull('moderated_at')
+            ->with(['user', 'post.business', 'reports'])->orderByDesc('reports_count')->latest()->get();
+    }
+
+    /** O comentário está bem: volta a aparecer e as denúncias são apagadas. */
+    public function keepComment(int $id): void
+    {
+        $c = PostComment::query()->with('post.business')->findOrFail($id);
+        $c->reports()->delete();
+        if ($c->hidden_at) {
+            $c->post->increment('comments_count');
+        }
+        $c->forceFill(['hidden_at' => null, 'reports_count' => 0, 'moderated_at' => now()])->save();
+        AdminLog::record('manteve comentário', $c->post->business->name.' #'.$c->post_id);
+        unset($this->reportedComments);
+    }
+
+    public function deleteComment(int $id): void
+    {
+        $c = PostComment::query()->with('post.business')->findOrFail($id);
+        AdminLog::record('apagou comentário', $c->post->business->name.' #'.$c->post_id, $c->body);
+        if (! $c->hidden_at && $c->post->comments_count > 0) {
+            $c->post->decrement('comments_count');
+        }
+        $c->delete();
+        unset($this->reportedComments);
     }
 
     #[Computed]
@@ -79,13 +111,13 @@ new #[Layout('components.layouts.admin')] #[Title('Moderação · Administraçã
 <div class="space-y-5">
     <div>
         <h1 class="text-2xl font-extrabold tracking-tight">Moderação</h1>
-        <p class="text-sm text-zinc-500">Com {{ Post::REPORTS_TO_HIDE }} denúncias uma publicação esconde-se sozinha até ser revista aqui.</p>
+        <p class="text-sm text-zinc-500">Com {{ Post::REPORTS_TO_HIDE }} denúncias uma publicação (ou {{ PostComment::REPORTS_TO_HIDE }}, um comentário) esconde-se sozinha até ser revista aqui.</p>
     </div>
 
-    <div class="flex gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-semibold dark:bg-zinc-800">
-        @foreach (['denuncias' => 'Denúncias ('.$this->reported->count().')', 'avaliacoes' => 'Avaliações', 'novidades' => 'Novidades ativas ('.$this->deals->count().')'] as $key => $label)
+    <div class="flex gap-1 overflow-x-auto rounded-xl bg-zinc-100 p-1 text-sm font-semibold dark:bg-zinc-800">
+        @foreach (['denuncias' => 'Publicações ('.$this->reported->count().')', 'comentarios' => 'Comentários ('.$this->reportedComments->count().')', 'avaliacoes' => 'Avaliações', 'novidades' => 'Novidades ativas ('.$this->deals->count().')'] as $key => $label)
             <button type="button" wire:click="$set('tab', '{{ $key }}')" @class([
-                'flex-1 rounded-lg py-2 transition',
+                'flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 py-2 transition',
                 'bg-white text-brand-700 shadow-sm dark:bg-zinc-900 dark:text-brand-300' => $tab === $key,
                 'text-zinc-600 dark:text-zinc-400' => $tab !== $key,
             ])>{{ $label }}</button>
@@ -110,6 +142,9 @@ new #[Layout('components.layouts.admin')] #[Title('Moderação · Administraçã
                         <div class="rounded-lg bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/40 dark:text-red-200">
                             <strong>{{ $post->reports_count }} {{ $post->reports_count === 1 ? 'denúncia' : 'denúncias' }}:</strong>
                             {{ $post->reports->countBy('reason')->map(fn ($n, $r) => (Post::REPORT_REASONS[$r] ?? $r).($n > 1 ? ' ×'.$n : ''))->join('; ') }}
+                            @foreach ($post->reports->whereNotNull('note') as $r)
+                                <div class="mt-1 italic">«{{ $r->note }}»</div>
+                            @endforeach
                         </div>
                         <div class="flex gap-2 pt-1">
                             <flux:button size="sm" class="flex-1" wire:click="keep({{ $post->id }})">Está bem, manter</flux:button>
@@ -119,6 +154,32 @@ new #[Layout('components.layouts.admin')] #[Title('Moderação · Administraçã
                 </div>
             @empty
                 <div class="card col-span-full px-6 py-12 text-center text-zinc-500">Sem denúncias por rever. 🎉</div>
+            @endforelse
+        </div>
+    @elseif ($tab === 'comentarios')
+        <div class="card divide-y divide-zinc-100 dark:divide-zinc-800">
+            @forelse ($this->reportedComments as $c)
+                <div wire:key="rc-{{ $c->id }}" class="space-y-2 p-4 text-sm">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-semibold">{{ $c->user->name }}</span>
+                        <span class="text-zinc-500">em <a href="{{ route('feed', ['trabalho' => $c->post_id]) }}" target="_blank" class="hover:text-brand-600">{{ $c->post->business->name }}</a> · {{ $c->created_at->format('d/m/Y H:i') }}</span>
+                        @if ($c->hidden_at)<flux:badge size="sm" color="red">Escondido</flux:badge>@endif
+                    </div>
+                    <p class="text-zinc-700 dark:text-zinc-300">«{{ $c->body }}»</p>
+                    <div class="rounded-lg bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950/40 dark:text-red-200">
+                        <strong>{{ $c->reports_count }} {{ $c->reports_count === 1 ? 'denúncia' : 'denúncias' }}:</strong>
+                        {{ $c->reports->countBy('reason')->map(fn ($n, $r) => (PostComment::REPORT_REASONS[$r] ?? $r).($n > 1 ? ' ×'.$n : ''))->join('; ') }}
+                            @foreach ($c->reports->whereNotNull('note') as $r)
+                                <div class="mt-1 italic">«{{ $r->note }}»</div>
+                            @endforeach
+                    </div>
+                    <div class="flex gap-2">
+                        <flux:button size="sm" wire:click="keepComment({{ $c->id }})">Está bem, manter</flux:button>
+                        <flux:button size="sm" variant="danger" wire:click="deleteComment({{ $c->id }})" wire:confirm="Apagar este comentário?">Apagar</flux:button>
+                    </div>
+                </div>
+            @empty
+                <p class="p-10 text-center text-zinc-500">Sem comentários denunciados. 🎉</p>
             @endforelse
         </div>
     @elseif ($tab === 'avaliacoes')

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Post extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['caption'];
+
     public const MAX_PHOTOS = 5;
 
     /** Denúncias que escondem a publicação até ser revista. */
@@ -25,13 +31,20 @@ class Post extends Model
         'not_theirs' => 'Não é trabalho deste negócio',
         'offensive' => 'Ofensivo ou impróprio',
         'spam' => 'Publicidade enganosa ou spam',
+        'other' => 'Outro',
     ];
 
-    protected $fillable = ['staff_member_id', 'service_id', 'catalog_item_id', 'unit_type_id', 'caption'];
+    /** Trabalho (com botão para marcar ou pedir) ou anúncio (só informa, sem botão). */
+    public const KINDS = ['work' => 'Trabalho', 'notice' => 'Anúncio'];
+
+    /** Reações possíveis (guarda-se a chave). */
+    public const REACTIONS = ['love' => '❤️', 'wow' => '😍', 'fire' => '🔥', 'clap' => '👏'];
+
+    protected $fillable = ['staff_member_id', 'service_id', 'catalog_item_id', 'unit_type_id', 'caption', 'kind', 'comments_enabled'];
 
     protected function casts(): array
     {
-        return ['hidden_at' => 'datetime', 'moderated_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer'];
+        return ['hidden_at' => 'datetime', 'moderated_at' => 'datetime', 'saves_count' => 'integer', 'reports_count' => 'integer', 'comments_enabled' => 'boolean', 'reactions_count' => 'integer', 'comments_count' => 'integer'];
     }
 
     protected static function booted(): void
@@ -80,6 +93,21 @@ class Post extends Model
         return $this->hasMany(PostReport::class);
     }
 
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(PostReaction::class);
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(PostComment::class)->oldest();
+    }
+
+    public function isNotice(): bool
+    {
+        return $this->kind === 'notice';
+    }
+
     /** Visíveis no feed: não escondidas e de negócios que aparecem no Explorar. */
     public function scopeVisible(Builder $query): void
     {
@@ -114,12 +142,51 @@ class Post extends Model
         return null;
     }
 
-    /** Link de «Quero este»: a página do negócio, com o serviço e o profissional já escolhidos. */
+    /**
+     * O botão por baixo da publicação, conforme o negócio. Os anúncios não têm botão.
+     *
+     * @return array{label: string, url: string, icon: string, external: bool}|null
+     */
+    public function action(): ?array
+    {
+        if ($this->isNotice()) {
+            return null;
+        }
+
+        $b = $this->business;
+
+        if ($b->isContactOnly()) {
+            $item = $this->itemName();
+            $text = $item
+                ? "Olá! Vi o *{$item}* na AgendaJá e queria saber mais. ".$this->shareUrl()
+                : 'Olá! Vi a vossa publicação na AgendaJá e queria saber mais. '.$this->shareUrl();
+
+            if ($wa = $b->whatsappUrl($text)) {
+                return ['label' => 'Pedir pelo WhatsApp', 'url' => $wa, 'icon' => 'chat-bubble-left-right', 'external' => true];
+            }
+            if ($tel = $b->phoneUrl()) {
+                return ['label' => 'Ligar', 'url' => $tel, 'icon' => 'phone', 'external' => true];
+            }
+
+            return ['label' => 'Ver e contactar', 'url' => url($b->slug), 'icon' => 'arrow-right', 'external' => false];
+        }
+
+        if ($b->usesStays() || $b->usesTables()) {
+            return ['label' => 'Quero reservar', 'url' => $this->bookUrl(), 'icon' => 'arrow-right', 'external' => false];
+        }
+
+        return $this->service?->is_active
+            ? ['label' => 'Quero este', 'url' => $this->bookUrl(), 'icon' => 'arrow-right', 'external' => false]
+            : ['label' => 'Ver o negócio', 'url' => $this->bookUrl(), 'icon' => 'arrow-right', 'external' => false];
+    }
+
+    /** Link para marcar: a página do negócio, com o serviço (e o profissional) ou o quarto já escolhidos. */
     public function bookUrl(): string
     {
         $query = array_filter([
             'servicos' => $this->service?->is_active ? $this->service_id : null,
             'com' => $this->service?->is_active ? $this->staff_member_id : null,
+            'tipo' => $this->unit_type_id,
         ]);
 
         return url($this->business->slug).($query ? '?'.http_build_query($query) : '');

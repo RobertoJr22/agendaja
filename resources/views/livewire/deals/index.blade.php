@@ -122,7 +122,7 @@ new #[Title('Novidades')] class extends Component {
 
     public function publishSlot(PublishDeal $action): void
     {
-        $this->validate(['dealService' => 'required', 'dealTime' => 'required|date_format:H:i', 'dealText' => 'nullable|string|max:140'],
+        $this->validate(['dealService' => 'required', 'dealTime' => 'required|date_format:H:i', 'dealText' => ['nullable', 'string', 'max:140', new \App\Rules\CleanContent]],
             ['dealService.required' => 'Escolha o serviço.', 'dealTime.required' => 'Escolha a hora.']);
 
         $day = $this->dealDay === 'tomorrow' ? CarbonImmutable::tomorrow() : CarbonImmutable::today();
@@ -136,7 +136,7 @@ new #[Title('Novidades')] class extends Component {
 
     public function publishNews(PublishDeal $action): void
     {
-        $this->validate(['dealText' => 'required|string|max:140', 'dealPhoto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240'],
+        $this->validate(['dealText' => ['required', 'string', 'max:140', new \App\Rules\CleanContent], 'dealPhoto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240'],
             ['dealText.required' => 'Escreva a novidade.'], ['dealPhoto' => 'foto']);
 
         $action->news($this->business, $this->dealText, $this->dealPhoto);
@@ -158,7 +158,7 @@ new #[Title('Novidades')] class extends Component {
     <div class="flex flex-wrap items-end justify-between gap-4 animate-fade-up">
         <div>
             <flux:heading size="xl" class="!font-extrabold">Novidades</flux:heading>
-            <flux:text class="mt-1 max-w-xl">Duram 24 horas e aparecem no topo do feed «Trabalhos» e na sua página. Uma vaga de última hora enche um buraco na agenda; quem o segue recebe um email.</flux:text>
+            <flux:text class="mt-1 max-w-xl">Duram 24 horas e aparecem no topo da «Vitrine» e na sua página. Uma vaga de última hora enche um buraco na agenda; quem o segue recebe um email.</flux:text>
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($this->canSlot)

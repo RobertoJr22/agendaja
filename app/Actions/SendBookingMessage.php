@@ -7,6 +7,7 @@ use App\Enums\Party;
 use App\Models\Booking;
 use App\Models\BookingMessage;
 use App\Notifications\NewBookingMessage;
+use App\Support\ContentFilter;
 use App\Support\Notify;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -64,6 +65,10 @@ class SendBookingMessage
 
         if ($lateMinutes && $body === '') {
             $body = "Vou atrasar cerca de {$lateMinutes} minutos.";
+        }
+
+        if (! ContentFilter::isClean($body)) {
+            throw ValidationException::withMessages(['message' => ContentFilter::MESSAGE]);
         }
 
         if ($body === '' || mb_strlen($body) > 500) {

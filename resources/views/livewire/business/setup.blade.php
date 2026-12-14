@@ -57,10 +57,10 @@ new #[Layout('components.layouts.onboarding')] #[Title('Configurar negócio')] c
     public function save(): void
     {
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'slug' => ['required', 'alpha_dash', 'min:3', 'max:60', Rule::notIn(Business::RESERVED_SLUGS), Rule::unique('businesses', 'slug')],
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+ ]{9,20}$/'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'description' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             ...Business::profileRules(),
         ], [], [
             'name' => 'nome do negócio',

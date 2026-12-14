@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersContent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Avaliação pública de um cliente atendido (1 a 5 estrelas e um comentário opcional). */
 class Review extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['comment', 'reply'];
+
     protected $fillable = ['business_id', 'booking_id', 'customer_id', 'rating', 'comment', 'reply', 'replied_at'];
 
     protected function casts(): array

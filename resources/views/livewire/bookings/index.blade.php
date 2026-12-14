@@ -320,10 +320,10 @@ new #[Title('Marcações')] class extends Component {
             'wiServices' => ['required', 'array', 'min:1'],
             'wiDate' => ['required', 'date'],
             'wiTime' => ['required', 'date_format:H:i'],
-            'wiName' => ['required', 'string', 'max:80'],
+            'wiName' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'wiPhone' => ['required', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'wiEmail' => ['nullable', 'email'],
-            'wiNotes' => ['nullable', 'string', 'max:500'],
+            'wiNotes' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'wiStaff' => ['nullable', 'integer'],
         ], [], [
             'wiServices' => 'serviços', 'wiDate' => 'data', 'wiTime' => 'hora',
@@ -424,7 +424,7 @@ new #[Title('Marcações')] class extends Component {
 
     {{-- Filtro por profissional --}}
     @if ($this->hasTeam)
-        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 animate-fade-up" role="radiogroup" aria-label="Profissional">
+        <div class="-mx-4 mb-6 flex snap-x gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 animate-fade-up" role="radiogroup" aria-label="Profissional">
             <button type="button" wire:click="filterStaff('')" role="radio" aria-checked="{{ $staffFilter === '' ? 'true' : 'false' }}"
                 @class([
                     'shrink-0 snap-start rounded-full border px-4 py-1.5 text-sm font-semibold transition duration-200',

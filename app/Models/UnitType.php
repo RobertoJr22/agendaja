@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersContent;
 use App\Support\ImageUpload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,11 @@ use Illuminate\Support\Facades\Storage;
 /** Tipo de unidade no modelo Quarto: "Quarto duplo", "Suite", "Toyota Hilux", "Salão principal". */
 class UnitType extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name', 'description'];
+
     /** Máximo de tipos por negócio. */
     public const MAX = 30;
 

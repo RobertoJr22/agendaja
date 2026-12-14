@@ -42,7 +42,7 @@ new #[Title('Perfil · Definições')] class extends Component {
         }
 
         $data = $this->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'max:80', new \App\Rules\CleanContent],
             'phone' => [$user->isClient() ? 'required' : 'nullable', 'string', 'regex:/^[0-9+\-\s()]{9,20}$/'],
             'email' => [$byPhone ? 'nullable' : 'required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'birthDay' => ['nullable', 'required_with:birthMonth', 'integer', 'between:1,31'],

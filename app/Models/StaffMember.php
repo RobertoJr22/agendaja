@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BookingStatus;
+use App\Models\Concerns\FiltersContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class StaffMember extends Model
 {
+    use FiltersContent;
+
+    /** Campos verificados pelo filtro de conteúdo (+18 e palavrões). */
+    protected array $filtered = ['name'];
+
     protected $fillable = ['name', 'color', 'is_active', 'uses_business_hours', 'sort_order'];
 
     /** Iguais aos da base de dados, disponíveis logo após create(). */

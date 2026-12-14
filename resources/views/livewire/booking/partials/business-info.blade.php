@@ -70,12 +70,12 @@
     @endif
 </section>
 
-{{-- Trabalhos publicados no feed --}}
+{{-- Trabalhos publicados na Vitrine --}}
 @php($works = $business->posts()->whereNull('hidden_at')->with('photos')->latest()->limit(6)->get())
 @if ($works->isNotEmpty())
-    <section class="card mt-4 p-5" aria-label="Trabalhos">
+    <section class="card mt-4 p-5" aria-label="Vitrine">
         <div class="flex items-center justify-between gap-3">
-            <h2 class="flex items-center gap-2 font-bold"><flux:icon.photo variant="mini" class="text-brand-600" /> Trabalhos</h2>
+            <h2 class="flex items-center gap-2 font-bold"><flux:icon.photo variant="mini" class="text-brand-600" /> Vitrine</h2>
             <a href="{{ route('feed', ['negocio' => $business->slug]) }}" class="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">Ver todos</a>
         </div>
         <div class="mt-3 grid grid-cols-3 gap-2">

@@ -183,8 +183,8 @@ new class extends Component {
         $options = $this->business->category?->amenityOptions() ?? [];
 
         $data = $this->validate([
-            'type_name' => ['required', 'string', 'max:60'],
-            'type_description' => ['nullable', 'string', 'max:500'],
+            'type_name' => ['required', 'string', 'max:60', new \App\Rules\CleanContent],
+            'type_description' => ['nullable', 'string', 'max:500', new \App\Rules\CleanContent],
             'type_price' => [$this->business->rent_days !== false ? 'required' : 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'type_price_hour' => [$this->business->rent_hours ? 'required' : 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'type_price_month' => [$this->business->rent_months ? 'required' : 'nullable', 'numeric', 'min:0', 'max:1000000000'],
@@ -283,7 +283,7 @@ new class extends Component {
     {
         $data = $this->validate([
             'unit_type_id' => ['required', Rule::in($this->types->pluck('id')->all())],
-            'unit_name' => ['required', 'string', 'max:40'],
+            'unit_name' => ['required', 'string', 'max:40', new \App\Rules\CleanContent],
             'unit_is_active' => ['boolean'],
         ], [], ['unit_type_id' => 'tipo', 'unit_name' => 'nome']);
 

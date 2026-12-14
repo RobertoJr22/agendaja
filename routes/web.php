@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 
-// A página de apresentação é só para quem não entrou; com sessão, o início é o feed «Trabalhos».
+// A página de apresentação é só para quem não entrou; com sessão, o início é a «Vitrine».
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('feed') : view('welcome');
 })->middleware('offline')->name('home');
@@ -23,7 +23,9 @@ Route::view('offline', 'offline')->name('offline');
 // Termos e privacidade (públicos)
 Route::view('termos', 'legal.terms')->middleware('offline')->name('legal.terms');
 Volt::route('explorar', 'explore.index')->middleware('offline')->name('explore');
-Volt::route('trabalhos', 'feed.index')->middleware('offline')->name('feed');
+Volt::route('vitrine', 'feed.index')->middleware('offline')->name('feed');
+// Nome antigo: os links partilhados continuam a funcionar.
+Route::get('trabalhos', fn () => redirect()->to('/vitrine'.(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301));
 Volt::route('reportar', 'report.create')->name('report');
 Route::view('privacidade', 'legal.privacy')->middleware('offline')->name('legal.privacy');
 

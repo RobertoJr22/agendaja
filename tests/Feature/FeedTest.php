@@ -78,11 +78,11 @@ class FeedTest extends TestCase
     {
         $post = $this->publish();
 
-        $this->get('/trabalhos')->assertOk()
+        $this->get('/vitrine')->assertOk()
             ->assertSee('Salão Rainha')->assertSee('Tranças com pontas encaracoladas')->assertSee('Tranças box braids')
             ->assertSee('15.000 Kz')->assertSee('Quero este')->assertSee('servicos='.$this->service->id, false);
 
-        $this->get('/rainha')->assertOk()->assertSee('Trabalhos')->assertSee('trabalho='.$post->id, false);
+        $this->get('/rainha')->assertOk()->assertSee('Vitrine')->assertSee('trabalho='.$post->id, false);
     }
 
     public function test_guests_must_sign_in_to_save(): void
@@ -120,10 +120,10 @@ class FeedTest extends TestCase
     {
         $post = $this->publish();
         $post->forceFill(['saves_count' => 4])->save();
-        $this->get('/trabalhos')->assertDontSee('4 guardaram');
+        $this->get('/vitrine')->assertDontSee('4 guardaram');
 
         $post->forceFill(['saves_count' => 5])->save();
-        $this->get('/trabalhos')->assertSee('5 guardaram');
+        $this->get('/vitrine')->assertSee('5 guardaram');
     }
 
     public function test_three_reports_hide_the_post(): void
@@ -136,7 +136,7 @@ class FeedTest extends TestCase
         }
 
         $this->assertNotNull($post->fresh()->hidden_at);
-        $this->get('/trabalhos')->assertDontSee('Tranças com pontas encaracoladas');
+        $this->get('/vitrine')->assertDontSee('Tranças com pontas encaracoladas');
 
         $this->actingAs($this->business->owner);
         Volt::test('posts.index')->assertSee('Escondida: várias denúncias');
@@ -161,5 +161,10 @@ class FeedTest extends TestCase
         $this->get('/rainha?servicos='.$this->service->id.'&com='.$staff->id)->assertOk()
             ->assertSee('&quot;staffId&quot;:'.$staff->id, false)
             ->assertSee('aria-pressed="true"', false);
+    }
+
+    public function test_old_link_goes_to_the_vitrine(): void
+    {
+        $this->get('/trabalhos?trabalho=5')->assertRedirect('/vitrine?trabalho=5');
     }
 }

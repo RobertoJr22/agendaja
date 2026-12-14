@@ -28,7 +28,7 @@
     <div class="flex items-start gap-8 max-md:flex-col">
         <nav class="w-full shrink-0 md:sticky md:top-6 md:w-56" aria-label="Definições">
             {{-- Telemóvel: separadores que deslizam --}}
-            <div class="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:hidden">
+            <div class="-mx-4 flex gap-1 overflow-x-auto px-4 py-1 md:hidden">
                 @foreach (collect($groups)->flatten(1) as [$route, $label, $icon])
                     <a href="{{ route($route) }}" wire:navigate @class([
                         'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition',

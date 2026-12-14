@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Review;
 use App\Support\Alerts;
+use App\Support\ContentFilter;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -53,6 +54,10 @@ class HandleReview
             throw ValidationException::withMessages(['rating' => 'Escolha de 1 a 5 estrelas.']);
         }
 
+        if (! ContentFilter::isClean($comment)) {
+            throw ValidationException::withMessages(['reviewComment' => ContentFilter::MESSAGE]);
+        }
+
         if ($comment !== null && mb_strlen($comment) > self::MAX_LENGTH) {
             throw ValidationException::withMessages(['reviewComment' => 'O comentário pode ter até '.self::MAX_LENGTH.' caracteres.']);
         }
@@ -73,6 +78,10 @@ class HandleReview
     public function reply(Review $review, ?string $reply): Review
     {
         $reply = trim((string) $reply) ?: null;
+
+        if (! ContentFilter::isClean($reply)) {
+            throw ValidationException::withMessages(['reply' => ContentFilter::MESSAGE]);
+        }
 
         if ($reply !== null && mb_strlen($reply) > self::MAX_LENGTH) {
             throw ValidationException::withMessages(['reply' => 'A resposta pode ter até '.self::MAX_LENGTH.' caracteres.']);

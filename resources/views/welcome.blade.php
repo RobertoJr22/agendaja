@@ -50,7 +50,7 @@
                 <a href="{{ route('home') }}"><x-app-logo /></a>
 
                 <nav class="ml-6 hidden gap-6 text-sm font-medium text-zinc-600 md:flex dark:text-zinc-400">
-                    <a href="{{ route('feed') }}" class="transition hover:text-brand-600">Trabalhos</a>
+                    <a href="{{ route('feed') }}" class="transition hover:text-brand-600">Vitrine</a>
                     <a href="{{ route('explore') }}" class="transition hover:text-brand-600">Explorar</a>
                     <a href="#negocios" class="transition hover:text-brand-600">Para quem é</a>
                     <a href="#funcionalidades" class="transition hover:text-brand-600">Funcionalidades</a>
