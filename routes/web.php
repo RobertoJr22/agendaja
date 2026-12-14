@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\SitemapController;
 use App\Models\AppNotification;
 use App\Models\Booking;
 use App\Models\BookingMessage;
@@ -19,6 +21,8 @@ Route::get('/', function () {
 
 // Página «Sem internet» (o telemóvel guarda-a para mostrar quando não há rede; public/sw.js).
 Route::view('offline', 'offline')->name('offline');
+Route::get('sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('robots.txt', [SitemapController::class, 'robots']);
 
 // Termos e privacidade (públicos)
 Route::view('termos', 'legal.terms')->middleware('offline')->name('legal.terms');
@@ -68,6 +72,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('avaliacoes', 'reviews.index')->middleware('mode:servico,mesa,quarto')->name('reviews.index');
         Volt::route('clientes', 'customers.index')->middleware('mode:servico,mesa,quarto')->name('customers.index');
         Volt::route('negocio', 'business.settings')->name('business.settings');
+        Route::get('exportar/clientes.csv', [ExportController::class, 'customers'])->middleware('throttle:10,1')->name('export.customers');
+        Route::get('exportar/marcacoes.csv', [ExportController::class, 'bookings'])->middleware('throttle:10,1')->name('export.bookings');
         // «Primeiros passos» no Painel: esconder ou voltar a mostrar.
         Route::post('painel/primeiros-passos', function () {
             $business = auth()->user()->business;

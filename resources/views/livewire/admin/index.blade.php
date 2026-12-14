@@ -96,6 +96,17 @@ new #[Layout('components.layouts.admin')] #[Title('Administração')] class exte
         <p class="text-sm text-zinc-500">Como está o AgendaJá hoje.</p>
     </div>
 
+    {{-- Cópia de segurança: avisa se a última tem mais de 2 dias (ou nunca houve) --}}
+    @php($lastBackup = ($b = \Illuminate\Support\Facades\Cache::get('backup:last')) ? \Illuminate\Support\Carbon::parse($b) : null)
+    <div @class([
+        'flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm',
+        'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200' => $lastBackup && $lastBackup->gt(now()->subDays(2)),
+        'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200' => ! $lastBackup || $lastBackup->lte(now()->subDays(2)),
+    ])>
+        <flux:icon.circle-stack variant="mini" />
+        {{ $lastBackup ? 'Última cópia de segurança: '.$lastBackup->diffForHumans().'.' : 'Ainda não há cópia de segurança. Confirme que o agendador está a correr (backup:run às 03:00).' }}
+    </div>
+
     {{-- Precisa de atenção --}}
     @if ($s['toModerate'] || $s['openComplaints'] || $s['newReports'] || $s['urgentReports'])
         <div class="flex flex-wrap gap-3">

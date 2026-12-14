@@ -69,6 +69,18 @@ new #[Layout('components.layouts.public')] #[Title('Vitrine')] class extends Com
             $this->tab = 'perto';
         }
 
+        // Link partilhado de uma publicação: a foto e o texto dela na pré-visualização do WhatsApp.
+        if ($this->first !== '' && ($shared = Post::query()->visible()->with(['photos', 'business', 'service', 'catalogItem', 'unitType'])->find((int) $this->first))) {
+            \App\Support\Seo::set(
+                collect([$shared->itemName(), $shared->priceLine(), $shared->caption])->filter()->join(' · ').' — '.$shared->business->name.' no AgendaJá.',
+                $shared->photos->first()?->url(),
+                'article',
+                title: ($shared->itemName() ?: 'Publicação').' · '.$shared->business->name,
+            );
+        } else {
+            \App\Support\Seo::set('Veja o que os negócios perto de si fazem: cortes, tranças, pratos, quartos e mais. Marque direto da foto.');
+        }
+
         // Vindo de um aviso de comentário: abre logo os comentários dessa publicação.
         if ($this->first !== '' && request()->boolean('comentarios')) {
             $this->commentsPostId = (int) $this->first;

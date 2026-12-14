@@ -23,3 +23,6 @@ Schedule::command('bookings:expire-deposits')->everyFiveMinutes();
 
 // Parabéns e ofertas de aniversário, de manhã.
 Schedule::command('promotions:birthdays')->dailyAt('09:00');
+
+// Cópia de segurança: base de dados todos os dias; fotos ao domingo (config/backup.php).
+Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();

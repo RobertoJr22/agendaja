@@ -381,6 +381,7 @@ new #[Title('Marcações')] class extends Component {
 
 <div class="mx-auto w-full max-w-5xl">
     <x-page-header title="Marcações" :subtitle="ucfirst($this->day->translatedFormat('l, j \d\e F'))">
+        <flux:button icon="arrow-down-tray" :href="route('export.bookings')" aria-label="Exportar para Excel" title="Exportar para Excel (últimos 12 meses)" />
         <flux:button variant="primary" icon="plus" wire:click="openWalkIn">
             <span class="hidden sm:inline">Marcação ao balcão</span>
             <span class="sm:hidden">Nova</span>

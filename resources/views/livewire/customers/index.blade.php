@@ -137,7 +137,11 @@ new #[Title('Clientes')] class extends Component {
 @endphp
 
 <div class="mx-auto w-full max-w-5xl">
-    <x-page-header title="Clientes" subtitle="Quem já marcou consigo, faltas e bloqueios." />
+    <x-page-header title="Clientes" subtitle="Quem já marcou consigo, faltas e bloqueios.">
+        <flux:button icon="arrow-down-tray" :href="route('export.customers')">
+            <span class="max-sm:sr-only">Exportar para Excel</span>
+        </flux:button>
+    </x-page-header>
 
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center animate-fade-up">
         <div class="sm:w-72">

@@ -161,6 +161,55 @@ class Business extends Model
      * Média e número de avaliações: ['avg' => 4.7, 'count' => 12]. Usa reviews_avg_rating/reviews_count
      * se a consulta já os trouxe (Explorar).
      */
+    /** O texto que aparece ao partilhar o link do negócio e no Google. */
+    public function shareDescription(): string
+    {
+        $where = collect([$this->neighborhood, $this->municipality])->filter()->join(', ');
+        $rating = $this->rating();
+        $stars = $rating['count'] >= 3 ? ' ★ '.number_format($rating['avg'], 1, ',', '').' ('.$rating['count'].' avaliações).' : '';
+        $action = match (true) {
+            $this->isContactOnly() => 'Veja os produtos e fale pelo WhatsApp.',
+            $this->usesStays() || $this->usesTables() => 'Reserve online no AgendaJá.',
+            default => 'Marque online no AgendaJá, sem chamadas.',
+        };
+
+        return trim(collect([
+            $this->description ?: trim(($this->categoryLabel() ?? '').($where ? ' em '.$where : '')).'.',
+            $action.$stars,
+        ])->filter()->join(' '));
+    }
+
+    /** Dados para o Google (schema.org LocalBusiness). */
+    public function schemaOrg(): array
+    {
+        $rating = $this->rating();
+
+        return array_filter([
+            '@context' => 'https://schema.org',
+            '@type' => 'LocalBusiness',
+            'name' => $this->name,
+            'description' => $this->description,
+            'url' => url($this->slug),
+            'image' => $this->shareImage() ? url($this->shareImage()) : null,
+            'telephone' => $this->phone,
+            'address' => array_filter([
+                '@type' => 'PostalAddress',
+                'streetAddress' => $this->address,
+                'addressLocality' => $this->neighborhood ?: $this->municipality,
+                'addressRegion' => $this->municipality,
+                'addressCountry' => 'AO',
+            ]),
+            'geo' => $this->latitude && $this->longitude ? ['@type' => 'GeoCoordinates', 'latitude' => (float) $this->latitude, 'longitude' => (float) $this->longitude] : null,
+            'aggregateRating' => $rating['count'] >= 3 ? ['@type' => 'AggregateRating', 'ratingValue' => round((float) $rating['avg'], 1), 'reviewCount' => $rating['count']] : null,
+        ]);
+    }
+
+    /** Imagem para a pré-visualização do link: a capa, o logótipo ou a imagem normal do AgendaJá. */
+    public function shareImage(): ?string
+    {
+        return $this->coverUrl() ?? $this->logoUrl();
+    }
+
     public function rating(): array
     {
         $count = (int) ($this->reviews_count ?? $this->reviews()->count());

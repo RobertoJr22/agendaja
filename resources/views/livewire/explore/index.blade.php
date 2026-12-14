@@ -15,6 +15,11 @@ use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
 new #[Layout('components.layouts.public')] #[Title('Explorar')] class extends Component {
+    public function mount(): void
+    {
+        \App\Support\Seo::set('Encontre barbearias, salões, restaurantes, quartos e mais perto de si em Angola. Veja preços, horários e marque online.');
+    }
+
     use WithPagination;
 
     public const PER_PAGE = 12;
