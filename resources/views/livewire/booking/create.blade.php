@@ -1754,15 +1754,15 @@ new #[Layout('components.layouts.public')] class extends Component {
 
                         <div class="card p-5 sm:p-6">
                             <h3 class="mb-3 font-bold">Regras de {{ $business->name }}</h3>
-                            <ul class="space-y-2.5 text-sm">
+                            <ul class="space-y-3.5 text-sm leading-relaxed">
                                 @if ($this->reserving && ($zoneRules = $this->chosenZone?->rulesLine()))
-                                    <li class="-m-2 flex gap-2.5 rounded-lg bg-highlight-400/10 p-2 font-medium text-highlight-600 dark:text-highlight-400">
+                                    <li class="-mx-2 flex gap-2.5 rounded-lg bg-highlight-400/10 px-2 py-2 font-medium text-highlight-600 dark:text-highlight-400">
                                         <flux:icon.information-circle variant="mini" class="mt-px shrink-0" />
                                         <span>{{ $this->chosenZone->name }}: {{ $zoneRules }}</span>
                                     </li>
                                 @endif
                                 @foreach ($this->staying ? $business->stayRules($this->chosenStay['total'] ?? null, $rentPeriod) : $business->publicRules($this->total, reservation: $this->reserving) as $rule)
-                                    <li @class(['flex gap-2.5', 'rounded-lg bg-highlight-400/10 p-2 -m-2 font-medium text-highlight-600 dark:text-highlight-400' => $rule['highlight'] ?? false])>
+                                    <li @class(['flex gap-2.5', 'rounded-lg bg-highlight-400/10 px-2 py-2 -mx-2 font-medium text-highlight-600 dark:text-highlight-400' => $rule['highlight'] ?? false])>
                                         <flux:icon :name="$rule['icon']" variant="mini" class="mt-px shrink-0 {{ ($rule['highlight'] ?? false) ? '' : 'text-zinc-400' }}" />
                                         <span>{{ $rule['text'] }}</span>
                                     </li>
